@@ -20,12 +20,13 @@ import {
 } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { Region } from "@gemrb-js/formats/core/Region.js";
 import { MemoryFilesystem } from "@gemrb-js/formats/core/Resources/memory-fs.js";
-import { bootEngine, resolveGUIScriptFunction } from "../src/boot.js";
+import { bootEngine } from "../src/boot.js";
 import { GEM_MB } from "../src/core/GUI/EventMgr.js";
 import { GameControl, TargetMode } from "../src/core/GUI/GameControl.js";
 import { WindowManager } from "../src/core/GUI/WindowManager.js";
 import { setGuiScriptEngine } from "../src/core/Interface.js";
 import { openFloatMenuWindow } from "../src/GUIScripts/GUICommon.js";
+import { resolveGUIScriptFunction } from "../src/plugins/GUIScript/ScriptModules.js";
 
 /** Capture the engine log while `fn` runs (rule 12: refusals must be visible). */
 function captureLogs(fn) {

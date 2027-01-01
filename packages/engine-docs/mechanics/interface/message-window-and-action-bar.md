@@ -171,6 +171,8 @@ the look only, never what is said:
   for the same reason (MSGLOG-GAP-1);
 - a message that ends in `[p]` has taken its line to the end, so no break follows it: with one, every
   message had an empty row under it (LOGROWS-1);
+- a plain line such as "Game loaded." starts with a letter like the others. The window files name a larger font and green for it, which
+  the original does not draw (LOGCAP-1). Such a line is as large as those with a speaker;
 - a new line appears at once. Upstream slides it in for half a second (`TextArea.cpp:513–515`), and in a
   fight the lines were cut in half most of the time (LOGSLIDE-1);
 - a conversation starts at the speaker's line. Upstream leaves one line above it (`TextArea.cpp:349–350`),
@@ -178,21 +180,25 @@ the look only, never what is said:
 - a new game starts with the log open, five lines high (LOGOPEN-1, owner request). A save keeps the size it
   was saved with.
 
-The two fonts are `MESSAGE_LOG_FONTS` in `boot.js`. Without a TrueType face, and in the classic games,
+The two fonts are `EE_EXTRA_FONTS` in `game-profiles/src/ee.js`. Without a TrueType face, and in the classic games,
 the window keeps upstream's look.
 
 ## A game opens on a line of its own (LOADNOTE-1)
 
-Upstream opens a game — started or loaded — on an empty pane, and the log then looks like a window
-that failed to fill. **Port deviation (owner directive 2026-12-31):** `Interface::EnterGame`
-(`Interface.cpp:859–882`, `boot.js` `runEnterGame`) calls `MessageWindow`'s `noteGameStart`, which
-writes one line — `Game started.` for a campaign template, `Game loaded.` for a save — and only while
-the log is empty, so a campaign that opens with words of its own (IWD2's narration, a scene's first
-dialogue) keeps them. The games have no strref for this: `dialog.tlk` carries "Loading Game" (9888 in
-IWD:EE) for the screen that has just closed, never a line for the log it opens. Pinned by
-`packages/engine/test/loadnote.test.js`.
+The load screen leaves its hint in the log as it closes (`bg2/LoadScreen.py:61–72`), so a game opens on a useful line. The
+table of BG1:EE names lines of speech and that of IWD:EE is empty, though both games have the hints among their texts: their profiles
+list them (`hints`), for IWD:EE also the advice of its "How to play" pages. The profile of BG2:EE leaves out four hints on
+things that are gone, as screens of 640 by 480 (`staleHints`; LOADHINT-1).
+
+Where no hint is coming, upstream's pane stays empty and looks like a window that failed to fill. **Port deviation (owner directive
+2026-12-31):** `noteGameStart` of `MessageWindow.js`, called by `runEnterGame` in `boot.js` (`Interface.cpp:859–882`), then writes `Game started.` or `Game loaded.`, and only
+while the log is empty, so a campaign that opens with words of its own keeps them. Pinned by `packages/engine/test/loadnote.test.js` and
+`gui-loadscreen.test.js`.
 
 ## The message log: append-only, 100 lines, trimmed late
+
+An effect can have a message of its own, from `efftext.2da` (`EffectQueue.cpp:83–118`, `:1246`): poison, death, sleep. Damage is left out in every
+game, since its message has the amount. BG2:EE and GemRB's tables switch that row off, BG1:EE and IWD:EE do not (DMGTWICE-1).
 
 Every message reaches the pane through one call: `DisplayMessage::DisplayMarkupString`
 (`core/DisplayMessage.cpp:139–144`) takes `core->GetMessageTextArea()` and calls
@@ -221,8 +227,8 @@ argument** — a set, so any other authored text-area bit is dropped — then
 the end of every append (`core/GUI/TextArea.cpp:511–516`): `bottom = ContentHeight() − frame.h`, then
 `ScrollToY(−bottom, 500)` when positive.
 
-The port keeps the whole state machine (`core/GUI/TextArea.js:570–666`,
-`GUIScripts/MessageWindow.js:275`). The timer half is pinned by
+The port keeps the whole state machine (`core/GUI/TextArea.js:601–697`,
+`GUIScripts/MessageWindow.js:280`). The timer half is pinned by
 `packages/engine/test/gui-textarea-history.test.js`; the script's flag write and the first
 trim are pinned by [the queue test](../../test/interface/message-window-and-action-bar.queue.test.js).
 

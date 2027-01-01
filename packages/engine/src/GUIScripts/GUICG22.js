@@ -18,6 +18,7 @@ import { getGuiDictionary } from "../core/GUI/GUIScriptInterface.js";
 import { GTV, setSprites, tableGetValue } from "../plugins/GUIScript/GUIScript.js";
 import { positionCharGenWin, setPlayerStat, slotActor } from "./CharGenCommon.js";
 import { getCommonTables } from "./CommonTables.js";
+import { showHint } from "./Descriptions.js";
 import { isAnyEE } from "./GameCheck.js";
 import { createButton, createScrollBar } from "./GUIClasses.js";
 import { getRaceRowName } from "./GUICommon.js";
@@ -140,7 +141,7 @@ export function onLoad(svc) {
 	backButton.setHotKey(GEM_KEY.ESCAPE, 0, false); // MakeEscape
 	DoneButton.setText(svc.getString(11973));
 	DoneButton.setHotKey(GEM_KEY.RETURN, 0, false); // MakeDefault
-	TextAreaControl.setText(svc.getString(17247));
+	showHint(TextAreaControl, svc.getString(17247), services);
 
 	DoneButton.setAction(ControlAction.Click, nextPress);
 	backButton.setAction(ControlAction.Click, backPress);
@@ -251,7 +252,7 @@ function kitPress() {
 		kitIndex === 0
 			? tableGetValue(tables.ClassText, ClassName, "DESCSTR")
 			: tableGetValue(tables.KitList, kitIndex, 3);
-	TextAreaControl.setText(services.getString(Number(description) >>> 0));
+	showHint(TextAreaControl, services.getString(Number(description) >>> 0), services);
 	DoneButton.setState(ButtonState.UNPRESSED);
 	vars.set("Class Kit", kitIndex);
 }

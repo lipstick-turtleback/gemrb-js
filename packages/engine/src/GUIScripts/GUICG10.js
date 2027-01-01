@@ -18,6 +18,7 @@ import { getGuiDictionary } from "../core/GUI/GUIScriptInterface.js";
 import { setSprites } from "../plugins/GUIScript/GUIScript.js";
 import { positionCharGenWin, setPlayerStat, showChoice, slotActor } from "./CharGenCommon.js";
 import { getCommonTables } from "./CommonTables.js";
+import { showHint } from "./Descriptions.js";
 import { setClass } from "./GUICG2.js";
 import { createButton, createScrollBar } from "./GUIClasses.js";
 import { getClassRowName, getRaceRowName } from "./GUICommon.js";
@@ -91,7 +92,7 @@ export function onLoad(svc) {
 	backButton.setHotKey(GEM_KEY.ESCAPE, 0, false); // MakeEscape
 	doneButton.setText(svc.getString(11973));
 	doneButton.setHotKey(GEM_KEY.RETURN, 0, false); // MakeDefault
-	textAreaControl.setText(svc.getString(17244));
+	showHint(textAreaControl, svc.getString(17244), svc);
 
 	// NextPress (GUICG10.py:88–99).
 	doneButton.setAction(ControlAction.Click, () => {
@@ -118,7 +119,11 @@ export function onLoad(svc) {
 	function classPress() {
 		setClass(pc, svc);
 		const className = getClassRowName((vars.get("Class") ?? 0) - 1, "index", tables);
-		textAreaControl.setText(svc.getString(ClassText.queryFieldAsStrRef(className, "DESCSTR")));
+		showHint(
+			textAreaControl,
+			svc.getString(ClassText.queryFieldAsStrRef(className, "DESCSTR")),
+			svc,
+		);
 		doneButton.setDisabled(false);
 	}
 

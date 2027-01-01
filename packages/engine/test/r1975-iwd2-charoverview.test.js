@@ -8,7 +8,6 @@ import { BitOp } from "@gemrb-js/formats/core/globals.js";
 import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import { addLogWriter, removeLogWriter } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { Region } from "@gemrb-js/formats/core/Region.js";
-import { resolveGuiScriptModule } from "../src/boot.js";
 import { Button, ButtonFlags, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { GEM_KEY } from "../src/core/GUI/EventMgr.js";
@@ -24,6 +23,7 @@ import {
 	updateOverview,
 } from "../src/GUIScripts/iwd2/CharOverview.js";
 import { PY_BINDINGS } from "../src/plugins/GUIScript/GUIScript.js";
+import { resolveGuiScriptModule } from "../src/plugins/GUIScript/ScriptModules.js";
 
 function captureLogs(fn) {
 	const lines = [];

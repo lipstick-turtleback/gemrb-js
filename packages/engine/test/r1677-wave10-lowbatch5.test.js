@@ -8,6 +8,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { DiffMode } from "@gemrb-js/formats/core/ie_types.js";
 import { getCondition } from "@gemrb-js/formats/plugins/DLGImporter/DLGImporter.js";
+import { ParseBCS } from "../src/core/GameScript/ParseBCS.js";
+import { TF_NEXT_OBJECT } from "../src/core/GameScript/ScriptFlags.js";
 import { statTriggerLinks } from "../src/core/GameScript/StatTriggerLinks.js";
 import { storeFromRecord } from "../src/core/StoreSession.js";
 
@@ -75,6 +77,22 @@ test("r1677 W10-GS-9: DLGImporter.getCondition compiles trigger text into a Cond
 	assert.equal(condition.triggers.length, 1);
 	assert.equal(condition.triggers[0].text, 'GlobalGT("var",1)');
 	assert.deepEqual(getCondition("", runtime).triggers, [], "empty text → no triggers");
+});
+
+// NEXTOBJ-DLG-1: EDWINJ.DLG of BG1:EE asks NextTriggerObject("dynaheir") NumTimesTalkedTo(0).
+test("a dialogue's NextTriggerObject names who evaluates the next line (DLGImporter.cpp:131–151)", () => {
+	const parser = new ParseBCS({ triggerFlags: { 224: TF_NEXT_OBJECT } });
+	const generateTrigger = (line) => {
+		if (line.startsWith("Bad")) return null;
+		const next = line.startsWith("Next");
+		return { triggerID: next ? 224 : 1, objectParameter: next ? { objectName: line } : null };
+	};
+	const who = (text) =>
+		getCondition(text, { generateTrigger, parser, log: () => {} }).triggers.map(
+			(t) => t.senderObject?.objectName,
+		);
+	assert.deepEqual(who('Next("dynaheir") Talked(0) Other(1)'), ['Next("dynaheir")', undefined]);
+	assert.deepEqual(who('Next("dynaheir") Bad(0) Other(1)'), [undefined], "it went with its line");
 });
 
 test("r1677 W10-GS-9: an uncompilable trigger is logged and skipped, not thrown (DLGImporter.cpp:139–144)", () => {

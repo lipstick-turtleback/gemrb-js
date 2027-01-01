@@ -15,7 +15,7 @@ import { STRING_FLAGS } from "@gemrb-js/formats/core/StringMgr.js";
 import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction, ControlType } from "../core/GUI/Control.js";
-import { LabelFlags } from "../core/GUI/Label.js";
+import { LabelFlags, labelCase } from "../core/GUI/Label.js";
 import { COLOR_TYPE } from "../core/GUI/TextArea.js";
 import { ModalShadow } from "../core/GUI/Window.js";
 import { glyphState } from "../core/Scriptable/PCStatStruct.js";
@@ -400,7 +400,10 @@ export function updateRecordsWindow(window, svc) {
 	if (raceName < 0) {
 		Log(LogLevel.DEBUG, "GUIREC", "Records window: no race label for party slot {}", pc.InParty);
 	}
-	window.getControl(0x1000000f)?.setText(raceName < 0 ? "" : svc.getString(raceName));
+	// Port deviation (rule 25; PLAINLABEL-1): "dwarf" and "lawful good" stood in small capitals, which hid their small first
+	// letters.
+	const capital = gameProfile(svc).plainFonts ? labelCase : String;
+	window.getControl(0x1000000f)?.setText(raceName < 0 ? "" : capital(svc.getString(raceName)));
 
 	// the alignment block (GUIREC.py:197–200): Aligns column 3 holds the value.
 	const aligns = tables?.Aligns;
@@ -414,13 +417,15 @@ export function updateRecordsWindow(window, svc) {
 		}
 		// GUIREC.py:197–201 passes the numeric table value to Label.SetText as a strref.
 		const text = row < 0 ? "" : svc.getString(aligns.queryFieldAsStrRef(row, 0));
-		window.getControl(0x10000010)?.setText(text);
+		window.getControl(0x10000010)?.setText(capital(text));
 	} else {
 		Log(LogLevel.WARNING, "GUIScript", "Records window: aligns table is not loaded");
 	}
 
 	// the gender block (GUIREC.py:203–208): 7198 male, 7199 female.
-	window.getControl(0x10000011)?.setText(svc.getString(pc.getStat(IE.IE_SEX) === 1 ? 7198 : 7199));
+	window
+		.getControl(0x10000011)
+		?.setText(capital(svc.getString(pc.getStat(IE.IE_SEX) === 1 ? 7198 : 7199)));
 
 	if (recordsLastPC !== pc) {
 		recordsLastPC = pc;

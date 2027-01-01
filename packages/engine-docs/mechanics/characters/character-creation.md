@@ -229,7 +229,7 @@ level; the creation screens and provisional protagonist remain unfinished.
 
 **A new hero is whole.** Two port deviations (rule 25). At the first level of Baldur's Gate the die is not thrown but
 counts in full. Upstream asks for the old edition only (`LUCommon.py:436`), so a hero of BG1:EE could begin with one hit point
-(FIRSTHP-1, [pin](../../../../tests/integration/bg1ee-play.test.js)). And the bonus of the constitution went to the maximum only, since
+(FIRSTHP-1, also in IWD:EE since 2027-01-01, [pin](../../../../tests/integration/bg1ee-play.test.js)). And the bonus of the constitution went to the maximum only, since
 `RefreshHP` takes the first refresh for that of a loaded game (`Actor.cpp:3002–3006`): the end of the creation fills the hit points
 up (NEWHP-1, [pin](../../../engine/test/gui-chargen-dispatch.test.js)).
 
@@ -345,8 +345,11 @@ Deviations (rule 25) found by the [window audit of 2026-12-24](../../../../docs/
   pages are its own — 865 wide for the step pages, 539 for the gender panel — and the same rule left them glued to
   the left edge with a 159-pixel hole beside them. The profile of that game asks for the centred placement
   (`packages/game-profiles/src/iwdee.js`), which is the same x for a full-width page.
+- **And in the room under the title (CGPOS-3).** The title of the overview ends at y 58, and most pages are 710 high and fill the rest. The
+  gender and portrait pages are 669 high and stood at the bottom; they are in the middle of that room now.
 - **Shaman is in capitals like the other classes (SHAMAN-1).** The twelfth button is made by the script and lacked
-  the flag the window file gives the others.
+  the flag the window file gives the others. Its plate is that of the button above it (SHAMANPLATE-1): GUICHLNG, which upstream
+  names, is another picture in IWD:EE.
 - **The skill page names the number of points (SKILLNUM-1).** Its text has a `<number>` token nobody set.
 
 Pinned by `gui-chargen-steps.test.js`, `gui-chargen-race.test.js`, `gui-chargen-racial-enemy.test.js` and

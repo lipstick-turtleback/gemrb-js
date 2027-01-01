@@ -9,6 +9,7 @@
 
 import { CHANNELS, seen } from "@gemrb-js/shadow-finder/network";
 import * as tf from "@tensorflow/tfjs";
+import { renderSources } from "../examples/emoji.js";
 import { createExamples, SIDE } from "../examples/make-example.js";
 import { shareOf } from "./average.js";
 import { buildModel, getNumbers, setNumbers } from "./model.js";
@@ -35,12 +36,20 @@ function toTensors(examples) {
 const thereOf = (input) => input.slice([0, 0, 0, 0], [-1, -1, -1, 1]);
 
 /** Stable binary cross entropy on logits. A wrong, confident pixel still has a gradient. */
-export function fineLoss(logits, answer, there, dice) {
+export function fineLoss(logits, answer, there, dice, edges = false) {
+	let weights = there;
+	if (edges) {
+		// Both visible classes in a 3x3 neighborhood mark the contact edge.
+		// A transparent neighbor alone should never make an outline more important.
+		const nearby = (x) => tf.maxPool(x.mul(there), 3, 1, "same");
+		const contact = nearby(answer).mul(nearby(tf.sub(1, answer)));
+		weights = there.mul(contact.add(1));
+	}
 	const bce = tf
 		.softplus(tf.where(answer.greater(0), logits.neg(), logits))
-		.mul(there)
+		.mul(weights)
 		.sum()
-		.div(there.sum().maximum(1));
+		.div(weights.sum().maximum(1));
 	if (!dice) return bce;
 	const marked = tf.sigmoid(logits).mul(there);
 	const truth = answer.mul(there);
@@ -66,9 +75,9 @@ async function hardest(model, batch, made) {
 	return count ? made[at] : null;
 }
 
-function howWrong(model, { input, answer }, dice) {
+function howWrong(model, { input, answer }, dice, edges) {
 	return tf.tidy(() =>
-		fineLoss(model.apply(input, { training: true }), answer, thereOf(input), dice),
+		fineLoss(model.apply(input, { training: true }), answer, thereOf(input), dice, edges),
 	);
 }
 
@@ -103,6 +112,11 @@ function createTest(examples, only, held) {
  * @param {object[]} given.held plain icons reserved for validation
  * @param {boolean} [given.dice] include soft Dice in the loss
  * @param {number} [given.seed] first training example
+ * @param {number} [given.restarts] number of cycles for resumed training
+ * @param {boolean} [given.augmentReal] rotate real artwork before casting fresh shadows
+ * @param {boolean} [given.edges] weight contact edges during regular training
+ * @param {object} [given.artwork] SVGs for the training objects
+ * @param {boolean} [given.emoji] mix rendered objects into training
  * @param {number} given.minutes
  * @param {"real"|"generated"} [given.only] what it learns from, when not from both
  */
@@ -115,10 +129,30 @@ export async function learn({
 	only,
 	held,
 	dice = true,
+	restarts,
+	emoji = false,
+	artwork,
+	edges = false,
+	augmentReal = false,
 	seed,
 }) {
 	await tf.ready();
-	const examples = createExamples(icons, { plain, only, fineTune: true });
+	const {
+		local: glyphs = [],
+		noto = [],
+		twitter = [],
+		fluent = [],
+	} = emoji ? await renderSources(artwork) : {};
+	const examples = createExamples(icons, {
+		plain,
+		only,
+		fineTune: true,
+		glyphs,
+		noto,
+		twitter,
+		fluent,
+		augmentReal,
+	});
 	const { toLearn, toTest, example } = examples;
 	const [model, average] = [buildModel(widths, SIDE), buildModel(widths, SIDE)];
 	if (start) setNumbers(model, start);
@@ -132,37 +166,63 @@ export async function learn({
 			);
 		});
 	const score = createTest(examples, only, held);
-	const rate = (t) => stepSize(t, minutes, !start);
+	const rate = (t) => stepSize(t, minutes, !start, restarts);
 	let replay = null;
-	const optimizer = tf.train.adam(rate(0));
+	let optimizer = tf.train.adam(rate(0));
+	let checkpoint = start;
+	let cycle = 0;
 	const first = seed ?? (start ? Date.now() % 1e9 : 100000000); // going on, it gets new examples
 
 	let best = start ? await score(average) : 0; // only what is better than the start is saved
 	const save = async (now) => {
 		if (now <= best) return;
 		best = now;
-		await window.save(await getNumbers(average));
+		checkpoint = await getNumbers(average);
+		await window.save(checkpoint);
 	};
 	await window.tell({
 		what: "start",
+		glyphs: glyphs.length,
+		noto: noto.length,
+		twitter: twitter.length,
+		fluent: fluent.length,
 		device: tf.getBackend(),
 		numbers: model.countParams(),
 		learnsFrom: toLearn.length,
 		testedOn: toTest.length,
+		heldPlain: held?.length ?? 0,
+		batch: BATCH,
+		only,
 		best,
 	});
 	const begun = performance.now();
 	const until = begun + minutes * 60_000;
 	let step = 0;
+	let fresh = 0;
 	// bound: the clock
 	for (let last = begun; performance.now() < until; step++) {
-		optimizer.learningRate = rate((performance.now() - begun) / 60_000);
+		const passed = (performance.now() - begun) / 60_000;
+		const next = restarts ? Math.min(restarts - 1, Math.floor((passed / minutes) * restarts)) : 0;
+		if (next > cycle) {
+			// Score the end of the cooling curve before discarding the live weights.
+			await save(await score(average));
+			cycle = next;
+			optimizer.dispose();
+			setNumbers(model, checkpoint);
+			average.setWeights(model.getWeights());
+			optimizer = tf.train.adam(rate(passed));
+			replay = null;
+			last = performance.now();
+			await window.tell({ what: "restart", cycle: cycle + 1, best, step });
+		}
+		optimizer.learningRate = rate(passed);
 		const made = Array.from({ length: BATCH }, (_, n) =>
 			n === 0 && replay ? replay : example(toLearn, first + step * BATCH + n),
 		);
+		fresh += BATCH - (replay ? 1 : 0);
 		const batch = toTensors(made);
 		replay = step % FOLLOW === FOLLOW - 1 ? await hardest(model, batch, made) : null;
-		const wrong = optimizer.minimize(() => howWrong(model, batch, dice), true);
+		const wrong = optimizer.minimize(() => howWrong(model, batch, dice, edges), true);
 		if (step % FOLLOW === FOLLOW - 1) follow(step);
 		if (performance.now() - last > PAUSE) {
 			last = performance.now();
@@ -172,7 +232,8 @@ export async function learn({
 			const news = {
 				rate: optimizer.learningRate,
 				what: "score",
-				step,
+				step: step + 1,
+				fresh,
 				loss,
 				score: now,
 				before: best,
@@ -184,5 +245,5 @@ export async function learn({
 		if (step % FOLLOW === 0) await tf.nextFrame();
 	}
 	await save(await score(average));
-	await window.tell({ what: "end", step, best });
+	await window.tell({ what: "end", step, best, fresh });
 }

@@ -7,7 +7,10 @@
 // Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-import { IE_FONT_ALIGN_RIGHT } from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
+import {
+	IE_FONT_ALIGN_CENTER,
+	IE_FONT_ALIGN_RIGHT,
+} from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
 import { BitOp, GFFlags } from "@gemrb-js/formats/core/globals.js";
 import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
@@ -307,8 +310,13 @@ export class TextArea extends Control {
 		 * what is said — `{ markup(text), color(color, attr), optionPrefix(n) }`, each optional. The
 		 * message window sets it; every other area keeps upstream's look.
 		 * @type {{ markup?: (text: string) => string, color?: (color: Color, attr: number) => Color,
-		 *   optionPrefix?: (number: number) => string } | null} */
+		 *   optionPrefix?: (number: number) => string,
+		 *   middle?: { font: object, margin: number } } | null} */
 		this.style = null;
+		/** Port addition (PLAINSTART-1): whether a plain text starts with a letter of the capitals font. */
+		this.capital = true;
+		/** Port addition (WHOLELINES-1): whether a line that is not wholly in the box stays away. */
+		this.wholeLines = false;
 		this.values = [];
 		this.selectOptions = null;
 		// TextArea.h:202 — previous (id, idx) so handlers fire only on change.
@@ -358,9 +366,36 @@ export class TextArea extends Control {
 	/** SetText (TextArea.cpp:390–397) — clear, append, and park the caret at the
 	 * end when editable. GUIScript.cpp:1343–1346 clears on SetText(None). */
 	setText(text) {
+		if (this.style?.middle && this.setTextInMiddle(String(text ?? ""))) return;
 		this.clearText();
 		this.appendText(String(text ?? ""));
 		if (this.isEditable()) this.textContainer.cursorEnd();
+	}
+
+	/**
+	 * Port addition (QUITBOX-1): the text in the middle of the area, in the larger font of `style.middle` if it fits and
+	 * else in the area's own.
+	 * @returns {boolean} false for a text with markup or too long for both, which is then set as ever
+	 */
+	setTextInMiddle(text) {
+		if (!text.trim() || text.includes("[")) return false;
+		const { font: larger, margin } = this.style.middle;
+		for (const font of [larger, this.font]) {
+			this.clearText();
+			this.textContainer.setFont(font);
+			this.textContainer.setAlignment(IE_FONT_ALIGN_CENTER);
+			this.textContainer.setMargin(0, margin, 0, margin);
+			// The layout gives a line the whole width only when another or a line break follows.
+			this.textContainer.appendText(`${text.trim()}\n`);
+			this.updateScrollview();
+			const free = this.frame.h - this.contentHeight();
+			if (free < 0) continue;
+			this.textContainer.setMargin(Math.trunc(free / 2), margin, 0, margin);
+			this.updateScrollview();
+			this.markDirty();
+			return true;
+		}
+		return false;
 	}
 
 	/** Editable flag (TextAreaFlags.Editable, set through SetFlags by GUIScript). */
@@ -379,6 +414,7 @@ export class TextArea extends Control {
 		this.textContainer.setColors(this.colors.normal, this.colors.background);
 		this.textContainer.setMargin(this.margins);
 		this.textContainer.callback = () => this.textChanged();
+		this.textContainer.wholeLines = () => this.wholeLines;
 		if (this.isEditable()) {
 			this.textContainer.setFlags(ViewFlags.IgnoreEvents, BitOp.NAND);
 			this.setEventProxy(this.textContainer);
@@ -624,7 +660,7 @@ export class TextArea extends Control {
 			if (text.includes("[")) {
 				// TextArea.cpp:472–475 — the markup branch
 				this.parser.parseMarkupStringIntoContainer(text, this.textContainer);
-			} else if (this.capsFont && this.capsFont !== this.font) {
+			} else if (this.capsFont && this.capsFont !== this.font && this.capital) {
 				// TextArea.cpp:478–510 — the first non-space glyph becomes a cap
 				// span with the glyph's own dimensions. Tall initials reserve
 				// three extra pixels so wrapped text clears the glyph.

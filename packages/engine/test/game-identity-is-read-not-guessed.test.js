@@ -11,13 +11,13 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { GUI_SCRIPT_GAME_DIR, loadGemRBINI } from "../src/boot.js";
+import { loadGemRBINI } from "../src/boot.js";
 import {
 	detectGameType,
 	OVERRIDE_BY_TYPE,
 	UNHARDCODED_BY_TYPE,
 } from "../src/core/Resources/game-sources.js";
-import { GUI_ART_SCALE_BY_TYPE } from "../src/data/installations.js";
+import { GUI_ART_SCALE_BY_TYPE, GUI_SCRIPT_GAME_DIR } from "../src/data/installations.js";
 import {
 	IWDEE_GUI_ART_SCALE,
 	UNHARDCODED_BG2EE,
@@ -102,7 +102,7 @@ test("the three EE installs share scripts but keep their own tables and art size
 			...files("engine.lua"),
 			openSync: () => ({ size: bytes.length, readSync: () => bytes, close() {} }),
 		});
-		assert.equal(GUI_SCRIPT_GAME_DIR[type], "bg2");
+		assert.equal(GUI_SCRIPT_GAME_DIR[type], type === "iwdee" ? undefined : "bg2");
 		assert.ok(UNHARDCODED_BY_TYPE[type] === tables, type);
 		assert.ok(GUI_ART_SCALE_BY_TYPE[type] === scale, type);
 		assert.ok(OVERRIDE_BY_TYPE[type]["itemtype.2da"], type);

@@ -100,7 +100,9 @@ for (const plugin of PLUGINS) {
 		const missing = [...live.keys()].filter((name) => !port.has(name));
 		const invented = [...port.keys()].filter((name) => !live.has(name));
 		assert.deepEqual(missing, [], `${plugin.id}: upstream rows with no registered handler`);
-		assert.deepEqual(invented, [], `${plugin.id}: registered names upstream never declares`);
+		// SEQUENCER-1: op 260 has no handler upstream.
+		const added = plugin.id === "fx" ? ["Sequencer:ActivatePoint"] : [];
+		assert.deepEqual(invented, added, `${plugin.id}: registered names upstream never declares`);
 
 		const wrongFlags = [];
 		for (const [name, row] of live) {

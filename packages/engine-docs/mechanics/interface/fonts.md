@@ -174,10 +174,10 @@ characters is not printed.
   here; see the TTF/atlas section below for the rows that really are TTF.
   `loadFonts`' half of that law (`preferredType` is BAM when `FLAGS & 1`, else
   TTF; `Interface.js:3514–3520`) is pinned by
-  `packages/engine/test/fonts-table.test.js:71,80`; the TTF-then-BAM **order**
+  `packages/engine/test/fonts-table.test.js:72,81`; the TTF-then-BAM **order**
   is the wiring closure's, and has no headless pin (booting an engine with a
   video that has no face driver is what it would take);
-- the host's `getFont` resolver in `packages/host/src/windows.js:262` asks the engine
+- the host's `getFont` resolver in `packages/host/src/windows.js:264` asks the engine
   map first and only then falls back to `cache.peekBamFont` — a **resolver**
   seam, not a draw one: the `Font::Print`/`RenderText` draw port below already
   landed (`core/GUI/TextSystem/Font.js`), so all text is engine-drawn and the
@@ -189,7 +189,7 @@ face driver draws them, so the picture tool, which uses the bitmaps, shows neith
 - _The title size (TITLEFONT-1)._ GemRB's `bg2ee/fonts.2da` opens every face at 14 px. The CHU pages
   are laid out around the bitmap fonts. For REALMS, the font of the page titles, the bitmap's letters
   are exactly twice as wide as the face's at 14 px (H 20 to 10, A 18 to 9, x 20 to 10). `EE_FACE_SIZES`
-  in `boot.js` opens it at 28. The other faces match their bitmaps to within two pixels.
+  in `game-profiles/src/ee.js` opens it at 28. The other faces match their bitmaps to within two pixels.
 - _Capitals out of their line (FONTTOP-1)._ NORMAL and STONESML state an ascent of 10 px at 14 px, but
   their capitals and digits are 11 px high. Upstream takes the stated ascent as the baseline
   (`TTFFontManager.cpp:115–126`), so the top row lies above the line, and a box one line high cuts it.

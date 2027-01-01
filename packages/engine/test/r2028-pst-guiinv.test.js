@@ -14,7 +14,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Region } from "@gemrb-js/formats/core/Region.js";
 import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
-import { resolveGuiScriptModule } from "../src/boot.js";
 import { Button, ButtonFlags, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { viewAddAlias } from "../src/core/GUI/GUIScriptInterface.js";
@@ -28,6 +27,7 @@ import { loadCommonTables, resetCommonTables } from "../src/GUIScripts/CommonTab
 import * as SharedGuiInv from "../src/GUIScripts/GUIINV.js";
 import { getSlotMap, setSlotMap, updateSlot } from "../src/GUIScripts/InventoryCommon.js";
 import * as PstGuiInv from "../src/GUIScripts/pst/GUIINV.js";
+import { resolveGuiScriptModule } from "../src/plugins/GUIScript/ScriptModules.js";
 
 const { getPstInventoryState, initInventoryWindow, refreshInventoryWindow, resetPstInventory } =
 	PstGuiInv;

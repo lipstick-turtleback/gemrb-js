@@ -24,6 +24,7 @@ import {
 	setSprites,
 	setViewFlags,
 } from "../plugins/GUIScript/GUIScript.js";
+import { showHint } from "./Descriptions.js";
 import { hasTOB } from "./GameCheck.js";
 import { addGridScrollBar } from "./GUIClasses.js";
 import { getClassRowName, getKitRowName, isDualClassed } from "./GUICommon.js";
@@ -201,7 +202,7 @@ export function openHLAWindow(pc, classes, count, svc, onDone) {
 		// bg2/LUHLASelection.py:181–182 — the points token, then the hint strref that
 		// carries `<number>` is refetched from the TLK so the substitution lands.
 		svc.SetToken?.("number", String(points));
-		hint.setText(svc.getString(textRef(svc, 63817)));
+		showHint(hint, svc.getString(textRef(svc, 63817)), svc);
 		remaining.setText(String(points));
 		done.setDisabled(points !== 0);
 	}
@@ -223,7 +224,7 @@ export function openHLAWindow(pc, classes, count, svc, onDone) {
 			recheck(list, ability);
 			draw();
 		}
-		hint.setText(svc.getString(spell.SpellDesc));
+		showHint(hint, svc.getString(spell.SpellDesc), svc);
 	}
 	done.makeDefault(); // :45 MakeDefault
 	done.setText(svc.getString(11973));

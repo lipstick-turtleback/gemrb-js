@@ -95,7 +95,7 @@ gets no named pack or alias and follows the logged INI fallback. The registry
 owns vendored data selection. [Game profiles](per-game-corrections.md) own
 runtime corrections.
 
-Read [detectGameType and readEngineMode](../../../engine/src/core/Resources/game-sources.js), [boot registry](../../../engine/src/boot.js) and [hint state](../../../engine/src/plugins/GUIScript/GUIScript.js) together. The implemented branch order supersedes older comments that describe an engine.lua-only heuristic.
+Read [detectGameType and readEngineMode](../../../engine/src/core/Resources/game-sources.js), [script lookup and detection](../../../engine/src/plugins/GUIScript/ScriptModules.js) and [hint state](../../../engine/src/plugins/GUIScript/GUIScript.js) together. The implemented branch order supersedes older comments that describe an engine.lua-only heuristic.
 
 1. Return any nonempty configured gameType other than the exact string `auto` unchanged. This branch does not validate membership or normalize case.
 2. Unset means `auto`. The search path is built first, with a null source in each per-type slot (`Interface.cpp:342–347` and `Interface.cpp:395–400`), and the detected type's sets replace those placeholders afterwards without changing their priority (`Interface.cpp:418–422`). An installation with an engine.lua is an Enhanced Edition and is named by steps 3 and 4 without a vote. This order is a port extension: all four EE installs carry BG2's five probe files in their BIFs and GemRB ships no EE detector, so the vote would answer bg2 for each. Every other installation votes, with a `HasResource` that reads the mounted game. A failed vote logs an error and returns bg2. Hint state is cleared before each vote, because a host can boot a second game in the same process.

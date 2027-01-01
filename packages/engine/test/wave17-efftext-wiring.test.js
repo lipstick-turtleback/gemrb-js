@@ -65,6 +65,12 @@ test("the file's '#12' row does not bind opcode 12 (valid_signednumber rejects i
 	assert.equal(registry.getOpcodeDesc(13)?.strref, 14026);
 });
 
+test("DMGTWICE-1: a table with a live damage row does not double the message of a hit", () => {
+	const registry = registryWithEfftext(new Table(EFFTEXT.replace("#12", "12")));
+	assert.equal(registry.getOpcodeDesc(12)?.strref, ieStrRef.INVALID);
+	assert.equal(registry.getOpcodeDesc(13)?.strref, 14026);
+});
+
 test("without the table the Strref stays INVALID — the table is the whole switch", () => {
 	// This is the pre-W17 state: the registry is correct and silent (EffectQueue.cpp:108
 	// `if (!efftextTable) continue;`), which is exactly why the missing wiring was invisible.
@@ -80,7 +86,7 @@ test("an opcode with no efftext row keeps INVALID (the row scan's else limb)", (
 });
 
 test("the first apply of a bound opcode has a message to print", () => {
-	// applyEffect's feedback limb (EffectQueue.js:1247) reads the desc's strref through
+	// applyEffect's feedback limb (EffectQueue.js:1251) reads the desc's strref through
 	// displayStringName, which bails on INVALID (DisplayMessage.cpp:345). The registry is
 	// the only supplier, so a bound opcode must resolve a non-empty string once the table
 	// is in place — the assertion the two audit waves could not make from the code alone.

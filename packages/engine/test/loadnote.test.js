@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // LOADNOTE-1 (owner directive 2026-12-31): a game opens on an empty message log, and the port names
-// the moment in one line — `Game started.` for a new game, `Game loaded.` for a save — and only while
-// the log has nothing else in it. The games themselves have no strref for this (dialog.tlk carries
-// "Loading Game" for the screen that just closed), so the line is the port's own words.
+// the moment in one line — `Game started.` for a new game, `Game loaded.` for a save — and only while the log has nothing
+// else in it and the load screen has no hint for it.
 
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -106,3 +105,26 @@ test("LOADNOTE-1: a loaded save says the other line, and a campaign with words k
 	assert.equal(noteGameStart(true), false);
 	assert.equal(logOf(second), "Aerie: We should rest.\n");
 });
+
+for (const [name, folder] of [
+	["BG2:EE", "Baldur's Gate II Enhanced Edition/"],
+	["BG1:EE", "Baldur's Gate Enhanced Edition/"],
+	["IWD:EE", "Icewind Dale Enhanced Edition/"],
+])
+	test(`LOADHINT-1: every hint of ${name} is a sentence that is true of it`, {
+		skip,
+	}, async (t) => {
+		const { existsSync } = await import("node:fs");
+		if (!existsSync(gameFolder(folder))) return t.skip(`${name} is not here`);
+		const { bootInstall } = await import("@gemrb-js/zone-check/boot");
+		const { chooseHint } = await import("../src/GUIScripts/LoadScreen.js");
+		const svc = (await bootInstall(gameFolder(folder))).guiScriptSvc();
+		const seen = new Set();
+		for (let i = 0; i < 600; i++) seen.add(Number(chooseHint(svc)));
+		assert.ok(seen.size >= 9, `${seen.size} hints`);
+		for (const hint of seen) {
+			const text = svc.getString(hint).trim();
+			assert.match(text, /^[A-Z].{24,}[.!]$/s, `${hint}: ${text}`);
+			assert.doesNotMatch(text, /640|Readme|full install|config program/);
+		}
+	});

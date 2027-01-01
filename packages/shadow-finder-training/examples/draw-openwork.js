@@ -173,13 +173,14 @@ function cage({ x, y, between, chance, whole, thread, ball, material }) {
 }
 
 /** A new kind goes to the end; the pictures of the test change then, so their marks start anew. */
-const KINDS = [lyre, web, crossedSticks, shackles, skeleton, heap, wreath, thorns, cage];
+// Explicit keys survive function renaming in the bundled training page.
+const KINDS = { lyre, web, crossedSticks, shackles, skeleton, heap, wreath, thorns, cage };
 
-export const OPENWORK = KINDS.map(({ name }) => name);
+export const OPENWORK = Object.keys(KINDS);
 
 /** Draws one on `rgba`, an empty picture of `side` pixels. `only` is a kind, for one of that. */
-export function drawOpenwork(rgba, side, random, only) {
-	const pen = createThreadPen(rgba, side, random);
-	const any = KINDS[random.whole(0, KINDS.length - 1)];
-	(only ? KINDS[OPENWORK.indexOf(only)] : any)(pen);
+export function drawOpenwork(rgba, side, random, only, training = false) {
+	const pen = createThreadPen(rgba, side, random, training);
+	const any = OPENWORK[random.whole(0, OPENWORK.length - 1)];
+	KINDS[only ?? any](pen);
 }

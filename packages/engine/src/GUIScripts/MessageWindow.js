@@ -18,6 +18,7 @@ import { WindowFlags, WindowPosition } from "../core/GUI/Window.js";
 import { toggleViewsVisible } from "../core/Interface.js";
 import { spriteFromPy } from "../plugins/GUIScript/GUIScript.js";
 import { RES } from "./ieRestype.js";
+import { isHintComing } from "./LoadScreen.js";
 
 /** GS_* screen flags (GUIDefines.py:176–184) — bits of Game.ControlStatus. */
 export const GS = Object.freeze({
@@ -200,6 +201,10 @@ export function styleMessageArea(area, svc) {
 	if (area.style) return true; // the HUD mount binds the same window again
 	let gap = ""; // an empty line that waits for the message after it
 	let filled = false; // the last message was a `[p]`, which takes its line to the end
+	// Port deviation (rule 25; LOGCAP-1): the window files still name a large green letter for the start of a plain
+	// line, as in "Game loaded.". The Enhanced Editions draw none, and lines with a speaker never had one.
+	area.capital = false;
+	area.wholeLines = false; // the log scrolls by itself while it is read
 	area.style = {
 		markup: (line) => {
 			// A dialogue ends with a bare line break (DialogHandler.cpp:277,308,450). Shown at once
@@ -226,6 +231,7 @@ export function styleMessageArea(area, svc) {
 		optionPrefix: (number) => `${number}. `,
 	};
 	area.setFont(text, 0);
+	area.textContainer.setFont(text); // plain lines too: they were smaller than those with a speaker (LOGCAP-1)
 	area.setFont(name, 1);
 	area.setColor(new Color(0xd7d7beff), COLOR_TYPE.NORMAL); // colors.2da LIGHT_GREY
 	area.setColor(new Color(0xf0503cff), COLOR_TYPE.OPTIONS);
@@ -480,11 +486,9 @@ export function bindMessageWindow(win, svc, bindings = {}) {
 }
 
 /**
- * Port addition (owner directive 2026-12-31, LOADNOTE-1): a game opens — started or loaded — on an
- * empty message log, and the pane then reads as a window that failed to fill. One line names the
- * moment, and only when nothing else is there. It is the one place the port speaks in its own words
- * instead of a strref of the game, because the games have none for this: `dialog.tlk` carries
- * "Loading Game" for the screen that has just closed, never a line for the log it opens.
+ * Port addition (owner directives 2026-12-31 and 2027-01-01, LOADNOTE-1): a game opens — started or loaded — on an
+ * empty message log, and the pane then reads as a window that failed to fill. The load screen leaves its hint there as
+ * it closes. Where none is coming, one short line in the port's own words names the moment.
  * @param {boolean} loaded true when a save was loaded, false for a new game
  * @returns {boolean} whether the line was written
  */
@@ -494,6 +498,7 @@ export function noteGameStart(loaded) {
 		return false;
 	}
 	if (String(logArea.text ?? "").trim() !== "") return false; // a campaign that opens with words
+	if (isHintComing()) return false;
 	logArea.appendText(`${loaded ? "Game loaded." : "Game started."}\n`);
 	return true;
 }

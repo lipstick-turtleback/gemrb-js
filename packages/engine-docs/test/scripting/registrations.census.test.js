@@ -5,7 +5,7 @@
 //  - slots = distinct indexes after the trigger mask of GameScript.cpp:1405–1407
 //    (`i &= 0x3fff`), first spelling of a number winning (:1409–1413);
 //  - linked = slots below MAX_ACTIONS/MAX_TRIGGERS/MAX_OBJECTS whose port handler is a
-//    function (ScriptTables.js:312–470 mirrors SetupActions/Triggers/Objects,
+//    function (ScriptTables.js:303–449 mirrors SetupActions/Triggers/Objects,
 //    GameScript.cpp:1487–1557 / :1394–1482 / :1527–1555).
 // The table's "GemRB linked" cell counts upstream's own links; the port adds four no-op
 // actions (ActionLinks.js:831–857), which the page states in the bullet below the table as

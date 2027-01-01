@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Port addition: vendored directories stand in for Interface.cpp:347–399 and
 // GUIScript.cpp:13241–13250. The hosts use engine.lua instead of GemRB.cfg (r2275–76).
+import { gameProfile } from "../games/index.js";
 import {
 	OVERRIDE_BG1,
 	OVERRIDE_BG2,
@@ -11,6 +12,7 @@ import {
 	OVERRIDE_IWD2,
 	OVERRIDE_PST,
 } from "./override/index.js";
+import { correctSurges } from "./unhardcoded/bgee-texts.js";
 import {
 	IWDEE_GUI_ART_SCALE,
 	PSTEE_GUI_ART_SCALE,
@@ -35,7 +37,7 @@ const eeOverride = Object.freeze({
 });
 
 // Keep an install's two packs together. Only directory aliases need a scripts entry.
-// IWD:EE uses BG2-layout windows, PST:EE classic PST windows (port extensions).
+// IWD:EE has two scripts of its own over the shared ones, PST:EE classic PST windows (port extensions).
 // IWE-2: oversized GUI BAMs are reduced once in the resource cache.
 const installs = {
 	bgee: { mode: 0, override: eeOverride, tables: UNHARDCODED_BGEE, scripts: "bg2" },
@@ -44,7 +46,6 @@ const installs = {
 		mode: 2,
 		override: eeOverride,
 		tables: UNHARDCODED_IWDEE,
-		scripts: "bg2",
 		scale: IWDEE_GUI_ART_SCALE,
 	},
 	pstee: {
@@ -63,14 +64,22 @@ const installs = {
 };
 
 // Build the existing public indexes once, without inheriting keys for unknown types.
-const byType = (field) => {
+const byType = (field, adapt = (_type, value) => value) => {
 	const result = Object.create(null);
 	for (const [type, install] of Object.entries(installs)) {
-		if (install[field] !== undefined) result[type] = install[field];
+		if (install[field] !== undefined) result[type] = adapt(type, install[field]);
 	}
 	return Object.freeze(result);
 };
-export const OVERRIDE_BY_TYPE = byType("override");
+// SURGETEXT-1: a game with its own numbers for the messages of wild surges has them in its profile.
+export const OVERRIDE_BY_TYPE = byType("override", (gameType, files) => {
+	const { surgeTexts } = gameProfile({ gameType });
+	if (!surgeTexts) return files;
+	return Object.freeze({
+		...files,
+		"wildmag.2da": correctSurges(files["wildmag.2da"], surgeTexts),
+	});
+});
 export const UNHARDCODED_BY_TYPE = byType("tables");
 export const GUI_SCRIPT_GAME_DIR = byType("scripts");
 export const GUI_ART_SCALE_BY_TYPE = byType("scale");

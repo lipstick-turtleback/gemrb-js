@@ -142,7 +142,7 @@ test("the typed accessors are QueryFieldSigned/Unsigned: base 0 over the table d
 
 test("the live game-time reader takes the unsigned accessor, not getFieldInt", () => {
 	// `Interface::ReadGameTimeTable` (`Interface.cpp:896–904`) reads all five DURATION cells with
-	// `QueryFieldUnsigned<unsigned int>`. PARS-2: the port's `timeStructFrom2da`/`bg2TimeStruct`
+	// `QueryFieldUnsigned<unsigned int>`. PARS-2: the port's `timeStructFrom2da`/`defaultTimeStruct`
 	// went through `Table2da.getFieldInt` (signed, base 10) — the same cells through the signed
 	// accessor would answer -1 for a huge value and a `*` would take the caller's 0.
 	const text = [

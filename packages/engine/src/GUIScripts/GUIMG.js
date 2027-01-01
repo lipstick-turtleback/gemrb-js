@@ -30,6 +30,7 @@ import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { Point, Region } from "@gemrb-js/formats/core/Region.js";
 import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
 import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
 import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { GEM_KEY } from "../core/GUI/EventMgr.js";
@@ -60,8 +61,10 @@ import {
 	textAreaSetOptions,
 	unmemorizeSpell,
 } from "../plugins/GUIScript/GUIScript.js";
+import { placePage, plainName } from "./ChuMeasures.js";
 import { getCommonTables } from "./CommonTables.js";
-import { isAnyEE, isBG2, isBG2OrEE, isBGEE } from "./GameCheck.js";
+import { showDescription } from "./Descriptions.js";
+import { isAnyEE, isBG2, isBG2OrEE } from "./GameCheck.js";
 import { createButton, deleteControl } from "./GUIClasses.js";
 import {
 	adjustWindowVisibility,
@@ -427,7 +430,7 @@ export function updateMageWindow(win = mageWindow, svc) {
 	for (let i = 0; i < knownCnt; i++) {
 		knownSpells.push([getKnownSpell(gs, pc, SPELL_TYPE, level, i), i]);
 	}
-	if (isBG2OrEE(svc) || isBGEE(svc)) {
+	if (isBG2OrEE(svc) || isAnyEE(svc)) {
 		// GUIMG.py:203–206 / GUIPR.py:133–137 — Python sort is codepoint order, not locale
 		knownSpells.sort((a, b) => {
 			const an =
@@ -563,9 +566,17 @@ export function refreshMageLevel(svc) {
 
 /**
  * Port deviation (rule 25; SPELLTITLE-1): the Enhanced Editions author two labels side by side
- * on the title plate and only the left one gets text, so it takes the whole plate.
+ * on the title plate and only the left one gets text, so it takes the whole plate. IWD:EE has a plate of its
+ * own for the name, which stayed empty under it (SPELLNAME-1).
  */
-export function centreSpellTitle(win, svc) {
+export function nameSpell(win, spell, labelId, svc) {
+	const plate = gameProfile(svc).spellPlate;
+	setTextRef(win.getControl(plate ? 0x10000000 : labelId), spell?.SpellName, svc);
+	if (plate) {
+		const name = win.getControl(0x10000000);
+		plainName(name, name?.frame?.w, svc); // ITEMNAME-1
+		return;
+	}
 	const title = win.getControl(0x0fffffff);
 	if (!title || !win.getControl(0x10000000) || !isAnyEE(svc)) return;
 	const { x, y, h } = title.frame;
@@ -580,6 +591,7 @@ export function openMageSpellInfoWindow(spell, kind, svc) {
 		Log(LogLevel.ERROR, "GUIMG", "OpenMageSpellInfoWindow: cannot load GUIMG window 3");
 		return null;
 	}
+	placePage(win, svc, "spell"); // ITEMTEXT-1
 
 	// back
 	let button = win.getControl(5);
@@ -603,13 +615,12 @@ export function openMageSpellInfoWindow(spell, kind, svc) {
 		}
 	}
 
-	setTextRef(win.getControl(0x0fffffff), spell?.SpellName, svc);
-	centreSpellTitle(win, svc);
+	nameSpell(win, spell, 0x0fffffff, svc);
 	const icon = win.getControl(2);
 	if (icon) setSpellIcon(svc.gs, icon, spellRef, 1);
 	const text = win.getControl(3);
 	if (text) {
-		setTextRef(text, spell?.SpellDesc, svc);
+		showDescription(text, svc.getString(spell?.SpellDesc ?? -1), svc);
 		win.setEventProxy(text); // Window.SetEventProxy(Text)
 	}
 
@@ -1021,6 +1032,23 @@ function contTypePressed(svc) {
 	updateSpellList(svc);
 }
 
+/** The target of a spell that is cast at a place (Spell.h TARGET_AREA). */
+const TARGET_AREA = 4;
+
+/**
+ * Which spell releases the stored ones: "d" at a creature, or "p" at a place.
+ * Port deviation (rule 25; SEQUENCER-1): upstream always teaches "d", so a sequencer of Fireballs could not be
+ * thrown at the ground. IESDP op 257: "p" when every stored spell is cast at a place and the game has that spell.
+ */
+function releasedAt(svc) {
+	const gameData = svc.gameData ?? svc.gs?.gameData;
+	const stored = [spell1, spell2, spell3].filter(Boolean);
+	const atPlace = (ref) =>
+		gameData?.getSpell?.(ref, true)?.ext_headers?.[0]?.Target === TARGET_AREA;
+	const wanted = seqTarget === 2 && stored.length && stored.every(atPlace);
+	return wanted && gameData.exists?.(`${seqSource}p`, SClassID.IE_SPL_CLASS_ID, true) ? "p" : "d";
+}
+
 /** ContingencyOk (GUIMG.py:657–669) — commit: store the sequencer or the
  * condition-triggered spells, then learn the "d" innate. */
 export function contingencyOk(svc) {
@@ -1039,7 +1067,7 @@ export function contingencyOk(svc) {
 			seqSource,
 		);
 	// LearnSpell(pc, Source+"d", LS_MEMO) — returns 0 on success (GUIScript.cpp:8528–8539)
-	const res = seqPc?.learnSpell?.(`${seqSource}d`, LS_MEMO, -1, -1);
+	const res = seqPc?.learnSpell?.(seqSource + releasedAt(svc), LS_MEMO, -1, -1);
 	if (res)
 		Log(
 			LogLevel.ERROR,

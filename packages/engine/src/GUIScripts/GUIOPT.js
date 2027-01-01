@@ -332,6 +332,8 @@ export function openGameplayOptions(svc) {
 		// Port addition (HEADLINE-1): GUIOPT.CHU hangs these four captions under their sliders.
 		for (const id of [0x10000007, 0x10000008, 0x10000009, 0x1000000c])
 			window.getControl(id)?.setAlignment(IE_FONT_ALIGN_RIGHT | IE_FONT_ALIGN_MIDDLE);
+		// The file centers this one caption in a column of right-aligned ones (HEADLINE-1).
+		window.getControl(0x10000036)?.setAlignment(IE_FONT_ALIGN_RIGHT | IE_FONT_ALIGN_MIDDLE);
 	}
 	optCheckbox(window, controls, {
 		id: 14,
@@ -418,11 +420,42 @@ function showUnusedVideoOptions(window, svc) {
 	}
 }
 
+const NIGHTMARE = "Nightmare Mode";
+
+/**
+ * Port addition (rule 25; FURYSWITCH-1): Heart of Fury Mode of IWD:EE, under its own name on its own page. Actor.cpp:1595–1599
+ * keeps the mode in the running game, so clearing the setting alone would not end it. As the help of the game says,
+ * it ends Story Mode. The creatures that are there already keep their strength.
+ */
+function bindNightmareRow(window, svc, { id, label, help }) {
+	const DIFFICULTY = "Difficulty Level";
+	let before = gameplayOptionDefaults[DIFFICULTY];
+	if (svc.getOption(NIGHTMARE) !== 1) before = svc.getOption(DIFFICULTY) ?? before;
+	optCheckbox(window, svc, {
+		id,
+		label,
+		variable: NIGHTMARE,
+		help,
+		onPress: () => {
+			const on = svc.getOption(NIGHTMARE) === 1;
+			if (on) svc.setOption("Story Mode", 0);
+			else {
+				if (svc.game) svc.game.hofMode = false;
+				svc.setOption(DIFFICULTY, before); // the mode had moved it to the top
+			}
+			svc.setOption(NIGHTMARE, Number(on)); // the engine reads its settings again
+			window.redrawControls(DIFFICULTY);
+			window.getControl(12)?.setDisabled(on);
+		},
+	});
+}
+
 /** Port deviation (IWDOPT-1): bind the extra rows present in the profile, using
  * GUIOPTControls.py:69–99 just like the rows common to all these pages. */
 function bindExtraRows(window, svc, page) {
 	for (const [id, label, caption, variable, help] of gameProfile(svc).optionRows?.[page] ?? []) {
-		if (variable) optCheckbox(window, svc, { id, label, variable, help });
+		if (variable === NIGHTMARE) bindNightmareRow(window, svc, { id, label, help });
+		else if (variable) optCheckbox(window, svc, { id, label, variable, help });
 		else optUnused(window, svc, { id, label: 0x10000000 + caption, buddy: label, help });
 	}
 }

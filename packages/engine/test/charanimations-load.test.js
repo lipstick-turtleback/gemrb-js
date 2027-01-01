@@ -157,3 +157,53 @@ test("DrawCircle draws an ellipse of CircleSize2Radius × sizeFactor × (8, 6) a
 	sel.drawCircle(new Point(0, 0));
 	assert.equal(drawn.length, 1, "circle size 0 draws nothing");
 });
+
+test("POSEART-1: a pose without art is drawn as the plain attack, and a missing attack as nothing", () => {
+	const make = (lost) => {
+		const requests = [];
+		const all = factory(requests);
+		const ca = anims(AnimCode.TWO_FILES_3, {
+			getFactoryResource: (ref) => (lost.test(ref) ? null : all(ref)),
+		});
+		return { ca, requests };
+	};
+	const { ca, requests } = make(/(a2|ca|sp|a4)e?$/i);
+	for (const pose of [Stance.ATTACK_JAB, Stance.CAST, Stance.CONJURE, Stance.SHOOT]) {
+		requests.length = 0;
+		assert.ok(ca.getAnimation(pose, 2)?.[0], `pose ${pose}`);
+		assert.equal(ca.nextStanceID === Stance.READY || pose === Stance.CAST, true, "then it goes on");
+		assert.ok(
+			requests.every((ref) => /a1$/i.test(ref)),
+			"nothing but the attack",
+		);
+	}
+	// upstream's answer where the attack is missing too, and for every other pose
+	assert.equal(make(/a[124]e?$/i).ca.getAnimation(Stance.ATTACK_JAB, 2), null);
+	assert.equal(make(/gh$/i).ca.getAnimation(Stance.DAMAGE, 2), null);
+});
+
+test("WEAPONART-1: a creature of Icewind Dale holds the weapon that its art has", () => {
+	const requests = [];
+	const all = factory(requests);
+	const ca = anims(AnimCode.TWO_FILES_3, {
+		// art for swords, and none for axes
+		getFactoryResource: (ref) => (/^cdmba/i.test(ref) && !/^cdmba1/i.test(ref) ? null : all(ref)),
+		getPalette16: () => assert.fail("the weapon keeps its own colors"),
+	});
+	ca.AvatarTable[0].PaletteType = "1";
+	ca.setColors([0, 0, 0, 0, 0, 0, 0]);
+	assert.equal(ca.getAnimation(Stance.AWAKE, 2)[1], null, "empty hands");
+	ca.setWeaponRef("S1");
+	requests.length = 0;
+	const [body, weapon] = ca.getAnimation(Stance.ATTACK, 2);
+	assert.deepEqual(
+		requests.map((ref) => ref.toUpperCase()),
+		["CDMBA1", "CDMBSA1"],
+	);
+	assert.equal(weapon.cycle, body.cycle);
+	assert.ok(ca.getAnimation(Stance.ATTACK, 12)[1], "and to the east");
+	assert.equal(requests.at(-1).toUpperCase(), "CDMBSA1E");
+	ca.setWeaponRef("AX");
+	assert.equal(ca.getAnimation(Stance.WALK, 2)[1], null, "no art for an axe: the body alone");
+	assert.ok(ca.getAnimation(Stance.WALK, 2)[0]);
+});

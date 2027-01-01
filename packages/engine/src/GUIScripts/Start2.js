@@ -3,7 +3,6 @@
 
 import {
 	IE_FONT_ALIGN_CENTER,
-	IE_FONT_ALIGN_MIDDLE,
 	IE_FONT_SINGLE_LINE,
 } from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
 import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
@@ -92,6 +91,8 @@ export function onLoad(svc) {
 		viewSetBackground(window, "STARTOLD", svc.gs ?? svc);
 	}
 	if (isBG2OrEE(svc)) showCampaignTitle(window, svc, 6, 7);
+	else if (svc.getVar("ExpansionGame") === 1)
+		setSprites(svc.gs, window.getControl(7), "biglogo", 0, 1, 1, 0, 0);
 	if (corrects(svc, "VERSPOT-1")) addWindowVersionLabel(window, svc);
 	else addVersionLabel(window, svc, 450, 640);
 
@@ -105,7 +106,7 @@ export function onLoad(svc) {
 	);
 	button(window, svc, 3, 15417, () => exitPress(svc), GEM_KEY.ESCAPE)?.setDisabled(false);
 	button(window, svc, 4, 13905, next(svc, "StartOpt"))?.setDisabled(false);
-	const back = hasTOB(svc);
+	const back = hasTOB(svc) || Boolean(gameProfile(svc).campaignChooser);
 	button(window, svc, 5, back ? 15416 : 0, () => window.close())?.setDisabled(!back);
 	window.focus();
 	svc.SetToken("SaveDir", "save");
@@ -160,7 +161,8 @@ async function beginCampaign(svc, mode, window) {
 		if (svc.prepareCampaign) await svc.prepareCampaign();
 		svc.setVar("PlayMode", mode);
 		svc.setVar("Slot", 1);
-		svc.setNextScript("CharGen");
+		svc.setVar("FormingParty", 0);
+		svc.setNextScript(gameProfile(svc).newGameScript ?? "CharGen");
 		return true;
 	} catch (error) {
 		Log(LogLevel.ERROR, "Start2", "Could not load campaign template: {}", error.message);
@@ -172,7 +174,8 @@ async function beginCampaign(svc, mode, window) {
 
 /** NewSingle (Start2.py:124–131). */
 export function newSingle(svc, window = null) {
-	return beginCampaign(svc, svc.getVar("oldgame") === 0 ? 2 : 0, window);
+	const expansion = svc.getVar("oldgame") === 0 || svc.getVar("ExpansionGame") === 1; // iwd/PartyFormation.py:79
+	return beginCampaign(svc, expansion ? 2 : 0, window);
 }
 
 /** Tutorial and PlayPress (Start2.py:140–162). */
@@ -205,25 +208,7 @@ function exitPress(svc) {
 		return;
 	}
 	window.setFrameOrigin(new Point(window.frame.x - 3, window.frame.y + 12));
-	// Port deviation (owner directive 2026-12-31, QUITBOX-1): the CHU's question is a text area drawn
-	// in the small `NORMAL` font at the box's top-left corner, which leaves a four-line hole under a
-	// squeezed sentence. The page then draws the question as a centred label in the same frame and in
-	// the stone font the game's own headings use (`fonts.2da` row STONEBIG), so the box holds what it
-	// was drawn for.
-	const question = window.getControl(0);
-	if (question && corrects(svc, "QUITBOX-1")) {
-		createWindowLabel(
-			window,
-			0x0fff0001,
-			question.frame.x,
-			question.frame.y,
-			question.frame.w,
-			question.frame.h,
-			"STONEBIG",
-			svc.getString(19532),
-			IE_FONT_ALIGN_CENTER | IE_FONT_ALIGN_MIDDLE,
-		);
-	} else question?.setText(svc.getString(19532));
+	window.getControl(0)?.setText(svc.getString(19532));
 	button(window, svc, 2, 13727, () => window.close(), GEM_KEY.ESCAPE);
 	button(window, svc, 1, 15417, svc.quit, GEM_KEY.RETURN);
 }

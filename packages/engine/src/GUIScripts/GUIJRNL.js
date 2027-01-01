@@ -31,7 +31,7 @@ import { LabelFlags } from "../core/GUI/Label.js";
 import { COLOR_TYPE, TextAreaFlags } from "../core/GUI/TextArea.js";
 import { ViewFlags } from "../core/GUI/View.js";
 import { ModalShadow, WindowAction } from "../core/GUI/Window.js";
-import { corrects, textRef } from "../games/index.js";
+import { corrects, gameProfile, textRef } from "../games/index.js";
 import { placePage } from "./ChuMeasures.js";
 import { isTOB } from "./GameCheck.js";
 import { createView, deleteControl, replaceSubview, ViewType } from "./GUIClasses.js";
@@ -209,7 +209,12 @@ export function updateLogWindow(journalWindow, svc) {
 	svc.SetToken?.("CurrentChapter", String(chapter));
 
 	const chapterLabel = win.getControl(5);
-	setTextRef(chapterLabel, 15873, svc);
+	// IWD:EE has a text area here, which starts at its top left corner; the others have a label (CHAPTERMID-1).
+	if (chapterLabel?.font && "textContainer" in chapterLabel)
+		chapterLabel.style = { middle: { font: chapterLabel.font, margin: 0 } };
+	// Port deviation (rule 25; PROLOGUE-1): upstream says "Chapter 0" in the games whose story begins with a prologue.
+	const { prologue } = gameProfile(svc);
+	setTextRef(chapterLabel, chapter === 0 && prologue ? prologue : 15873, svc);
 	// GUIJRNL.py:190 — the "needed to prevent scrollbar appearing" flag.
 	chapterLabel?.setFlags(ViewFlags.IgnoreEvents, BitOp.OR);
 	setControlColor(chapterLabel, COLOR_WHITISH, COLOR_TYPE.INITIALS);
@@ -401,7 +406,8 @@ export function addUserEntry(svc, entry = null) {
 
 /** PrevChapterPress (GUIJRNL.py:257–267). */
 export function prevChapterPress(svc) {
-	const firstChapter = isTOB(svc) ? 0 : 1;
+	// Port deviation (rule 25; PROLOGUE-1): upstream stops at chapter 1, so what was written in the prologue was lost.
+	const firstChapter = isTOB(svc) || gameProfile(svc).prologue ? 0 : 1;
 	if (chapter > firstChapter) {
 		chapter -= 1;
 		updateLogWindow(null, svc);

@@ -135,10 +135,10 @@ for (let last = begun; performance.now() < until; step++) {
 **`optimizer.minimize`** does the learning. TensorFlow.js remembers every calculation inside `howWrong`, goes through them backwards, and so knows for each number how the error would change with it. This is called backpropagation. Then **Adam** [5] moves the numbers. It keeps for each one how steady its direction
 has been, and moves the steady ones further.
 
-**`stepSize`** says how far ([`pace.js`](../../learning/pace.js)). Each cycle takes about two hours. Only a fresh start gets a higher initial rate. The cosine curve and warm restarts [6] work like this.
+**`stepSize`** says how far ([`pace.js`](../../learning/pace.js)). Cycles take about two hours from scratch or one hour when resuming regular training from the best average. Only a fresh start gets a higher initial rate. The cosine curve and warm restarts [6] work like this.
 
 ```js
-const rounds = countRounds(minutes);
+const rounds = restarts ?? countRounds(minutes);
 const at = Math.min(passed / minutes, 1) * rounds;
 const round = Math.min(Math.floor(at), rounds - 1);
 const peak = isNew && round === 0 ? 0.0009 : 0.00015;
@@ -254,7 +254,7 @@ A later network gives other numbers in the first two lines, but the signs stay. 
 3. K. He, X. Zhang, S. Ren, J. Sun: [Delving Deep into Rectifiers](https://arxiv.org/abs/1502.01852), 2015. The first random numbers (`heNormal`).
 4. X. Glorot, Y. Bengio: [Understanding the difficulty of training deep feedforward neural networks](https://proceedings.mlr.press/v9/glorot10a.html), 2010. The same for the last layer (`glorotNormal`).
 5. D. P. Kingma, J. Ba: [Adam: A Method for Stochastic Optimization](https://arxiv.org/abs/1412.6980), 2014. How the numbers are moved.
-6. I. Loshchilov, F. Hutter: [SGDR: Stochastic Gradient Descent with Warm Restarts](https://arxiv.org/abs/1608.03983), 2016. The rounds. Theirs fall along a cosine, ours along a straight line.
+6. I. Loshchilov, F. Hutter: [SGDR: Stochastic Gradient Descent with Warm Restarts](https://arxiv.org/abs/1608.03983), 2016. The rounds. We also restore the best average on resumed training runs.
 7. P. Izmailov and others: [Averaging Weights Leads to Wider Optima and Better Generalization](https://arxiv.org/abs/1803.05407), 2018. Why an average is better. They average equally over chosen moments, we let older steps fade.
 8. J. Tobin and others: [Domain Randomization for Transferring Deep Neural Networks from Simulation to the Real World](https://arxiv.org/abs/1703.06907), 2017. Learning from drawn things for real ones.
 

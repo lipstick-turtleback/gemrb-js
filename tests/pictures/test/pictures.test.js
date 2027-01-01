@@ -31,7 +31,7 @@ test("the release check covers all three games, each from a save that can be mad
 	const recipes = new Set([...SAVE_RECIPES, ...BG1_RECIPES, ...IWDEE_RECIPES].map(({ id }) => id));
 	for (const { id, set, title, save, steps } of SCENES) {
 		assert.ok(SETS.includes(set) && title, id);
-		assert.match(id, /^[a-z0-9-]+$/);
+		assert.match(id, /^(bg1|bg2|iwdee)-[a-z0-9-]+$/, "its game comes first");
 		assert.ok(save === null || recipes.has(save) || /^fight-\d+$/.test(save), `${id}: ${save}`);
 		for (const step of steps) {
 			assert.equal(Object.keys(step).length, 1, id);
@@ -54,8 +54,12 @@ test("the release check covers all three games, each from a save that can be mad
 test("scenes are chosen by name, beginning or set, and one save is made once", () => {
 	const ids = (...wanted) => chooseScenes(wanted).map(({ id }) => id);
 	assert.equal(ids().length, SCENES.length);
-	assert.deepEqual(ids("temple", "shop"), ["shop", "temple"], "in the order of the list");
-	assert.ok(ids("cast-*").every((id) => id.startsWith("cast-")));
+	assert.deepEqual(
+		ids("bg2-temple", "bg2-shop"),
+		["bg2-shop", "bg2-temple"],
+		"in the order of the list",
+	);
+	assert.ok(ids("bg2-cast-*").every((id) => id.startsWith("bg2-cast-")));
 	assert.ok(chooseScenes(["windows"]).every(({ set }) => set === "windows"));
 	assert.throws(() => chooseScenes(["no-such"]), /no scene or set 'no-such'/);
 	const groups = bySave(SCENES);
@@ -108,7 +112,7 @@ test("the sheet puts failures first and marks what changed", () => {
 });
 
 test("a setup file holds all that makes the scene", () => {
-	const scene = SCENES.find(({ id }) => id === "cast-fireball");
+	const scene = SCENES.find(({ id }) => id === "bg2-cast-fireball");
 	const setup = describeSetup(scene);
 	assert.equal(setup.recipe.id, scene.save);
 	assert.equal(setup.steps.length, scene.steps.length);
@@ -120,7 +124,7 @@ test("a setup file holds all that makes the scene", () => {
 	assert.throws(() => writeList("no markers", [scene]), /markers/);
 	assert.match(
 		writeList("a<!-- pictures -->old<!-- /pictures -->b", [scene]),
-		/^a[\s\S]*- \[.*\]\(cast-fireball\.webp\) · \[setup\]\(cast-fireball\.json\)[\s\S]*b$/,
+		/^a[\s\S]*- \[.*\]\(bg2-cast-fireball\.webp\) · \[setup\]\(bg2-cast-fireball\.json\)[\s\S]*b$/,
 	);
 });
 
@@ -166,9 +170,9 @@ test("the work is shared out in small groups, each from one save, with nothing l
 
 test("the game filter applies before matching names, sets and short lists", () => {
 	for (const [game, tag, count] of [
-		["bgee", "bg1", 18],
-		["bg2ee", undefined, 158],
-		["iwdee", "iwdee", 67],
+		["bgee", "bg1", 34],
+		["bg2ee", undefined, 160],
+		["iwdee", "iwdee", 101],
 	]) {
 		const selected = selectScenes([], game);
 		assert.equal(selected.length, count);

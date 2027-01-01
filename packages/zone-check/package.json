@@ -11,11 +11,13 @@
 	"bin": {
 		"gemrb-zones": "./bin/zones.js",
 		"gemrb-scripts": "./bin/scripts.js",
+		"gemrb-coverage": "./bin/coverage.js",
 		"gemrb-zone-sheet": "./bin/sheet.js"
 	},
 	"exports": {
 		".": "./src/index.js",
 		"./boot": "./src/boot.js",
+		"./coverage": "./src/coverage.js",
 		"./scripts": "./src/scripts.js"
 	},
 	"sideEffects": false,

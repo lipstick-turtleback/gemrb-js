@@ -71,13 +71,13 @@ const TEXT_RISE = 3;
  * where points are spent 58 to 66 pixels apart, with names, dots and values up to 7 pixels off their buttons.
  * Here the rows are evenly spaced, everything in one stands on the middle of its buttons, and the headings
  * stand over their columns. A row is `{ plus, minus, name, others }`, control ids all.
- * `shift` moves the whole list with its scroll bar (POINTBAR-1): on the level-up page of both Enhanced Editions
- * the bar stands on the wood between the panels, and the buttons touch it.
+ * `shift` moves the names, the buttons with their dots, and the scroll bar (POINTBAR-1): on the level-up page of the
+ * Enhanced Editions the bar stands on the wood between the panels, and the buttons touch it.
  */
 export function alignPointRows(
 	window,
 	rows,
-	{ title = null, sum = null, barMiddle = null, scrollbar = null, shift = 0 } = {},
+	{ title = null, sum = null, barMiddle = null, scrollbar = null, shift = null } = {},
 ) {
 	const get = (id) => (id == null ? null : window.getControl(id));
 	const pairs = rows.map(({ plus }) => get(plus)).filter((button) => button?.frame);
@@ -93,11 +93,21 @@ export function alignPointRows(
 		control.setFrameOrigin(new Point(x, Math.round(middle + rise - control.frame.h / 2)));
 	};
 	if (shift) {
-		const all = rows.flatMap(({ plus, minus, name, others }) => [plus, minus, name, others].flat());
-		for (const id of new Set([...all, scrollbar])) {
-			const control = get(id);
-			control?.setFrameOrigin(new Point(control.frame.x + shift, control.frame.y));
-		}
+		const move = (ids, by) => {
+			for (const id of new Set(ids.flat())) {
+				const control = get(id);
+				control?.setFrameOrigin(new Point(control.frame.x + by, control.frame.y));
+			}
+		};
+		move(
+			rows.map(({ name }) => name),
+			shift.names,
+		);
+		move(
+			rows.map(({ plus, minus, others = [] }) => [plus, minus, ...others]),
+			shift.buttons,
+		);
+		move([scrollbar], shift.bar);
 	}
 	const last = rows.at(-1).others ?? [];
 	rows.forEach(({ plus, minus, name, others = [] }, row) => {

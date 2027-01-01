@@ -26,7 +26,7 @@ export function splitPlain(plain) {
 	}
 	if (!train.length || !held.length)
 		throw new Error("Need distinct plain icons for training and validation");
-	return { train, held };
+	return { train, held, distinct: groups.size - held.length };
 }
 
 /** Ties stay with the earlier, smaller model. */

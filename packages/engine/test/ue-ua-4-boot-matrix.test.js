@@ -17,8 +17,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { GFFlags } from "@gemrb-js/formats/core/globals.js";
 import { MemoryFilesystem } from "@gemrb-js/formats/core/Resources/memory-fs.js";
-import { bootEngine, resolveGuiScriptModule } from "../src/boot.js";
+import { bootEngine } from "../src/boot.js";
 import { hasFeature } from "../src/core/Interface.js";
+import { resolveGuiScriptModule } from "../src/plugins/GUIScript/ScriptModules.js";
 
 // [3EdRules, HasKaputz, SoundFolders, HasEEEffects] from each unhardcoded/<type>/gemrb.ini.
 const PROFILES = {
@@ -125,7 +126,7 @@ test("UE-UA-3: a gemrb.ini in the game's override/ beats the mounted unhardcoded
 
 test("UE-UA-8: detectGameType's comment names exactly the ported Autodetect modules", async () => {
 	const { readFileSync } = await import("node:fs");
-	const { AUTODETECT_MODULES } = await import("../src/boot.js");
+	const { AUTODETECT_MODULES } = await import("../src/GUIScripts/modules.js");
 	const src = readFileSync(
 		new URL("../src/core/Resources/game-sources.js", import.meta.url),
 		"utf8",

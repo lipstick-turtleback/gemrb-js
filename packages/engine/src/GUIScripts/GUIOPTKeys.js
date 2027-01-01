@@ -30,6 +30,7 @@ import {
 	setSprites,
 	viewSetBackground,
 } from "../plugins/GUIScript/GUIScript.js";
+import { showHint } from "./Descriptions.js";
 import { createButton, deleteControl } from "./GUIClasses.js";
 import { showOptionsDialog } from "./GUIOPTControls.js";
 
@@ -154,7 +155,7 @@ export function openKeyOptions(svc) {
 	help?.setFrame(new Region(115, 524, 612, 88)); // GKEYMAP's box is lower than the borrowed page's
 	window.getControl(16)?.setFrame(new Region(734, 524, 16, 88));
 	const hint = svc.getString(textRef(svc, 80749)).trim();
-	const say = (text) => help?.setText(text);
+	const say = (text) => showHint(help, text, svc);
 	say(hint);
 
 	const codes = new Map(); // row -> key code, as the page shows it
@@ -170,6 +171,8 @@ export function openKeyOptions(svc) {
 		setSprites(svc.gs, gem, "ROUNDBUT", 0, 0, 1, 2, 3);
 		const key = createButton(window, KEY_ID + index, 500, y, 230, 32, svc);
 		key.setFlags(ButtonFlags.ALIGN_LEFT, BitOp.OR);
+		// a button is in small capitals unless it is all in large ones (PLAINLABEL-1)
+		for (const text of [name, key]) text.setFont?.(svc.getFont?.("LABEL") ?? text.font);
 		return { name, gem, key };
 	});
 	const rowName = (index) => KEY_TABS[tab][index];

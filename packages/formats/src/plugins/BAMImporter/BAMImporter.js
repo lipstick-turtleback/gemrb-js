@@ -453,6 +453,9 @@ function readFlt(name, reader, data, fltOffset, cycles) {
 	if (fltOffset === 0) return null;
 	let count = 0;
 	for (const cycle of cycles) {
+		// Port deviation (rule 25; BAMEMPTY-1): a cycle without frames needs no slots. Upstream counts its first frame,
+		// 65535 in the eastern half of IWD:EE's goblins with bows, and the whole table was lost past the end of the file.
+		if (cycle.framesCount === 0) continue;
 		// BAMImporter.cpp:228–250 — the FLT count is index_t (uint16_t); the
 		// firstFrame+framesCount sum wraps mod 65536.
 		const end = (cycle.firstFrame + cycle.framesCount) & 0xffff;
@@ -464,7 +467,7 @@ function readFlt(name, reader, data, fltOffset, cycles) {
 	if (fltOffset + count * 2 > data.length) {
 		// ReadArray past the end fails without a partial copy (MemoryStream.cpp:35–37,
 		// FileStream.cpp:122–124), so upstream keeps the zero table: every cycle shows
-		// frames[0]. Empty cycles at FirstFrame 0xFFFF size it at 65535 (IWD:EE MGO2SDE).
+		// frames[0].
 		// Port addition: upstream's failed read is silent; log it (AGENTS.md rule 12).
 		mainLogger.once?.(
 			`bam-flt-short:${name}`,

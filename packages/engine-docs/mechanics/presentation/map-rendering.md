@@ -208,7 +208,7 @@ Upstream also subtracts that height before testing the WED baseline
 (`Map.cpp:1431–1433`). That puts a projectile passing in front of the Docks
 barrels behind their outline. The port passes `Pos` to the wall test
 (`Polygon.cpp:347–358`), preserving occlusion on the far side.
-See the [Docks strip](../../../../tests/pictures/approved/projectile-glow.webp)
+See the [Docks strip](../../../../tests/pictures/approved/bg2-projectile-glow.webp)
 and [both sides of the baseline](../../test/presentation/map-rendering.stencil.test.js).
 
 **Port deviation (the pieces of an explosion, PIECEWALL-1).** Upstream asks once which walls stand in front of a projectile,

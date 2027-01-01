@@ -403,6 +403,16 @@ export const Stance = Object.freeze({
 	PST_START: 18,
 });
 
+/** Poses that the plain attack can stand in for when a creature has no art for them (POSEART-1). */
+const ATTACK_STANDS_IN = new Set([
+	Stance.CAST,
+	Stance.CONJURE,
+	Stance.SHOOT,
+	Stance.ATTACK_SLASH,
+	Stance.ATTACK_BACKSLASH,
+	Stance.ATTACK_JAB,
+]);
+
 // Armor / weapon / ranged types (CharAnimations.h:83–95).
 export const ArmorType = Object.freeze({
 	NO_ARMOR: 0,
@@ -697,9 +707,24 @@ export class CharAnimations {
 			case AnimCode.CODE_MIRROR:
 			case AnimCode.TWENTYTWO:
 				return this.getActorPartCount() + 3; // equipment
+			case AnimCode.TWO_FILES_3:
+			case AnimCode.TWO_FILES_3B:
+				return this.getActorPartCount() + 1; // only weapon (WEAPONART-1)
 			default:
 				return this.getActorPartCount();
 		}
+	}
+
+	/**
+	 * Port deviation (rule 25; WEAPONART-1): the creatures of Icewind Dale hold their weapons in pictures of their own, named
+	 * by the first letter of the weapon's code: MSKA, S for a sword, SD for the pose (IESDP, ini_anim E000; NearInfinity:
+	 * src/org/infinity/resource/cre/decoder/MonsterIcewindDecoder.java). Upstream marks such rows with a + and never
+	 * reads it, so skeletons and barbarians fought with empty hands.
+	 * @returns {boolean} the weapon's picture is one of the creature and keeps its own colors
+	 */
+	hasWeaponArt() {
+		const type = this.getAnimType();
+		return type === AnimCode.TWO_FILES_3 || type === AnimCode.TWO_FILES_3B;
 	}
 
 	/** SetColors (CharAnimations.cpp:502–513). */
@@ -852,6 +877,10 @@ export class CharAnimations {
 				newResRef = r.dest;
 				cycle = r.cycle;
 				equipment = r.equipData ?? equipment;
+			} else if (this.hasWeaponArt()) {
+				if (!this.WeaponRef || this.armed) continue;
+				const body = `${this.ResRefBase}${this.WeaponRef[0]}`;
+				({ dest: newResRef, cycle } = this.getAnimResRef(this.stanceID, face, body, 0, 0, {}));
 			} else {
 				// equipment animation parts
 				if (this.getSize() === 0) continue;
@@ -880,6 +909,13 @@ export class CharAnimations {
 
 			const af = this.services.getFactoryResource?.(newResRef, SClassID.IE_BAM_CLASS_ID, true);
 			if (!af) {
+				// Port deviation (rule 25; POSEART-1): upstream draws nothing for a pose without art, and the creature
+				// blinked out as it struck. It makes its plain attack instead, as type 16 does for spells (:2660–2667).
+				if (part === 0 && ATTACK_STANDS_IN.has(this.stanceID)) {
+					this.services.log?.("debug", `${newResRef} is missing: the plain attack stands in`);
+					this.AvatarTable[this.AvatarsRowNum].StanceOverride[stance] = Stance.ATTACK;
+					return this.getAnimation(stance, orient);
+				}
 				if (part < actorPartCount) {
 					this.services.log?.(
 						"error",
@@ -1062,6 +1098,7 @@ export class CharAnimations {
 	setupColors(type) {
 		const pal = this.PartPalettes[type];
 		if (!pal || !this.Colors) return;
+		if (type === PaletteType.WEAPON && this.hasWeaponArt()) return; // its own colors (WEAPONART-1)
 		const paletteType = this.getPaletteType();
 		if (this.getAnimType() >= PSTCode.ANIMATION_1) {
 			if (type !== PaletteType.MAIN) return; // only do main palette

@@ -4,6 +4,7 @@ import { bg2ee } from "./bg2ee.js";
 import { bgee } from "./bgee.js";
 import { iwd2 } from "./iwd2.js";
 import { iwdee } from "./iwdee.js";
+import { pstee } from "./pstee.js";
 
 /**
  * @typedef {object} GameProfile
@@ -11,17 +12,20 @@ import { iwdee } from "./iwdee.js";
  * @property {boolean} [selfContainedClock] the animation already paints the whole clock
  * @property {boolean} [extendedSpellControls] spell and ability selection uses controls 41–43
  * @property {number} [effectColumns] status icons per row
- * @property {boolean} [fixedItemPicture] keep the authored item picture origin
  * @property {boolean} [staticLoadArt] loading artwork is part of the window
  * @property {boolean} [postDialogue] party dismissal uses POST_DIALOG_FILE
  * @property {string} [countFont] action button count font
  * @property {boolean} [animationRates] use the game's movement INIs with its stock rate table
- * @property {boolean} [largeRealms] use the larger REALMS face
+ * @property {ReadonlyArray<{resref: string, fontName: string, pxSize: number, lineHeight?: number}>} [extraFonts] fonts that fonts.2da does not list
+ * @property {Readonly<Record<string, number>>} [faceSizes] TrueType face → its size in px, where fonts.2da's is wrong (TITLEFONT-1)
+ * @property {boolean} [smoothLetters] the game has picture fonts only: draw like letters in their places (OUTLINELETTERS-1)
  * @property {Record<string,number>} [dayParts] day and night token references
  * @property {boolean} [skillCaptions] take skill captions from skills.2da
  * @property {boolean} [splitStealth] separate hiding from moving silently
  * @property {boolean} [fullResistances] show the extended resistance list
  * @property {boolean} [bioInSpeechTable] use the standard biography slot and editing controls
+ * @property {boolean} [classBiographies] CLASTEXT.2DA has the first biography of a hero (CLASSBIO-1)
+ * @property {{danceTip: number, wildMage: number[], messages: Record<string, number>}} [tableTexts] texts of BG2:EE's tables under the game's own numbers
  * @property {boolean} [armourLock] armour changes are refused in combat
  * @property {string} [deathMovie] party-death movie resref (EE games renamed upstream's "deathand" to "death")
  * @property {Record<string, number|null>} [loadScreenControls] role → control id in the game's GUILS window
@@ -42,24 +46,45 @@ import { iwdee } from "./iwdee.js";
  * @property {Readonly<Record<string, {trough: number, slider: number}>>} [barFrames] picture file of a scroll bar → its rod and knob
  * @property {Readonly<Record<string, Record<string, number[]>>>} [bars] window file → "window:scroll bar" → its place:
  *   x, y, height, in the window (BARPLACE-1)
+ * @property {Readonly<Record<string, Record<string, number>>>} [planks] window file → "window:label" → y of the middle of
+ *   the plank painted behind that label (PLANK-1)
  * @property {Readonly<Record<string, number>>} [sliderEnds] bar → the last place of its knob
  * @property {Readonly<Record<string, number[]>>} [portraits] frame → its opening, x, y, width, height
  * @property {Readonly<Record<string, object[]>>} [customPortraitTexts] window file → the page's explanations
  * @property {ReadonlyArray<Array>} [unusedVideo] settings of the graphics page that mean nothing here
  * @property {Readonly<Record<string,Array<[number,number,number,string|null,number|string]>>>} [optionRows] box, buddy, caption, setting (null disables), help
  * @property {Readonly<Record<number,string>>} [optionHelp] descriptions missing from the string table
- * @property {string} [optionsSprite] picture of the additional options button
+ * @property {[string, number]} [optionsSprite] picture and row of the additional options button, those of Return beside it
+ * @property {{x: number, y: number, w: number, h: number}} [itemPlate] the middle and the size of the plate for the name of an item (ITEMNAME-1)
+ * @property {Readonly<Record<string, string>>} [plainFonts] font of a label → the one shown instead (PLAINLABEL-1)
+ * @property {Readonly<Record<string, Record<string, readonly [number, number]>>>} [labelShifts] window file → "window:label" → how far the label moves to the middle of its plate (LABELPLATE-1)
+ * @property {boolean} [spellPlate] the page of a spell has a plate for the name, under its title
+ * @property {Readonly<Record<string, number>>} [surgeTexts] BG2:EE's number of each wild surge message → the game's own
+ * @property {readonly string[]} [creatures] rows of avatars.2da for creatures that only this game has (IWDCREATURE-1)
+ * @property {ReadonlyArray<readonly number[]>} [creatureStances] animation, pose without art, the pose drawn instead
  * @property {Record<string,number[]>} [modalMessages] beginning and end of each modal action
  * @property {Record<string,number[]>} [inventoryEmblems] centres painted into the inventory background instead of a separate picture
  * @property {number} [mageSlots] known spells in the larger mage grid
  * @property {number} [preparedSlots] number of consecutive slots in the original book grid
+ * @property {string} [newGameScript] GUI script New Game leads to, in place of `CharGen`
+ * @property {boolean} [campaignChooser] the game's `Start` opens a choice of campaigns, so its menu has a way back
+ * @property {string} [expansionXP] row of STARTARE.2DA with the experience of a character who begins in the expansion
+ * @property {readonly {name: string, unless?: string}[]} [openingGlobals] variables set when a game is entered without them
  * @property {readonly number[]} [startVersion] version label in the campaign chooser, x, y, width and height
  * @property {number} [versionRise] how far above the foot of the start windows the version stands
  * @property {Readonly<{levelUp: number, creation: number}>} [barMiddles] the middle of the black bar over the points
- * @property {number} [levelUpShift] how far the list of weapons moves on the level-up page (POINTBAR-1)
- * @property {number} [skillPost] x of the post in the picture of the level-up page, between the names and the buttons of the skills
+ * @property {{names: number, buttons: number, bar: number}} [dualClassShift] the same as levelUpShift, for the page of weapons
+ *   of a second class, whose bar stood on the post between the panels
+ * @property {{names: number, buttons: number, bar: number}} [levelUpShift] how far the parts of the list of weapons move on the
+ *   level-up page, so that its bar stands midway between the buttons and the frame (POINTBAR-1)
+ * @property {{covers: {to: number[], from: number[], rows: number}[], text?: number[], bar?: number[]}} [skillRoom] the pieces
+ *   of the level-up page that cover what it paints around its skills, and where the description of a weapon and its bar go then
+ *   (SKILLROOM-1)
+ * @property {number} [prologue] the name of chapter 0 in the journal (PROLOGUE-1)
+ * @property {boolean} [smallCapitals] the headings of the pages are in capitals of two sizes
  * @property {Readonly<{left: number, width: number, row: number}>} [bookStrip] the paper strip of the mage book
  * @property {readonly number[]} [hints] the hints of the load screen, where the table names other texts (LOADHINT-1)
+ * @property {readonly number[]} [staleHints] hints of the table that are not true in this game (LOADHINT-1)
  * @property {Readonly<{first: number, refs: number[]}>} [chapters] the names of the chapters
  */
 
@@ -68,7 +93,7 @@ import { iwdee } from "./iwdee.js";
 /** @type {GameProfile} A game without a profile takes no correction. */
 const NONE = Object.freeze({ corrections: new Set() });
 
-const PROFILES = Object.freeze({ bg2ee, bgee, iwdee, iwd2 });
+const PROFILES = Object.freeze({ bg2ee, bgee, iwdee, iwd2, pstee });
 
 /** @returns {GameProfile} the profile of the running game */
 export function profileFor(type) {

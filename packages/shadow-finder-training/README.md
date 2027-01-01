@@ -21,7 +21,7 @@ piece, so the rules tear the cloak or cut the handle off a halberd. People see t
 A network learns from examples with the right answer. Here is the problem: nobody ever marked the shadows of thousands of icons. So the training makes its own examples, and that is the trick behind the project:
 
 1. **Start where the answer is easy.** Take a bright icon. The rules find its shadow well, so it can be cut off. Many icons of the first Baldur's Gate never had a shadow, and nothing has to be cut.
-2. **Make it hard.** Move the thing, mirror it, change its colors, and most often darken it, some nearly to black.
+2. **Make it hard.** Move the thing, mirror it, and vary its colors and lighting while preserving highlights and dark lines.
 3. **Paint a new shadow**, the way the artists did. The program painted it, so it knows the answer for every pixel.
 
 The network then practices on dark things that the rules themselves would get wrong. It can become better than the rules that helped to teach it.
@@ -120,7 +120,7 @@ To train the large network from random weights for eight hours, run this once in
 npm run train -- --size large --new --hours 8
 ```
 
-Resume with `npm run train -- --size large`. Both commands use [the production settings](docs/how-it-learns.md#production-training). The score now covers 304 examples with realistic shadow colors and plain icons. Compare scores only within the same validation set.
+Resume with `npm run train -- --size large`. Resumed runs restart from the best average about once an hour. Mixed training uses roughly 50% game artwork and 10% each from Twitter Twemoji, Google Noto, the local color font (Apple on macOS), Microsoft Fluent Emoji Flat and selected procedural drawings. The [artwork credits](docs/emoji-credits.txt) accompany generated previews and reports. The fresh count tracks examples sampled on demand, excluding replays. Open `measured/index.html` to review the same mix on held-out examples. Both commands use [the production settings](docs/how-it-learns.md#production-training). The score now covers 304 examples with realistic shadow colors and plain icons. Compare scores only within the same validation set.
 
 ![The first minutes of a training in a terminal: where it starts and saves, the icons of each game, and a line with the score every half a minute](docs/training-run.png)
 
@@ -150,18 +150,19 @@ Run `npm run reviewer` to train on artificial removals and compare against simpl
 | `node --run icons`      | draws every icon of all games on numbered pages: with a shadow, without, and in doubt; and a table of all, `icons.csv`                                  |
 
 `measure` and `compare` take the same `--size`, `--only` and `--folder` as the training. In the table of `measure`, "shadow left" is the share of the shadow still there, "thing lost" the share of the thing taken away with it, and "nearly perfect" the share of pictures with
-at most one wrong pixel in a hundred. Drawn things and shadows to the left are not counted in "all".
+at most one wrong pixel in a hundred. The historical "all" score covers only the original 600 ordinary items.
 
 The pictures of both have a title, names, and a text that says what to look for. Those of `measure` are in `_output_/normal/measured/`:
 
 | Pictures     | What they show                                                                                                                                           |
 | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `0-marks`    | the table, with what each number means                                                                                                                   |
-| `1-made-…`   | the 30 worst mistakes on made examples of each kind: the example, the right answer, what the network says, and its wrong pixels in red and blue          |
+| `index.html` | 1,000 predictions, filterable by source and mistakes, with an option to sort by error count                                                              |
+| `1-made-mix` | 100 examples in training proportions with input, target, prediction and errors. Red marks missed shadows and blue marks lost object pixels.              |
 | `2-icons-…`  | real icons on which a mistake is likely: some that were hard before, those that fall into more pieces, those it is unsure of, and those unlike the rules |
 | `3-spells-…` | pictures of spells and signs; only scrolls have a shadow                                                                                                 |
 
-Begin with `1-made-…` to see which kind of thing needs more examples, and with `2-icons-…` to see whether the game would look better.
+Begin with `index.html` to see which kind of thing needs more examples, and with `2-icons-…` to see whether the game would look better.
 
 ### All icons of the games
 
@@ -193,14 +194,13 @@ _output_/    all that the other commands write, a folder for each network; only 
     compared/           most-changed.png and others
   large/                the same for the larger one
   icons/                every icon of the games, a folder for each game, and icons.csv
-  examples/             generated/, all-kinds.png, mixed.png, recolored.png, drawn.png, threads.png, openwork.png, models.png, left.png
+  examples/             training-mix.png, generated/, all-kinds.png, mixed.png, recolored.png, drawn.png, threads.png, openwork.png, models.png, left.png
 docs/        guide/ tells the story and explains everything, workshop.md is for teaching it, how-it-learns.md has the notes
   generated/ 1,000 generated icons, shown by generated-icons.md
   measured/  four pictures of `measure` that hold no game art
 ```
 
-`icons.bin` and most pictures in `_output_/` are the games' art, so they stay out of git. Of those that `measure` draws, only five hold none: `0-marks`, a table, and `1-made-drawn-1` to `-4`, which a script drew. `1-made-items` and `1-made-left` are called made
-as well, but they are icons of the games with a new shadow. Never add those, nor any `2-icons-…`, `3-spells-…`, picture of `compare` or page in `icons/`. The pages of `generated` hold no game art. The best network, `_output_/normal/shadow-finder.bin`, is in git: it holds only numbers, and hours of training. Commit it after each training that made it better, and every
+`icons.bin` and most pictures in `_output_/` are the games' art, so they stay out of git. The summary `0-marks` contains only numbers and labels. Both `1-made-mix` and `index.html` include game artwork. Never add those, nor any `2-icons-…`, `3-spells-…`, picture of `compare` or page in `icons/`. The pages of `generated` hold no game art. The best network, `_output_/normal/shadow-finder.bin`, is in git: it holds only numbers, and hours of training. Commit it after each training that made it better, and every
 state of it can be had again. Backups and the networks of other folders stay on your computer.
 `icons.bin` is a list of games as Node.js writes it (`v8.serialize`), packed with gzip; `examples/icon-file.js` reads and writes it. Each icon has a name, a width, a height and its pixels (RGBA).
 
@@ -212,7 +212,7 @@ Five packages beside this one are used, and nothing of the engine: [`formats`](.
 2. If the network is better, copy its `shadow-finder.bin` over `packages/shadow-finder/networks/shadow-finder.bin`.
 3. Raise the version of the icons in `PICTURE_VERSIONS` (`packages/finer-pictures/src/making/twin-store.js`), or players go on seeing the icons their browser has kept.
 4. Write its marks into the table below, and those by kind into [how the shadow finder works](../shadow-finder/docs/how-it-works.md#how-often-it-is-right).
-5. Copy `0-marks.png` and the four `1-made-drawn-….png` over those in `docs/measured/`, without the number in front and without `made-`, and run `node --run examples -- --readme`.
+5. Copy `0-marks.png` to `docs/measured/marks.png` and run `node --run examples -- --readme`.
 
 ## The sizes
 

@@ -13,7 +13,6 @@ import test from "node:test";
 import { BitOp } from "@gemrb-js/formats/core/globals.js";
 import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import { addLogWriter, removeLogWriter } from "@gemrb-js/formats/core/Logging/Logging.js";
-import { resolveGuiScriptModule } from "../src/boot.js";
 import { ButtonFlags } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { GEM_KEY } from "../src/core/GUI/EventMgr.js";
@@ -24,6 +23,7 @@ import { CREKnownSpell, IE_SPELL_TYPE_PRIEST, Spellbook } from "../src/core/Spel
 import { loadCommonTables, resetCommonTables } from "../src/GUIScripts/CommonTables.js";
 import * as SharedGuiPr from "../src/GUIScripts/GUIPR.js";
 import * as PstGuiPr from "../src/GUIScripts/pst/GUIPR.js";
+import { resolveGuiScriptModule } from "../src/plugins/GUIScript/ScriptModules.js";
 
 const {
 	initPriestWindow,

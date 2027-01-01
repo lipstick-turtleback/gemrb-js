@@ -17,7 +17,7 @@ import { fmtArity, fmtFormat, formatToN } from "@gemrb-js/formats/core/Strings/F
 import { setPlatformFilesystem } from "@gemrb-js/formats/core/System/VFS.js";
 import { keyMapKey } from "@gemrb-js/formats/plugins/KEYImporter/KEYImporter.js";
 import { buildKey } from "@gemrb-js/formats/testing/fixtures";
-import { bg2TimeStruct, TimeStruct, timeStructFrom2da } from "../src/core/Core.js";
+import { defaultTimeStruct, TimeStruct, timeStructFrom2da } from "../src/core/Core.js";
 import { initializeSearchPath } from "../src/core/Interface.js";
 import { CoreSettings } from "../src/core/InterfaceConfig.js";
 import { keyIndexView } from "../src/core/Resources/game-sources.js";
@@ -87,7 +87,7 @@ test("r1693 w10-SVC-14: GetOrient rounds through float_t (single precision)", ()
 /* ------------------------------------------------------------------ SVC-25 */
 
 test("r1693 w10-SVC-25: the BG2 time constants come from gametime.2da, not from code", () => {
-	const t = bg2TimeStruct();
+	const t = defaultTimeStruct();
 	assert.ok(t instanceof TimeStruct);
 	// the vendored table's rows (unhardcoded/bg2/gametime.2da)
 	assert.equal(t.round_sec, 6);
@@ -108,9 +108,9 @@ test("r1693 w10-SVC-25: the BG2 time constants come from gametime.2da, not from 
 	assert.equal(custom.fade_default, 7);
 
 	// Per-call mutability is preserved (callers tweak a copy, not the shared table).
-	const a = bg2TimeStruct();
+	const a = defaultTimeStruct();
 	a.hour_sec = 111;
-	assert.equal(bg2TimeStruct().hour_sec, 300);
+	assert.equal(defaultTimeStruct().hour_sec, 300);
 
 	// The vendored entry really is the source the function reads.
 	assert.match(String(UNHARDCODED_BG2["gametime.2da"]), /ROUND_SECONDS\s+6/);

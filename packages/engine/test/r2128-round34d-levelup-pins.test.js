@@ -18,6 +18,7 @@
 //
 // LVL34-5/6/7 (P4): SetupHP runs last upstream (:180–183); `Done` writes all three level stats
 // (:471–478); and the news reads base stats (`Base = 1` at every site).
+
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
@@ -32,6 +33,7 @@ import {
 } from "../src/core/LevelUp.js";
 import { Actor } from "../src/core/Scriptable/Actor.js";
 import { getLevelUpNews } from "../src/GUIScripts/LevelUp.js";
+import { resolveGUIScriptFunction } from "../src/plugins/GUIScript/ScriptModules.js";
 
 const TABLES = {
 	id2ClassName: { 1: "FIGHTER", 2: "MAGE", 3: "MAGE_FIGHTER" },
@@ -127,7 +129,12 @@ test("LVL34-4: boot injects the game flags at all three canLevelUp seams", () =>
 	for (const line of seams)
 		assert.match(line, /levelUpCheckOpts\((?:pc|actor)\)/, `no opts at: ${line.trim()}`);
 	assert.match(src, /isGemRBDemo\(probe\)/, "the demo refusal is injected");
-	assert.match(src, /GUIRECIwd2Gui\.getECL\(/, "IWD2's ECL comes from iwd2/GUIREC");
+	assert.match(
+		src,
+		/resolveGuiScriptModule\(gameType, "GUIREC"\)/,
+		"the ECL comes from the game's GUIREC",
+	);
+	assert.equal(typeof resolveGUIScriptFunction("GUIREC", "getECL", "iwd2"), "function");
 	assert.match(src, /isPST: isPST\(probe\)/, "the PST arm is injected");
 });
 

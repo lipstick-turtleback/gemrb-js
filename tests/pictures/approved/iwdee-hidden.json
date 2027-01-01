@@ -53,10 +53,10 @@
 			"id": 10001,
 			"type": "Button",
 			"frame": {
-				"x": 363,
-				"y": 138,
+				"x": 213,
+				"y": 145,
 				"w": 40,
-				"h": 28
+				"h": 32
 			},
 			"art": {
 				"w": 32,
@@ -69,10 +69,10 @@
 			"id": 20001,
 			"type": "Button",
 			"frame": {
-				"x": 703,
-				"y": 138,
+				"x": 533,
+				"y": 145,
 				"w": 40,
-				"h": 28
+				"h": 32
 			},
 			"art": {
 				"w": 32,
@@ -82,13 +82,45 @@
 		{
 			"window": "GUIOPT 10",
 			"kind": "picture and frame differ",
-			"id": 10003,
+			"id": 30001,
 			"type": "Button",
 			"frame": {
-				"x": 363,
-				"y": 204,
+				"x": 853,
+				"y": 145,
 				"w": 40,
-				"h": 28
+				"h": 32
+			},
+			"art": {
+				"w": 32,
+				"h": 32
+			}
+		},
+		{
+			"window": "GUIOPT 10",
+			"kind": "picture and frame differ",
+			"id": 30002,
+			"type": "Button",
+			"frame": {
+				"x": 853,
+				"y": 179,
+				"w": 40,
+				"h": 32
+			},
+			"art": {
+				"w": 32,
+				"h": 32
+			}
+		},
+		{
+			"window": "GUIOPT 10",
+			"kind": "picture and frame differ",
+			"id": 30003,
+			"type": "Button",
+			"frame": {
+				"x": 853,
+				"y": 213,
+				"w": 40,
+				"h": 32
 			},
 			"art": {
 				"w": 32,
@@ -101,10 +133,10 @@
 			"id": 10004,
 			"type": "Button",
 			"frame": {
-				"x": 363,
-				"y": 232,
+				"x": 213,
+				"y": 325,
 				"w": 40,
-				"h": 28
+				"h": 32
 			},
 			"art": {
 				"w": 32,
@@ -114,13 +146,13 @@
 		{
 			"window": "GUIOPT 10",
 			"kind": "picture and frame differ",
-			"id": 10005,
+			"id": 20002,
 			"type": "Button",
 			"frame": {
-				"x": 363,
-				"y": 260,
+				"x": 533,
+				"y": 403,
 				"w": 40,
-				"h": 28
+				"h": 32
 			},
 			"art": {
 				"w": 32,
@@ -130,13 +162,13 @@
 		{
 			"window": "GUIOPT 10",
 			"kind": "picture and frame differ",
-			"id": 20004,
+			"id": 30004,
 			"type": "Button",
 			"frame": {
-				"x": 703,
-				"y": 232,
+				"x": 853,
+				"y": 403,
 				"w": 40,
-				"h": 28
+				"h": 32
 			},
 			"art": {
 				"w": 32,
@@ -149,10 +181,10 @@
 			"id": 10008,
 			"type": "Button",
 			"frame": {
-				"x": 363,
-				"y": 354,
+				"x": 213,
+				"y": 481,
 				"w": 40,
-				"h": 28
+				"h": 32
 			},
 			"art": {
 				"w": 32,
@@ -162,29 +194,13 @@
 		{
 			"window": "GUIOPT 10",
 			"kind": "picture and frame differ",
-			"id": 20005,
+			"id": 10009,
 			"type": "Button",
 			"frame": {
-				"x": 703,
-				"y": 326,
+				"x": 213,
+				"y": 515,
 				"w": 40,
-				"h": 28
-			},
-			"art": {
-				"w": 32,
 				"h": 32
-			}
-		},
-		{
-			"window": "GUIOPT 10",
-			"kind": "picture and frame differ",
-			"id": 20006,
-			"type": "Button",
-			"frame": {
-				"x": 703,
-				"y": 354,
-				"w": 40,
-				"h": 28
 			},
 			"art": {
 				"w": 32,
@@ -197,10 +213,10 @@
 			"id": 10010,
 			"type": "Button",
 			"frame": {
-				"x": 363,
-				"y": 420,
+				"x": 213,
+				"y": 549,
 				"w": 40,
-				"h": 28
+				"h": 32
 			},
 			"art": {
 				"w": 32,
@@ -210,13 +226,13 @@
 		{
 			"window": "GUIOPT 10",
 			"kind": "picture and frame differ",
-			"id": 10011,
+			"id": 20005,
 			"type": "Button",
 			"frame": {
-				"x": 363,
-				"y": 448,
+				"x": 533,
+				"y": 549,
 				"w": 40,
-				"h": 28
+				"h": 32
 			},
 			"art": {
 				"w": 32,
@@ -226,13 +242,13 @@
 		{
 			"window": "GUIOPT 10",
 			"kind": "picture and frame differ",
-			"id": 10012,
+			"id": 20006,
 			"type": "Button",
 			"frame": {
-				"x": 363,
-				"y": 476,
+				"x": 533,
+				"y": 583,
 				"w": 40,
-				"h": 28
+				"h": 32
 			},
 			"art": {
 				"w": 32,
@@ -242,13 +258,13 @@
 		{
 			"window": "GUIOPT 10",
 			"kind": "picture and frame differ",
-			"id": 20007,
+			"id": 30005,
 			"type": "Button",
 			"frame": {
-				"x": 703,
-				"y": 420,
+				"x": 853,
+				"y": 481,
 				"w": 40,
-				"h": 28
+				"h": 32
 			},
 			"art": {
 				"w": 32,
@@ -258,13 +274,13 @@
 		{
 			"window": "GUIOPT 10",
 			"kind": "picture and frame differ",
-			"id": 20008,
+			"id": 30006,
 			"type": "Button",
 			"frame": {
-				"x": 703,
-				"y": 448,
+				"x": 853,
+				"y": 515,
 				"w": 40,
-				"h": 28
+				"h": 32
 			},
 			"art": {
 				"w": 32,
@@ -274,13 +290,13 @@
 		{
 			"window": "GUIOPT 10",
 			"kind": "picture and frame differ",
-			"id": 20009,
+			"id": 30007,
 			"type": "Button",
 			"frame": {
-				"x": 703,
-				"y": 476,
+				"x": 853,
+				"y": 549,
 				"w": 40,
-				"h": 28
+				"h": 32
 			},
 			"art": {
 				"w": 32,
@@ -290,45 +306,13 @@
 		{
 			"window": "GUIOPT 10",
 			"kind": "picture and frame differ",
-			"id": 20010,
+			"id": 30008,
 			"type": "Button",
 			"frame": {
-				"x": 703,
-				"y": 504,
+				"x": 853,
+				"y": 583,
 				"w": 40,
-				"h": 28
-			},
-			"art": {
-				"w": 32,
 				"h": 32
-			}
-		},
-		{
-			"window": "GUIOPT 10",
-			"kind": "picture and frame differ",
-			"id": 20011,
-			"type": "Button",
-			"frame": {
-				"x": 703,
-				"y": 532,
-				"w": 40,
-				"h": 28
-			},
-			"art": {
-				"w": 32,
-				"h": 32
-			}
-		},
-		{
-			"window": "GUIOPT 10",
-			"kind": "picture and frame differ",
-			"id": 20012,
-			"type": "Button",
-			"frame": {
-				"x": 703,
-				"y": 560,
-				"w": 40,
-				"h": 28
 			},
 			"art": {
 				"w": 32,
@@ -416,8 +400,5 @@
 			}
 		}
 	],
-	"log": [
-		"warning: [other:RLE] DecodeRLEData: RLE stream ended early (13x13)",
-		"warning: [resource:BAMImporter] MGO2SDE: frame lookup table of 65535 entries at 2076 runs past the end (69143 bytes); using a zero table"
-	]
+	"log": ["warning: [other:RLE] DecodeRLEData: RLE stream ended early (13x13)"]
 }

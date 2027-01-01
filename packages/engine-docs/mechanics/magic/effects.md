@@ -517,8 +517,8 @@ every refresh. Upstream mixes the two in five handlers: they pass the timing to 
 One hit of a vampire carried the saves to their worst value within seconds, and Restoration, which removes the
 record, could not bring them back. **Port deviation (rule 25):** a kept effect moves only the current value
 (`handleHeldSaves`, `HandleFxBonus(…, false)`), so it counts once and ends with its record. IESDP describes the
-drain as lasting while the effect does (op 216). The same calls in `IWDOpcodes` belong to deferred games and are open
-as HELD-IWD-1.
+drain as lasting while the effect does (op 216). The same holds for `IWDOpcodes`
+(HELD-IWD-1): only its armor class by damage type answers `FX_PERMANENT`, and only that one writes the base.
 
 ### `Actor::RefreshEffects` (Actor.cpp:2743 — read verbatim, the real
 
@@ -1164,7 +1164,7 @@ Three of those rows are dead, and not by accident of the port: rows 16, 17 and 1
 result to `condition` (`:6637`, `:6642`, `:6646`) while the other trigger rows assign to `entry`, and
 the per-frame arm then _overwrites_ `condition` with `entry != nullptr` (`:6687`) — so a stored
 contingency on `Die()`, `Died([ANYONE])` or `TurnedBy([ANYONE])` can never fire, however true the
-trigger is. All three are kept verbatim (the port matches at `handlers.js:4673–4683`); the pin below
+trigger is. All three are kept verbatim (the port matches at `handlers.js:4725–4735`); the pin below
 asserts the silence rather than the intent, so "fixing" it shows up as a failing test.
 
 "Every round" is a **modulo on the caster's own clock**, not a timer: an actor uses
@@ -1181,7 +1181,7 @@ own distance is compared with `WithinPersonalRange`, and a failure displays
 `HCStrings::ContingencyFail` and skips that one spell (`:6678–6687`). `GOTHIT`'s screenshot-worthy
 quirk is in rows 8/9 above: they compute `nearest` and then range-test `actor`, the _selected_ cast
 target, while row 14 tests `nearest`. Both are kept verbatim in the port
-(`plugins/FXOpcodes/handlers.js:4639–4670`), because "fixing" either silently changes when a
+(`plugins/FXOpcodes/handlers.js:4691–4722`), because "fixing" either silently changes when a
 contingency fires.
 
 Op 234 (`:6722–6745`) is the editor trigger, in this order: cutscene mode refuses
@@ -1205,8 +1205,32 @@ The sequencer trio mirrors it with two asymmetries worth knowing:
   audible, unlike op 146's nested casts), then marks the store record
   `FX_DURATION_JUST_EXPIRED` (`:7251`).
 
+**Port deviation (rule 25; SEQUENCER-1).** Op 258 names in its resource the sequencer it belongs to, and the port releases
+that one; upstream takes the first of the queue. In the Enhanced Editions op 260 does the same at a place. GemRB keeps the
+crash of BG2 under that number, so the port's tables rename the row (`data/unhardcoded/rows.js`). When every stored spell
+is cast at a place, the window teaches `SPWI420P`, else `SPWI420D` (IESDP ops 257, 260).
+
+### Seven Eyes (SEVENEYES-1)
+
+**Port deviation (rule 25).** IWD:EE casts seven effects of op 335, one for each eye, and one of op 336 for the picture.
+
+| Field of op 335 | Meaning                                                          |
+| --------------- | ---------------------------------------------------------------- |
+| Parameter1      | spell state, 48–54                                               |
+| Parameter2      | row of `7EYES.2DA`; −1 keeps the eye for its whole time          |
+| Special         | group of the picture, 0 in the game's spell                      |
+| Resource        | the ability it grants, `SPIN107`–`SPIN113`, which spends the eye |
+
+Upstream shifts the state bit by `special`, so all seven were the Eye of the Mind, and it looks for the effects of the older
+games when an eye is used up, so none went out (`FXOpcodes.cpp:8554–8565`). In the port the row decides. An effect that
+passed every resistance and save meets `7EYES.2DA`: a cell is an opcode, `12*<damage type>`, or a spell. The first eye
+that names it blocks it, says so, and ends with its ability (`core/SevenEyes.js`). Weapon hits and elemental damage reach
+the eye where upstream asks for it, in the attack and in `Actor::Damage`.
+
+Op 336 draws `#7EYES1<letter>` behind the head and `#7EYES2<letter>` in front; G is seven eyes, A is one.
+
 `ContingencyFail`, `ContingencyDupe` and `SequencerDupe` are the three messages this family owns;
-the port keeps all three (`handlers.js:4728`, `:4804`, `:4070`).
+the port keeps all three (`handlers.js:4780`, `:4804`, `:4070`).
 
 [`effects.contingency.test.js`](../../test/magic/effects.contingency.test.js) pins the 22
 `COND_*` ids as literals, the `Parameter1` selector, the three HP thresholds with a `maxhp` that
@@ -1298,7 +1322,7 @@ differently numbered `Protection:Spell2` record and number `Protection:Spell3` t
 GemRB binds names to numbers through each game's `effects.ids` (`EffectQueue.cpp:65–119`), so one
 handler serves different ids per game and the same id means different handlers — the port mirrors that
 with per-game tables (`packages/engine/src/data/unhardcoded/{bg2,bg2ee,iwd}.js`), which is also why its
-`handlers.js:3746` comment "_op 0xce_ `Protection:Spell2`" is right for IWD and wrong for BG2.
+`handlers.js:3733` comment "_op 0xce_ `Protection:Spell2`" is right for IWD and wrong for BG2.
 
 What the display half still cannot show headlessly: the text itself. `DisplayStringName` and
 `DisplayConstantStringName` go through the host's message service, so the pin asserts the _decision_
@@ -1327,7 +1351,7 @@ and memorisation go) and **61** an 8-character one (the known entry only). Secon
 
 The shipped data uses arm 0 (977 records), arm 1 (17) and the value 3 (17 records), which is not a
 `case` and therefore falls into `default` — the C++ switch has arms 1 and 2 only, so 3 behaves as 0.
-Nothing on this install uses arm 2. The port keeps all three arms (`handlers.js:2861–2914`) with one
+Nothing on this install uses arm 2. The port keeps all three arms (`handlers.js:2853–2906`) with one
 deliberate difference: arm 1 is bounded by `countSpells + 1` and a 1024-attempt ceiling (rule 21),
 because upstream's `do {} while` trusts `HaveSpell` to go false; arm 2 keeps the `0xFFFFFFFF`
 residue. Its comment on that function says "_op 0x93_", which is `Spell:Learn` (147);
@@ -1371,7 +1395,7 @@ then applies two guards that a reader of the opcode table alone would miss:
   phase argument is a lock switch, not a timer: `locked = !phase` (`:8128`), so op 50's explicit **phase
   0 locks the slot** and any later call with a nonzero phase is refused while it is locked (`:8127`),
   whereas the pulse ops pass no phase (`-1`) and so write and unlock. A stored phase past `2 * speed`
-  wraps to 0 (`:8174`). The port comment at `handlers.js:2649` says "unlocks"; the oracle says lock.
+  wraps to 0 (`:8174`). The port comment at `handlers.js:2641` says "unlocks"; the oracle says lock.
 - every other location is refused when `location & 0xffffffc8` is non-zero (`:8140`) — only bits 0–2, 4
   and 5 may be set, i.e. 0…7, 16…23, 32…39 and 48…55 — and a surviving value is remapped
   `00xx0yyy → 000xxyyy` by `(loc & 7) | ((loc >> 1) & 0x18)` (`:8141`) into one of the eight slots per
@@ -1436,7 +1460,7 @@ case-insensitive `find` over the install directory returns nothing. `ReadResRefT
 vector stays empty, so on this install **every one of the 1132 records takes the `Unhandled Type` arm and
 no spell-hit animation is ever played**. The opcode is live only on a game that ships the table; that
 divergence is the game's data, not the port's code — the port mirrors the oracle line for line
-(`handlers.js:3107–3151`). A pin can assert the four arms and the spawn arguments with a synthetic table
+(`handlers.js:3099–3143`). A pin can assert the four arms and the spawn arguments with a synthetic table
 (it does, below); it cannot assert the art.
 
 ## A high word read out of `Parameter2` is a logical shift (r2115)

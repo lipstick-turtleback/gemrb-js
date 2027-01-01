@@ -1,7 +1,29 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Port deviation (owner request, IWDPLACE-1, IWDOPT-1). IWD:EE shares control
 // numbers with the other editions, but its art and string table are independent.
-import { EE_BAR_FRAMES, EE_CORRECTIONS, EE_TABLE_ALIASES, label, textBars } from "./ee.js";
+import {
+	EE_BAR_FRAMES,
+	EE_CORRECTIONS,
+	EE_EXTRA_FONTS,
+	EE_FACE_SIZES,
+	EE_LABEL_FONTS,
+	EE_TABLE_ALIASES,
+	HEADING_SHIFTS,
+	label,
+	textBars,
+} from "./ee.js";
+import { CREATURES_IWDEE, STANCES_IWDEE } from "./iwdee-creatures.js";
+import { PLANKS_IWDEE } from "./iwdee-planks.js";
+import { SURGE_TEXTS_IWDEE } from "./surge-texts.js";
+
+/**
+ * LOADHINT-1: the table of the game is empty, but its texts have the hints: those of the load screen, without the one
+ * on the screen sizes of Baldur's Gate 2, and the advice of its "How to play" pages that is more than a label.
+ */
+const hints = Object.freeze([
+	34676, 34677, 34678, 34679, 34681, 34682, 34683, 34684, 34685, 34922, 34938, 34952, 34955, 34958,
+	34969, 34970, 34978, 34980, 34981, 34982, 34983, 34984, 34986, 34988, 34989, 34990, 38700, 38854,
+]);
 
 // GUIOPT 10: the help hit area must always follow its caption. The auto-pause
 // columns start on different rows. Enhancements keeps eight rows: IWD:EE is not
@@ -88,15 +110,20 @@ const small = [762, 106, 61, 96];
 const help = [5, 6];
 /** @type {import("./index.js").GameProfile} */
 export const iwdee = Object.freeze({
+	hints,
 	tableAliases: EE_TABLE_ALIASES,
 	skillCaptions: true,
 	splitStealth: true,
 	fullResistances: true,
+	bioInSpeechTable: true,
+	classBiographies: true,
+	armourLock: true,
 	animationRates: true,
-	largeRealms: true,
+	extraFonts: EE_EXTRA_FONTS,
+	faceSizes: EE_FACE_SIZES,
+	plainFonts: EE_LABEL_FONTS,
 	extendedSpellControls: true,
 	effectColumns: 4,
-	fixedItemPicture: true,
 	staticLoadArt: true,
 	dayParts: { day: 4388, night: 4389, morning: 4390, afternoon: 4391, evening: 4392 },
 	deathMovie: "death",
@@ -109,17 +136,31 @@ export const iwdee = Object.freeze({
 	// Team (the game ends when the whole party falls), SetSaveDir before the message window,
 	// GamePause(0, 0) after, and saves upgrade straight to expansion 3 (iwd/Game.py:22–25).
 	protagonistMode: "team",
+	// PARTYSTART-1: New Game leads to the party screen, and the menu back to the choice of the campaign.
+	newGameScript: "PartyFormation",
+	campaignChooser: true,
+	expansionXP: "START_MP_XP",
+	// EXPDOOR-1: KUEXPDOR.BCS removes the way to Lonelywood without the first; AR9101.INI needs the second for Hobart, who
+	// takes it back when he has come (LWHOBART.BCS).
+	openingGlobals: [
+		{ name: "EXPANSION_DOOR" },
+		{ name: "9101_SPAWN_HOBART", unless: "9101_HOBART_INIT" },
+	],
 	enterGameSaveDir: true,
 	enterGameUnpause: true,
 	expansionLevel: 3,
 	// IWDDIAL-1: the rectangular hour image protrudes behind the round face.
 	selfContainedClock: true,
 	corrections: new Set([
-		...EE_CORRECTIONS.filter((id) => id !== "BOOKLABEL-1"),
+		// CGTITLE-1: here the other titles of the creation are not in capitals.
+		...EE_CORRECTIONS.filter((id) => id !== "BOOKLABEL-1" && id !== "CGTITLE-1"),
 		"BG2PAGES-1",
 		"CGPOS-2",
 		"IWDPORT-1",
 		"BO-5",
+		"SCROLLTEXT-1",
+		"RECORDROWS-1",
+		"FIRSTHP-1",
 	]),
 	// GUIOPT.py:144–168,315–323,365: additional controls shipped in these pages.
 	optionRows: {
@@ -128,13 +169,7 @@ export const iwdee = Object.freeze({
 			[53, 52, 49, "HP Over Head", 40197],
 			[55, 54, 50, "Maximum HP", 40292],
 			[57, 56, 51, "3E Thief Sneak Attack", 40199],
-			[
-				59,
-				58,
-				52,
-				null,
-				"Nightmare mode is available in Hidden options. It cannot be reversed during play.",
-			],
+			[59, 58, 52, "Nightmare Mode", 40201], // Heart of Fury Mode (FURYSWITCH-1)
 			[61, 60, 53, null, "The damage setting also disables bonus experience."],
 			[
 				63,
@@ -150,13 +185,15 @@ export const iwdee = Object.freeze({
 		77525: "Color the markers beneath party members.",
 		102477: "Ask before removing a spell from the spellbook.",
 	},
-	optionsSprite: "GUIBUTWT",
+	optionsSprite: ["GUIBUTWT", 1],
 	barFrames: EE_BAR_FRAMES,
 	sliderEnds: { GUISLDR: 234 },
 	bars: {
 		GUICG: { "7:40": [806, 100, 440], "18:5": [804, 445, 150] },
-		GUIREC: { "19:5": [804, 445, 150] },
+		GUIREC: { "3:108": [520, 256, 415], "19:5": [804, 445, 150] },
 	},
+	planks: PLANKS_IWDEE,
+	labelShifts: { GUISTORE: HEADING_SHIFTS },
 	textMargins: {
 		GUIOPT: {
 			"6:33": help,
@@ -189,21 +226,64 @@ export const iwdee = Object.freeze({
 		GUIINV: { "6:8": [4, 3] },
 		GUISTORE: { "7:12": [5, 5] },
 	},
+	/** The texts of BG2:EE's tables that are not under the same number here (IWDTEXT-1). */
+	tableTexts: {
+		danceTip: 40881,
+		wildMage: [34656, 34655, 34657],
+		messages: {
+			DMG_MAGICFIRE: 25016,
+			DMG_MAGICCOLD: 25015,
+			CONTROLLED: 34692,
+			SNAREFAILED: 34667,
+			SNARESUCCEED: 3799,
+			SONG_SILENCED: 21298,
+		},
+	},
+	surgeTexts: SURGE_TEXTS_IWDEE,
+	creatures: CREATURES_IWDEE,
+	creatureStances: STANCES_IWDEE,
 	modalMessages: {
 		DETECTTRAPS: [34619, 34620],
 		TURNUNDEAD: [34621, 34622],
 		BARDSONG: [34624, 34625],
+		SHAMANDANCE: [40882, 40883],
 	},
 	// IWDINV-1: the four recesses are part of the background, no separate overlay.
 	inventoryEmblems: { ac: [560, 106], hp: [559, 218], thac0: [559, 333], damage: [560, 445] },
 	places: {
-		storeItem: [[4, 317, null]],
+		// ITEMTEXT-1: the text went up to the painted edge of the parchment; 40 px are left on each side.
+		item: [
+			[5, 94, 207, 680, 312],
+			[6, 758, 207, null, 312],
+			[label(11), 94, 178, 664],
+		],
+		spell: [
+			[3, 94, 207, 680, 312],
+			[4, 758, 207, null, 312],
+		],
+		storeItem: [
+			[4, 317, null],
+			[5, 94, 207, 680, 312],
+			[6, 758, 207, null, 312],
+			[label(7), 94, 178, 664],
+		],
 		storeBuy: [
 			[label(42), 719, 66, 108, 42],
 			[label(46), 469, 119, 358, 20],
 		],
-
-		menu: [[label(11), null, 130]],
+		// STOREGOLD-1: the numbers ended on the frame around them.
+		storeIdentify: [[label(1), 719, 72, 100]],
+		storeCures: [[label(1), 719, 72, 100]],
+		storeDrinks: [[label(18), 719, 72, 100]],
+		storeDonate: [[label(8), 700, 75, 100]],
+		storeRooms: [
+			[label(9), 724, 71, 100],
+			[label(13), 724, null, 110],
+		],
+		menu: [
+			[label(3), null, 99],
+			[label(11), null, 127],
+		],
 		extras: [[3, 125, 70, 407, 68]],
 		gameplay,
 		voices,
@@ -218,11 +298,18 @@ export const iwdee = Object.freeze({
 		enhancements: switches(true),
 		sound: [[13, 282, 406]],
 		journal: [
-			[5, 388, 114, 144, 28],
+			[5, 321, 103, 222, 40],
 			[label(10), 321, 103, 222, 40],
 		],
 		inventory: textBars(
-			[77, 78, 79, 80].map((id, i) => [id, 81 + i, i === 3 ? 606 : 605, 810, 86]),
+			[77, 78, 79, 80].map((id, i) => [
+				id,
+				81 + i,
+				i === 3 ? 606 : 605,
+				810,
+				86,
+				[65, 173, 290, 400][i],
+			]),
 		),
 		records: textBars([
 			[53, 57, 92, 321, 74],
@@ -247,7 +334,21 @@ export const iwdee = Object.freeze({
 	mageSlots: 32,
 	versionRise: 54,
 	barMiddles: { creation: 39, levelUp: 195 },
-	levelUpShift: -21, // POINTBAR-1: keep the proficiency bar clear of the vertical frame.
+	smallCapitals: true,
+	spellPlate: true,
+	prologue: 16202,
+	// The boxes of the names and of the buttons differ in height: the whole box of the results is drawn again over both,
+	// and stones of the wall over what stands out above it.
+	skillRoom: {
+		covers: [
+			{ to: [866, 238, 136, 22], from: [866, 218], rows: 20 },
+			{ to: [556, 255, 310, 5], from: [556, 250], rows: 5 },
+			{ to: [555, 260, 446, 217], from: [555, 477], rows: 217 },
+		],
+		text: [566, 269, 410, 200],
+		bar: [976, 269, 16, 200],
+	},
+	levelUpShift: { names: -21, buttons: -21, bar: -12 },
 	unusedVideo: [
 		[3, label(1), 37, 17203, "Set the brightness on your screen."],
 		[22, label(22), 38, 17204, "Text uses the size of the original windows."],
@@ -297,6 +398,7 @@ export const iwdee = Object.freeze({
 		61560: 17092,
 		61932: 34699,
 		62016: 34700,
+		62024: 34706,
 		62146: 15581,
 		63668: 34711,
 		63745: 34712,

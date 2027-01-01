@@ -20,7 +20,7 @@ import { roll as coreRoll, RAND } from "@gemrb-js/formats/core/RNG.js";
 import { GA, IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
 import { RCCache } from "../Cache.js";
-import { bg2TimeStruct, ScriptableType } from "../Core.js";
+import { defaultTimeStruct, ScriptableType } from "../Core.js";
 import { DF_IN_DIALOG, DF_POSTPONE_SCRIPTS } from "../GUI/GameControlDefs.js";
 import { Journal } from "../Journal.js";
 import { IF } from "../Scriptable/Scriptable.js";
@@ -376,7 +376,7 @@ export class ScriptRuntime {
 		this.readScriptStream = readScriptStream;
 		this.parser = parser ?? new ParseBCS({ actionFlags, triggerFlags, log });
 		// core->Time — the game clock the Time/TimeOfDay triggers read (Interface.h:101).
-		this.timeStruct = timeStruct ?? bg2TimeStruct();
+		this.timeStruct = timeStruct ?? defaultTimeStruct();
 		this.bcsCache = new RCCache();
 	}
 
@@ -464,9 +464,8 @@ export class ScriptRuntime {
 			this.log("error", `Corrupted (too high) trigger code: ${id}`);
 			return 0;
 		}
-		// Port deviation (owner directive, rule 25; IESDP bgeetriggers 0x40E0, WeiDU's
-		// TriggerOverride): the trigger after NextTriggerObject is evaluated in reference to that
-		// object. When the object cannot be found it is false, negated or not.
+		// GameScript.cpp:2111–2116: the trigger behind NextTriggerObject is evaluated as that object.
+		// When the object cannot be found it is false, negated or not.
 		if (trigger.senderObject) {
 			const { senderObject, ...own } = trigger;
 			const target = this.matching.getScriptableFromObject(sender, senderObject);

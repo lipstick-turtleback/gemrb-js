@@ -101,6 +101,9 @@ no error; the 1,027 BAM V2 files carry 3,740 cycle-logical frames and take the P
 path instead. `packages/engine-docs/test/resources/bitmap-resources.bg2ee.test.js` walks the KEY and parses
 all 17,188 files, so any of these four numbers drifting reddens it.
 
+The table has as many slots as the last cycle needs. A cycle without frames needs none: upstream counts its first frame too, and five such
+cycles at 65535 cost `MGO2SDE` of IWD:EE its whole table (BAMEMPTY-1).
+
 ## BAM V1 header, frame and cycle layout
 
 GemRB `plugins/BAMImporter/BAMImporter.cpp:47–110`. Offsets are relative to the structure the row
@@ -602,6 +605,17 @@ TextContainer (`core/GUI/TextArea.cpp:368–397,753–760`,
 field. The save spec describes how the buttons commit the
 [biography reference and text](../persistence/save-files.md#save-local-talk-table).
 
+## Which art a creature has
+
+`avatars.2da` gives each animation number its art. A number without a row takes the nearest row below it (`CharAnimations.cpp:713–739`), so a
+missing row shows as the wrong creature and never as an error. The Enhanced Editions describe every animation in an INI file of that number
+(IESDP, `ini_anim`), which upstream does not read. [The audit](../../../engine/test/creature-art.test.js) compares the two for every creature of
+the installed games.
+
+Port deviations (rule 25): `correctArt` in `data/unhardcoded/ee-creatures.js` corrects the rows all three games share (CREATUREART-1,
+CREATUREART-2), and the profile of IWD:EE adds the creatures that only it has (IWDCREATURE-1). When an attack, a shot or a spell has no art, the
+plain attack is drawn, where upstream draws nothing (POSEART-1).
+
 ## Inventory paperdolls
 
 The inventory paperdoll picks the row for the actor's animation ID from
@@ -613,7 +627,7 @@ An off-hand weapon uses the `OIN` suffix. Smaller helmet models substitute
 equipment. Flinds and ogres retain their colours without equipment.
 (`GUIScripts/bg2/GUIINV.py:140–158`, `GUIScripts/PaperDoll.py:117–141,338–373`.)
 
-Port deviation (rule 25; DOLLART-1): `correctDolls` in `data/unhardcoded/ee-creatures.js` gives every race, sex, class and armor of BG1:EE and BG2:EE its own figure,
+Port deviation (rule 25; DOLLART-1): `correctDolls` in `data/unhardcoded/ee-creatures.js` gives every race, sex, class and armor of the three Enhanced Editions its own figure,
 such as `CGFW2INV`, as the animation INI files name them (`resref_paperdoll`; IESDP, `ini_anim`). Upstream's table shows women among the dwarves as men,
 gnomes as halflings, mages of both as thieves, and thieves in chain or plate as fighters. The smallest equipment, `WPH…INV`, exists for 31 of about 63 kinds;
 for the others, such as short bows and bastard swords, the size `S` is drawn where upstream shows nothing.

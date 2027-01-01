@@ -56,11 +56,7 @@ import {
 } from "@gemrb-js/formats/core/RGBAColor.js";
 import { RAND, RandomFlip } from "@gemrb-js/formats/core/RNG.js";
 import { SaveGameAREExtractor } from "@gemrb-js/formats/core/SaveGameAREExtractor.js";
-import {
-	buildSpellTables,
-	resolveSpellNameFromNumber,
-	resolveSpellNumber,
-} from "@gemrb-js/formats/core/Spell.js";
+import { buildSpellTables, resolveSpellNumber } from "@gemrb-js/formats/core/Spell.js";
 import { GEM_STREAM_START } from "@gemrb-js/formats/core/Streams/DataStream.js";
 import {
 	CachePath,
@@ -86,7 +82,6 @@ import {
 import { parseWavHeader, WavPcmReader } from "@gemrb-js/formats/plugins/WAVReader/WAVReader.js";
 import { AreaFilms } from "./core/AreaFilm.js";
 import { AmbientMgr } from "./core/Audio/AmbientMgr.js";
-import { AudioBackend, STREAM_QUEUE_MIN_SIZE } from "./core/Audio/AudioBackend.js";
 import { MusicLoop } from "./core/Audio/MusicLoop.js";
 import { AudioPlayback } from "./core/Audio/Playback.js";
 import { SpatialMonitor } from "./core/Audio/SpatialMonitor.js";
@@ -101,7 +96,6 @@ import {
 	getClabForKitRow,
 	getClassProgress,
 	getIWD2KitIndex,
-	ISCLASS,
 	initActorTables,
 	isClassFromName,
 	loadClassSkills,
@@ -110,7 +104,7 @@ import {
 } from "./core/CharGen.js";
 import { damageRange, getCombatDetailsReport } from "./core/CombatDetails.js";
 import {
-	bg2TimeStruct,
+	defaultTimeStruct,
 	personalDistanceScriptables,
 	ScriptableType,
 	TimeStruct,
@@ -119,9 +113,9 @@ import {
 import { DialogHandler } from "./core/DialogHandler.js";
 import { DisplayMessage, FT, GUIColors, StrRefs } from "./core/DisplayMessage.js";
 import { canDualClass, dualClass } from "./core/DualClass.js";
-import { EffectQueue, FX_RESULT } from "./core/EffectQueue.js";
+import { EffectQueue } from "./core/EffectQueue.js";
 import { FogRenderer } from "./core/FogRenderer.js";
-import { EF_SELECTION, Game, JP_INITPOS, RestChecks } from "./core/Game.js";
+import { Game, JP_INITPOS, RestChecks } from "./core/Game.js";
 import { GameData, translateStat } from "./core/GameData.js";
 import { actionLinksBatch } from "./core/GameScript/ActionLinks.js";
 import {
@@ -133,7 +127,6 @@ import {
 	moveItemCore,
 	seeCore,
 } from "./core/GameScript/GSUtils.js";
-import { ParseBCS } from "./core/GameScript/ParseBCS.js";
 import { DSF } from "./core/GameScript/ScriptFlags.js";
 import { initializeIEScript } from "./core/GameScript/ScriptTables.js";
 import { partyHasItemCore } from "./core/GameScript/StatTriggerLinks.js";
@@ -154,7 +147,6 @@ import {
 import { Label } from "./core/GUI/Label.js";
 import { TextArea } from "./core/GUI/TextArea.js";
 import { TooltipBackground } from "./core/GUI/Tooltip.js";
-import { View } from "./core/GUI/View.js";
 import {
 	AUTOPAUSE,
 	addLoadedFont,
@@ -173,7 +165,6 @@ import {
 	destroyInterface,
 	disableMusicPlaylist,
 	EventFlags,
-	gameLoop,
 	getAmbientManager,
 	getAudioPlayback,
 	getAudioSettings,
@@ -238,15 +229,12 @@ import {
 	getCurrentStore as interfaceGetCurrentStore,
 	getCutSceneRunner as interfaceGetCutSceneRunner,
 	getEffect as interfaceGetEffect,
-	getGame as interfaceGetGame,
 	getGameControl as interfaceGetGameControl,
-	getItemTypeTable as interfaceGetItemTypeTable,
 	getListFrom2DA as interfaceGetListFrom2DA,
 	getMouseScrollSpeed as interfaceGetMouseScrollSpeed,
 	getResRefFrom2DA as interfaceGetResRefFrom2DA,
 	getRumour as interfaceGetRumour,
 	getString as interfaceGetString,
-	getToken as interfaceGetToken,
 	getUseContainer as interfaceGetUseContainer,
 	hasFeature as interfaceHasFeature,
 	isFreezed as interfaceIsFreezed,
@@ -283,7 +271,6 @@ import {
 	QuitFlags,
 	quitGame,
 	readItemServices,
-	readSoundChannelsTable,
 	resetDictionaries,
 	saveConfig,
 	savedExtension,
@@ -335,7 +322,6 @@ import {
 	timerCount,
 	toggleViewsEnabled,
 	updateMasterScript,
-	updateTimers,
 	writeCharacter,
 	writeGame,
 	writeWorldMap,
@@ -347,7 +333,6 @@ import {
 	IE_INV_ITEM,
 	Inventory,
 	IW_NO_EQUIPPED,
-	ieInventoryType,
 	SLOT,
 	SLOT_EFFECT,
 } from "./core/Inventory.js";
@@ -396,43 +381,18 @@ import { Table } from "./core/Table.js";
 import { TileMap } from "./core/TileMap.js";
 import { TileOverlay } from "./core/TileOverlay.js";
 import { loadAreaSearchmap } from "./core/Video/AreaView.js";
-import { setVideoDriver, VideoDriver } from "./core/Video/Video.js";
+import { VideoDriver } from "./core/Video/Video.js";
 import { GAMVersion } from "./core/versions.js";
-import {
-	CLASSIC_FALLBACK,
-	GUI_ART_SCALE_BY_TYPE,
-	GUI_SCRIPT_GAME_DIR,
-} from "./data/installations.js";
+import { CLASSIC_FALLBACK, GUI_ART_SCALE_BY_TYPE } from "./data/installations.js";
 import { UNHARDCODED_SHARED } from "./data/unhardcoded/index.js";
-import * as ActionsWindowGui from "./GUIScripts/ActionsWindow.js";
-import * as AutodetectBg2Gui from "./GUIScripts/Autodetect.js";
 import { isBg2Demo } from "./GUIScripts/Autodetect.js";
-import { loadFileDict } from "./GUIScripts/AutodetectCommon.js";
-import * as AutodetectBg1Gui from "./GUIScripts/bg1/Autodetect.js";
-import * as CharGenGui from "./GUIScripts/CharGen.js";
-import * as CharGen2Gui from "./GUIScripts/CharGen2.js";
-import * as CharGen3Gui from "./GUIScripts/CharGen3.js";
-import * as CharGen4Gui from "./GUIScripts/CharGen4.js";
-import * as CharGen5Gui from "./GUIScripts/CharGen5.js";
-import * as CharGen6Gui from "./GUIScripts/CharGen6.js";
-import * as CharGen7Gui from "./GUIScripts/CharGen7.js";
-import * as CharGen8Gui from "./GUIScripts/CharGen8.js";
-import * as CharGen9Gui from "./GUIScripts/CharGen9.js";
 import * as CharGenEndGui from "./GUIScripts/CharGenEnd.js";
-import * as ClockGui from "./GUIScripts/Clock.js";
 import { loadCommonTables } from "./GUIScripts/CommonTables.js";
-import * as CommonWindowGui from "./GUIScripts/CommonWindow.js";
 import { portraitPanePress, toggleGUIHidden } from "./GUIScripts/CommonWindow.js";
 import * as ConsoleGui from "./GUIScripts/Console.js";
 import * as ContainerGui from "./GUIScripts/Container.js";
-import * as DemoEndGui from "./GUIScripts/DemoEnd.js";
-import * as DevSetupGui from "./GUIScripts/DevSetup.js";
-import * as DevStartGui from "./GUIScripts/DevStart.js";
 import { dumpUnusableItems, grantDualClassSpells } from "./GUIScripts/DualClass.js";
-import * as AutodetectDemoGui from "./GUIScripts/demo/Autodetect.js";
-import * as ExportFileGui from "./GUIScripts/ExportFile.js";
 import { fixRaceTable } from "./GUIScripts/FixRaceTable.js";
-import * as GameGui from "./GUIScripts/Game.js";
 import {
 	isTOB as gameCheckIsTOB,
 	hasHOW,
@@ -452,215 +412,35 @@ import {
 	isPST,
 	isPSTEE,
 } from "./GUIScripts/GameCheck.js";
-import * as GUICG1Gui from "./GUIScripts/GUICG1.js";
-import * as GUICG2Gui from "./GUIScripts/GUICG2.js";
-import * as GUICG3Gui from "./GUIScripts/GUICG3.js";
-import * as GUICG4Gui from "./GUIScripts/GUICG4.js";
-import * as GUICG5Gui from "./GUIScripts/GUICG5.js";
-import * as GUICG6Gui from "./GUIScripts/GUICG6.js";
-import * as GUICG7Gui from "./GUIScripts/GUICG7.js";
-import * as GUICG8Gui from "./GUIScripts/GUICG8.js";
-import * as GUICG9Gui from "./GUIScripts/GUICG9.js";
-import * as GUICG10Gui from "./GUIScripts/GUICG10.js";
-import * as GUICG13Gui from "./GUIScripts/GUICG13.js";
-import * as GUICG15Gui from "./GUIScripts/GUICG15.js";
-import * as GUICG19Gui from "./GUIScripts/GUICG19.js";
-import * as GUICG22Gui from "./GUIScripts/GUICG22.js";
-import * as GUICG23Gui from "./GUIScripts/GUICG23.js";
-import * as GUICG24Gui from "./GUIScripts/GUICG24.js";
 import { createScrollbarTemplate } from "./GUIScripts/GUIClasses.js";
 import * as GUICommonGui from "./GUIScripts/GUICommon.js";
-import * as GUICommonWindowsGui from "./GUIScripts/GUICommonWindows.js";
-import * as GUIINVGui from "./GUIScripts/GUIINV.js";
-import * as GUIJRNLGui from "./GUIScripts/GUIJRNL.js";
 import * as GUILOADGui from "./GUIScripts/GUILOAD.js";
-import * as GUIMAGui from "./GUIScripts/GUIMA.js";
-import * as GUIMGGui from "./GUIScripts/GUIMG.js";
-import * as GUIMOVIEGui from "./GUIScripts/GUIMOVIE.js";
 import * as GUIOPTGui from "./GUIScripts/GUIOPT.js";
-import * as GUIPortraitCommonGui from "./GUIScripts/GUIPortraitCommon.js";
-import * as GUIPRGui from "./GUIScripts/GUIPR.js";
-import * as GUIRECGui from "./GUIScripts/GUIREC.js";
-import { defaultBiographyRef } from "./GUIScripts/GUIRECCommon.js";
-import * as GUISAVEGui from "./GUIScripts/GUISAVE.js";
+import { setStockBiography } from "./GUIScripts/GUIRECCommon.js";
 import { quickSavePressed } from "./GUIScripts/GUISAVE.js";
-import * as GUISONGSGui from "./GUIScripts/GUISONGS.js";
 import * as GUISTOREGui from "./GUIScripts/GUISTORE.js";
 import * as GUIWORLDGui from "./GUIScripts/GUIWORLD.js";
-import * as ImportFileGui from "./GUIScripts/ImportFile.js";
-import * as ImportGameGui from "./GUIScripts/ImportGame.js";
 import { onDropItemToPC as inventoryCommonOnDropItemToPC } from "./GUIScripts/InventoryCommon.js";
-import * as AutodetectIwdGui from "./GUIScripts/iwd/Autodetect.js";
-import * as AlignmentIwd2Gui from "./GUIScripts/iwd2/Alignment.js";
-import * as AppearanceIwd2Gui from "./GUIScripts/iwd2/Appearance.js";
-import * as AutodetectIwd2Gui from "./GUIScripts/iwd2/Autodetect.js";
-import * as CharGenIwd2Gui from "./GUIScripts/iwd2/CharGen.js";
-import * as CharGen2Iwd2Gui from "./GUIScripts/iwd2/CharGen2.js";
-import * as CharGen3Iwd2Gui from "./GUIScripts/iwd2/CharGen3.js";
-import * as CharGen4Iwd2Gui from "./GUIScripts/iwd2/CharGen4.js";
-import * as CharGen5Iwd2Gui from "./GUIScripts/iwd2/CharGen5.js";
-import * as CharGen6Iwd2Gui from "./GUIScripts/iwd2/CharGen6.js";
-import * as CharGen7Iwd2Gui from "./GUIScripts/iwd2/CharGen7.js";
-import * as CharGen8Iwd2Gui from "./GUIScripts/iwd2/CharGen8.js";
-import * as CharGen9Iwd2Gui from "./GUIScripts/iwd2/CharGen9.js";
-import * as CharOverviewIwd2Gui from "./GUIScripts/iwd2/CharOverview.js";
-import * as ClassIwd2Gui from "./GUIScripts/iwd2/Class.js";
-import * as CSoundIwd2Gui from "./GUIScripts/iwd2/CSound.js";
-import * as FeatsIwd2Gui from "./GUIScripts/iwd2/Feats.js";
-import * as GameIwd2Gui from "./GUIScripts/iwd2/Game.js";
-import * as GenderIwd2Gui from "./GUIScripts/iwd2/Gender.js";
-import * as GUIINVIwd2Gui from "./GUIScripts/iwd2/GUIINV.js";
-import * as GUIJRNLIwd2Gui from "./GUIScripts/iwd2/GUIJRNL.js";
-import * as GUILOADIwd2Gui from "./GUIScripts/iwd2/GUILOAD.js";
-import * as GUIRECIwd2Gui from "./GUIScripts/iwd2/GUIREC.js";
-import * as GUISPLIwd2Gui from "./GUIScripts/iwd2/GUISPL.js";
-import * as GUIWORLDIwd2Gui from "./GUIScripts/iwd2/GUIWORLD.js";
-import * as ImportFileIwd2Gui from "./GUIScripts/iwd2/ImportFile.js";
-import * as LoadScreenIwd2Gui from "./GUIScripts/iwd2/LoadScreen.js";
-import * as MessageWindowIwd2Gui from "./GUIScripts/iwd2/MessageWindow.js";
-import * as NameIwd2Gui from "./GUIScripts/iwd2/Name.js";
-import * as OptionsIwd2Gui from "./GUIScripts/iwd2/Options.js";
-import * as QuitGameIwd2Gui from "./GUIScripts/iwd2/QuitGame.js";
-import * as RaceIwd2Gui from "./GUIScripts/iwd2/Race.js";
-import * as SkillsIwd2Gui from "./GUIScripts/iwd2/Skills.js";
-import * as SongsIwd2Gui from "./GUIScripts/iwd2/Songs.js";
-import * as SPPartyIwd2Gui from "./GUIScripts/iwd2/SPParty.js";
-import * as SPParty2Iwd2Gui from "./GUIScripts/iwd2/SPParty2.js";
-import * as SPPartyFormationIwd2Gui from "./GUIScripts/iwd2/SPPartyFormation.js";
-import * as SpellsIwd2Gui from "./GUIScripts/iwd2/Spells.js";
-import * as StartIwd2Gui from "./GUIScripts/iwd2/Start.js";
-import * as SubRacesIwd2Gui from "./GUIScripts/iwd2/SubRaces.js";
 import { levelUpServices } from "./GUIScripts/LevelUp.js";
-import * as LoadScreenGui from "./GUIScripts/LoadScreen.js";
-import * as LUCommonGui from "./GUIScripts/LUCommon.js";
 import { saveDualClassProfs } from "./GUIScripts/LUProfsSelection.js";
-import * as MenuWindowGui from "./GUIScripts/MenuWindow.js";
 import * as MessageWindowGui from "./GUIScripts/MessageWindow.js";
-import * as PartyReformGui from "./GUIScripts/PartyReform.js";
 import * as PortraitWindowGui from "./GUIScripts/PortraitWindow.js";
-import * as AutodetectPstGui from "./GUIScripts/pst/Autodetect.js";
-import * as ClockPstGui from "./GUIScripts/pst/Clock.js";
-import * as FloatMenuWindowPstGui from "./GUIScripts/pst/FloatMenuWindow.js";
-import * as GamePstGui from "./GUIScripts/pst/Game.js";
-import * as GuiInvPstGui from "./GUIScripts/pst/GUIINV.js";
-import * as GuiJrnlPstGui from "./GUIScripts/pst/GUIJRNL.js";
-import * as GuiLoadPstGui from "./GUIScripts/pst/GUILOAD.js";
-import * as GuiMaPstGui from "./GUIScripts/pst/GUIMA.js";
-import * as GuiMgPstGui from "./GUIScripts/pst/GUIMG.js";
-import * as GuiOptPstGui from "./GUIScripts/pst/GUIOPT.js";
-import * as GuiPrPstGui from "./GUIScripts/pst/GUIPR.js";
-import * as GuiRecPstGui from "./GUIScripts/pst/GUIREC.js";
-import * as GuiSavePstGui from "./GUIScripts/pst/GUISAVE.js";
-import * as GuiWorldPstGui from "./GUIScripts/pst/GUIWORLD.js";
-import * as LoadScreenPstGui from "./GUIScripts/pst/LoadScreen.js";
-import * as MazePstGui from "./GUIScripts/pst/Maze.js";
-import * as MessageWindowPstGui from "./GUIScripts/pst/MessageWindow.js";
-import * as NewLifePstGui from "./GUIScripts/pst/NewLife.js";
-import * as PortraitWindowPstGui from "./GUIScripts/pst/PortraitWindow.js";
-import * as QuitGamePstGui from "./GUIScripts/pst/QuitGame.js";
-import * as StartPstGui from "./GUIScripts/pst/Start.js";
-import * as QuitGameGui from "./GUIScripts/QuitGame.js";
-import * as StartGui from "./GUIScripts/Start.js";
 import * as Start2Gui from "./GUIScripts/Start2.js";
-import * as StartOptGui from "./GUIScripts/StartOpt.js";
-import * as TextScreenGui from "./GUIScripts/TextScreen.js";
-import * as AutodetectTestGui from "./GUIScripts/test/Autodetect.js";
-import { gameProfile } from "./games/index.js";
+import { corrects, gameProfile } from "./games/index.js";
 import { Feat } from "./includes/ie_feats.js";
-import { getCreatureStat, getItemDict } from "./plugins/GUIScript/GUIScript.js";
+import { getItemDict } from "./plugins/GUIScript/GUIScript.js";
+import {
+	dispatchGuiScriptFunction,
+	hasOwnGuiScript,
+	hasStartFlow,
+	resolveGUIScriptFunction,
+	resolveGuiScriptModule,
+	runAutodetect,
+} from "./plugins/GUIScript/ScriptModules.js";
 import { NullSound } from "./plugins/NullSound/NullSound.js";
 import { SDLAudioBackend } from "./plugins/SDLAudio/SDLAudio.js";
 
 const { GS } = MessageWindowGui;
-// GUIScript modules Interface::HandleEvents calls by name (RunFunction). Only the
-// loop-driven ones land here; the rest reach the host via guiHooks/binding seams.
-const GUI_SCRIPT_MODULES = Object.freeze({
-	// Interface.cpp:859–860 runs Console.OnLoad when the game is entered; the window comes from the
-	// shared unhardcoded `console.chu` (Console.py:12–31), so it exists for every install.
-	Console: ConsoleGui,
-	Container: ContainerGui,
-	ExportFile: ExportFileGui,
-	GUILOAD: GUILOADGui,
-	Start: StartGui,
-	Start2: Start2Gui,
-	// Port addition (mechanics/runtime/boot-order.md §3): the dev quickstart, GemRB's demo/Start.py +
-	// demo/SetupGame.py chain, armed by a host dev entry in place of Start.
-	DevStart: DevStartGui,
-	DevSetup: DevSetupGui,
-	Game: GameGui,
-	MessageWindow: MessageWindowGui,
-	GUIWORLD: GUIWORLDGui,
-	// Game::LoadMap's StartLoadScreen/SetLoadScreen (Game.cpp:861)
-	LoadScreen: LoadScreenGui,
-	// Interface.cpp:720/:725 EF_SELECTION/EF_UPDATEANIM callbacks (GUIScript.cpp
-	// RunFunction); functions take the GUI svc (boot's dialogGuiSvc extras).
-	GUICommonWindows: GUICommonWindowsGui,
-	// Character generation scripts, loaded by name from SetNextScript
-	// (Interface.cpp:889–893); each OnLoad takes the GemRB facade services.
-	CharGen: CharGenGui,
-	CharGen2: CharGen2Gui,
-	CharGen3: CharGen3Gui,
-	CharGen4: CharGen4Gui,
-	CharGen5: CharGen5Gui,
-	CharGen6: CharGen6Gui,
-	CharGen7: CharGen7Gui,
-	CharGen8: CharGen8Gui,
-	CharGen9: CharGen9Gui,
-	CharGenEnd: CharGenEndGui,
-	GUICG1: GUICG1Gui,
-	GUICG10: GUICG10Gui,
-	GUICG2: GUICG2Gui,
-	GUICG22: GUICG22Gui,
-	GUICG23: GUICG23Gui,
-	GUICG24: GUICG24Gui,
-	ImportFile: ImportFileGui,
-	ImportGame: ImportGameGui,
-	GUICG3: GUICG3Gui,
-	GUICG4: GUICG4Gui,
-	GUICG5: GUICG5Gui,
-	GUICG6: GUICG6Gui,
-	GUICG7: GUICG7Gui,
-	GUICG8: GUICG8Gui,
-	GUICG9: GUICG9Gui,
-	GUIPortraitCommon: GUIPortraitCommonGui,
-	GUICG15: GUICG15Gui,
-	GUICG19: GUICG19Gui,
-	GUICG13: GUICG13Gui,
-	// RunFunction targets outside the chargen/loop set (audit w6-guiopt F1/F2/F5/F12
-	// + w6-guimg G1): the options/quit-message window (Interface.cpp:1103 calls
-	// GUIOPT.OpenQuitMsgWindow), the movie list, the save window, the start-menu
-	// options, and the mage/sequencer window (fxCreateContingency/fxCreateSpellSequencer
-	// call GUIMG.OpenSequencerWindow via Interface.js runGUI).
-	GUIOPT: GUIOPTGui,
-	GUIMOVIE: GUIMOVIEGui,
-	GUISAVE: GUISAVEGui,
-	MenuWindow: MenuWindowGui,
-	GUICommon: GUICommonGui,
-	GUIMG: GUIMGGui,
-	// w8 V1: the modules the engine itself dispatches to by name (Interface::HandleEvents
-	// EF_* flags, Game/GameControl/Actor RunFunction call sites). They were ported but
-	// unregistered, so every dispatch logged "not available" and no-oped.
-	PortraitWindow: PortraitWindowGui, // Interface.cpp:729 EF_PORTRAIT UpdatePortraitWindow
-	ActionsWindow: ActionsWindowGui, // Interface.cpp:739 EF_ACTION UpdateActionsWindow
-	GUIMA: GUIMAGui, // Interface.cpp:758 EF_SHOWMAP ShowMap + GameControl.cpp:2530 ToggleMapWindow + OpenTravelWindow
-	GUISTORE: GUISTOREGui, // Interface.cpp:774 EF_OPENSTORE OpenStoreWindow
-	TextScreen: TextScreenGui, // Interface.cpp:804 EF_TEXTSCREEN StartTextScreen
-	PartyReform: PartyReformGui, // Game.cpp:1673 party-overflow OpenReformPartyWindow
-	Clock: ClockGui, // Game.cpp:1448 UpdateClock
-	GUIINV: GUIINVGui, // GameControl.cpp:2528 ToggleInventoryWindow
-	GUIREC: GUIRECGui, // records window (keymap/SetNextScript rows)
-	GUIPR: GUIPRGui, // priest spellbook window
-	GUIJRNL: GUIJRNLGui, // journal window
-	GUISONGS: GUISONGSGui, // song/sound options window (GUIOPT row)
-	LUCommon: LUCommonGui, // Actor.cpp:6259 ApplyFeats
-	CommonWindow: CommonWindowGui, // keymap Hide_Interface / Right_Interface rows
-	// w9-GUISC-2: the remaining `SetNextScript` targets in the tree. Start2.py:22
-	// binds the main menu's Options button to StartOpt, and TextScreen.py:185's
-	// finale path sets QuitGame, which hands over to DemoEnd on the demo build.
-	StartOpt: StartOptGui, // Start2.py:22 SetNextScript("StartOpt")
-	QuitGame: QuitGameGui, // TextScreen.py:185, QuitGame.py:10
-	DemoEnd: DemoEndGui, // QuitGame.py:14 SetNextScript("DemoEnd")
-});
 
 /**
  * fx_set_panic_state's flight (FXOpcodes.cpp:1903–1923), "a simplified Actor::Panic": deselect,
@@ -718,277 +498,6 @@ export function panicFleeCore(target, caster, deps) {
 	target.addActionInFront(action);
 }
 
-export { GUI_SCRIPT_GAME_DIR };
-
-/**
- * The per-game GUIScript tables, tried before the generic one (`sys.path` order,
- * GUIScript.cpp:13266). A window only appears here when its Python original differs between
- * games; everything else resolves through the flat table, which holds the bg2 scripts the port
- * was built against. Keyed by the ALIASED directory name (`GUI_SCRIPT_GAME_DIR`).
- */
-const GAME_SCRIPT_MODULES = Object.freeze({
-	iwd2: Object.freeze({
-		// iwd2/QuitGame.py:10–12 is a pure hand-off to the shared death window, where bg2's
-		// QuitGame quits and then chooses DemoEnd/Start by the QuitGame3 var.
-		QuitGame: QuitGameIwd2Gui,
-		// iwd2/Game.py asks for protagonist mode 2 (bg2 asks for 1), sets the save-dir token
-		// before the message window, and upgrades saves straight to expansion 3.
-		Game: GameIwd2Gui,
-		// iwd2/Songs.py is IWD2-only: it lists the MUSIC table (songs instead of credits) on the
-		// GUIMOVIE window. Nothing else in the tree loads MUSIC.
-		Songs: SongsIwd2Gui,
-		// iwd2/Start.py is the main menu itself: no campaign chooser (bg2's Start.py picks
-		// SoA/ToB), a SaveDir of mpsave, the defend default bar and New Game → SPParty.
-		Start: StartIwd2Gui,
-		// iwd2/SPParty.py is what that menu's New Game loads: the party.ini list, whose
-		// Done hands over to SPParty2 (or SPPartyFormation for the first entry).
-		SPParty: SPPartyIwd2Gui,
-		// iwd2/SPParty2.py — the create-then-form second half of that select.
-		SPParty2: SPParty2Iwd2Gui,
-		// iwd2/SPPartyFormation.py — where chargen ends: the six slots, the review sheet over
-		// the formation window, and EnterGame (equipping the new party first).
-		SPPartyFormation: SPPartyFormationIwd2Gui,
-		// The first three chargen pages of IWD2's chain (CharOverview.py:18–28 step order):
-		// gender (two radio pairs on one variable), race (RACETEXT rows and the subrace
-		// branch) and alignment (ALIGNMNT decides which buttons are live).
-		Gender: GenderIwd2Gui,
-		Race: RaceIwd2Gui,
-		Alignment: AlignmentIwd2Gui,
-		// iwd2/SubRaces.py — what Race hands over to when SUBRACES.PURE_RACE is non-zero:
-		// four buttons (the pure race + three named subraces) that all bind `Race`.
-		SubRaces: SubRacesIwd2Gui,
-		// iwd2/Class.py — the class/kit page the "Class" step opens: two passes over the
-		// same buttons, the first from `clsrcreq` and the second from the picked class's kits.
-		Class: ClassIwd2Gui,
-		// iwd2/Appearance.py — the colour page: the paperdoll seeded from the chosen
-		// portrait, in the IWD2 "G11" stance, saved only by Done.
-		Appearance: AppearanceIwd2Gui,
-		// iwd2/ImportFile.py — the overview's Import button: a .CHR list that creates the
-		// picked character straight into the chargen slot.
-		ImportFile: ImportFileIwd2Gui,
-		// iwd2/CSound.py — the voice-set page: CHR_SOUNDS in the window, CHARSND order for
-		// the previews, and the gender's first set preselected.
-		CSound: CSoundIwd2Gui,
-		// iwd2/GUILOAD.py — the load window over `mpsave`: five rows redrawn from the save
-		// list, each row carrying its own index in the button value.
-		GUILOAD: GUILOADIwd2Gui,
-		// iwd2/GUIWORLD.py — IWD2's own world overlay: the pack places the continue button
-		// (the shared file moves it under the message pane), GS_DIALOG refreshes the pane's
-		// control status, and the death reason travels in `QuitGame1` because IWD2 alone has
-		// a plot-critical death window (`Actor.cpp:5784–5787` asks for it by name).
-		GUIWORLD: GUIWORLDIwd2Gui,
-		// iwd2/GUIINV.py — IWD2's own inventory window: the transposed ground slots, four
-		// colour pickers, portrait 84, the removed info label and the four quick-weapon radios.
-		GUIINV: GUIINVIwd2Gui,
-		// iwd2/GUISPL.py — the spellbook: the book radios, the memorised page, the book-spell page,
-		// the three sub-windows and the memorise/unmemorise transactions. Keymap row
-		// `Spellbook GUISPL ToggleSpellBookWindow` (unhardcoded/shared.js:755) now resolves.
-		GUISPL: GUISPLIwd2Gui,
-		// iwd2/GUIJRNL.py — the chapter diary only: no section radios, no sort toggle and no
-		// note editor (bg2's copy has all three), and the date stamp publishes `GAMEDAY`
-		// where bg2's publishes `GAMEDAYS`.
-		GUIJRNL: GUIJRNLIwd2Gui,
-		// iwd2/Skills.py, iwd2/Feats.py — the two level-up pages that spend points; then
-		// iwd2/Spells.py, the spell step: a dispatcher (nothing to pick goes straight on to the
-		// record sheet) rather than a window of its own.
-		Skills: SkillsIwd2Gui,
-		Feats: FeatsIwd2Gui,
-		Spells: SpellsIwd2Gui,
-		// iwd2/LoadScreen.py — the load screen on the way into a game: areaload picture,
-		// GTRBPSK2 skull and a pause as the window closes.
-		LoadScreen: LoadScreenIwd2Gui,
-		// iwd2/Name.py — the chargen name page: the only one with no CharOverview dependency.
-		Name: NameIwd2Gui,
-		// iwd2/CharOverview.py — the shared chargen frame every chargen window builds on.
-		CharOverview: CharOverviewIwd2Gui,
-		// iwd2/CharGen.py … CharGen8.py — the eight chargen step pages, in walking order:
-		// the base creature, then gender, race, class/kit, alignment, the rolled abilities,
-		// the hated race and the appearance. Each one is a couple of stat writes plus
-		// CharOverview.UpdateOverview(n); bg2's same-named pages are a different flow.
-		CharGen: CharGenIwd2Gui,
-		CharGen2: CharGen2Iwd2Gui,
-		CharGen3: CharGen3Iwd2Gui,
-		CharGen4: CharGen4Iwd2Gui,
-		CharGen5: CharGen5Iwd2Gui,
-		CharGen6: CharGen6Iwd2Gui,
-		CharGen7: CharGen7Iwd2Gui,
-		CharGen8: CharGen8Iwd2Gui,
-		// iwd2/GUIREC.py — the record sheet. Slice 1 is the window-free core (exportable, ECL,
-		// next-level xp, the bonus-spell matrix, favoured class/enemy, the text builders); the
-		// panes, the help window and the level-up windows follow in later rounds.
-		GUIREC: GUIRECIwd2Gui,
-		// iwd2/CharGen9.py — the last chargen page: it finalises the character (resistances,
-		// saves, hp, gold, level, biography) and hands over to SPPartyFormation, and owns
-		// the GUICG 51 bio editor. bg2's CharGen9 only shows the overview.
-		CharGen9: CharGen9Iwd2Gui,
-		// iwd2/Options.py — GUIOPT 13 with the keyboard button, reached from Start's
-		// Options and the only page that disables the STARTWIN alias while it is up.
-		Options: OptionsIwd2Gui,
-		// iwd2/MessageWindow.py — not a variant of the shared file: IWD2 loads the whole bottom
-		// HUD itself (windows 0, 1 and 7) and swaps the two text areas between them when a
-		// dialogue starts. `iwd2/Game.py`'s `import MessageWindow` resolves here because GemRB
-		// puts the game's own dir first on sys.path (GUIScript.cpp:13253–13266), and
-		// Interface.cpp:752's UpdateControlStatus call resolves through this table.
-		MessageWindow: MessageWindowIwd2Gui,
-	}),
-	// Phase 8 (r2021): PST's own scripts join the same overlay, one file at a time. Its QuitGame
-	// owns the whole endgame (four movies picked by QuitGame1/2, then the death window or the
-	// credits tail) — bg2's quits straight away and iwd2's hands off to GUIWORLD.
-	pst: Object.freeze({
-		QuitGame: QuitGamePstGui,
-		// pst/GUIREC.py — the record sheet: the window (GUIREC 3), the information and
-		// biography pages (5, 12) and the level-up page (4) with the accept and the
-		// specialisations. `GetStatOverview`/`GetCharacterHeader` are the shared builders.
-		GUIREC: GuiRecPstGui,
-		// pst/GUIOPT.py — the options pages: the "peacock tail" main window (it pauses once and
-		// force-saves the config), the video/audio/gameplay/feedback/autopause modals, the
-		// load/quit questions (the Load Game label is whitespace-squished), the key map
-		// (GUIKEYS 0, data-driven pages) and the movie list (GUIMOVIE 0).
-		GUIOPT: GuiOptPstGui,
-		// pst/Clock.py — PST's dial, not the shared CGEAR/CDIAL one: the WMTIME animation, an
-		// unpause-on-press, and the three CLOCK_* tokens of a 12-hour game day.
-		Clock: ClockPstGui,
-		// pst/PortraitWindow.py — GUIWORLD:1 with six `portrait`-bound slots, the FILLBAR HP bar
-		// (clipped picture or "hp / max" text, per slot's `Health Bar Settings` bit) and the
-		// two-portrait state animation. The shared PortraitWindow.py is the BG2/EE pane instead.
-		PortraitWindow: PortraitWindowPstGui,
-		// pst/GUIWORLD.py — the dialog Continue/End button lives on MSGWIN control 0 (strrefs
-		// 34602/34603, press copying DialogOption into DialogChoose) and pack window 27 is the
-		// thirteen-button formation picker. Both files import each other upstream; the port keeps
-		// that cycle.
-		// pst/FloatMenuWindow.py — the right-click wheel (GUIWORLD 3) for PST's HAS_FLOAT_MENU:
-		// seven modes over five slot buttons, a pause + selection-handler hijack, and OnClose
-		// *using* whatever slot was selected (item, weapon or spell).
-		FloatMenuWindow: FloatMenuWindowPstGui,
-		GUIWORLD: GuiWorldPstGui,
-		// pst/MessageWindow.py — PST's own bottom HUD: it loads windows 0, 2 and 7 itself rather
-		// than taking the host's pane, shifts the portrait window 16 px left, replaces (not ORs)
-		// the message text area's flag word, and paints the party's gold into label 0x10000003
-		// whenever a dialog flag is up.
-		MessageWindow: MessageWindowPstGui,
-		// pst/Game.py — EnterGame sets the party size and the protagonist mode, then hands to PST's
-		// own HUD; CheckKarachUpgrade is Dak'kon's blade upgrade, run by Actions.cpp with three
-		// arguments (which is what made the `Game` dispatch drop them a bug).
-		Game: GamePstGui,
-		// pst/Start.py — the three-movie intro chain, the single START window 0 menu (New Life,
-		// Resume, Quit + Escape), the fixed 640×30 version label on FONTDLG and `Main.mus`; the Quit
-		// press is a grey-shadowed modal START window 3.
-		Start: StartPstGui,
-		// pst/Maze.py + maze_defs.py — the modron maze generator: a random spanning tree over the 8×8
-		// table (4/6/8 per difficulty, 5/12/20 traps), then per-area exit rewiring the first time a
-		// room is entered.
-		Maze: MazePstGui,
-		// pst/GUIINV.py — the avslots-driven sheet: 46 remapped slots (SlotMap from the
-		// character's SPECIFIC row), the 0-based ItemButton var, the blue/red stack border
-		// pair, the ten ground buttons and PST's own OnAutoEquip dustman-robe hack.
-		GUIINV: GuiInvPstGui,
-		// pst/GUIMA.py — GUIMA:3 (BG2's page is GUIMAP:2): the authored note editor is
-		// control 4, linked to a map control built around it and reparented under it, with
-		// the MAPNAME row as the name label; the travel pane is GUIWMAP:0 under WIN_PSTWMAP.
-		GUIMA: GuiMaPstGui,
-		// pst/GUILOAD.py — its own four-row page, not the shared binder: cancel 46, load 14–17,
-		// delete 18–21, previews 1–4, portraits from 22, scrollbar 13, labels 0x10000004/0x10000008,
-		// and every row button carrying its row in the `LoadIdx` dictionary variable.
-		GUILOAD: GuiLoadPstGui,
-		// pst/GUIMG.py — not the shared 837-line sorcerer book: the plain 12-memorized / 20-known
-		// grid on controls 2–13 / 14–33, level arrows on 0/1, the info window GUIMG:4 and the
-		// unmemorize confirmation GUIMG:6.
-		GUIMG: GuiMgPstGui,
-		// pst/GUIPR.py — the priest twin of pst/GUIMG: 12 memorized on 2–13 (border +
-		// `Memorized` binding, re-installed each redraw), 20 known on 14–33 whose values the
-		// draw writes, levels 0–5, the visibility gate, info window GUIPR:4 and confirm GUIPR:6.
-		GUIPR: GuiPrPstGui,
-		// pst/GUISAVE.py — the load page's twin with one extra "new game" row: cancel 46, save
-		// 14–17 (`SaveIdx`), delete 18–21, previews 1–4, portraits 22+i*6+j, detail window 1,
-		// delete question on window 3 (the page is hidden, not shadowed), and both windows toggling.
-		GUISAVE: GuiSavePstGui,
-		// pst/GUIJRNL.py — no chapters, sections or user entries: quests and beasts are recomputed
-		// from quests.ini/beasts.ini on every open, and the log prints the last 250 chapter-0
-		// entries with a day counter from the YEARS table.
-		GUIJRNL: GuiJrnlPstGui,
-		// pst/NewLife.py — PST's chargen page as GUICG 0: 21 points over six stats clamped to
-		// 9…18 with the 18/xx STR ladder, and the same page reused for TNO's level-up (pool =
-		// the level difference, limits 25, Cancel disabled).
-		NewLife: NewLifePstGui,
-		// pst/LoadScreen.py — PST's load screen: no loadhint table at all, the game's own
-		// STR_LOADMOS mosaic or one of three random families by screen kind (GUILS/GUISG/
-		// GUIDS10), and the GSKULOFF→GSKULON skull on the bar's EndReached.
-		LoadScreen: LoadScreenPstGui,
-	}),
-});
-
-/**
- * The per-game `Autodetect` modules `GameType=auto` runs: all seven the pinned checkout ships
- * (`GUIScripts/<dir>/Autodetect.py`). GUIScript.cpp:13277–13304 walks the directories and runs
- * each body; a hint replaces the winner only when strictly heavier (GUIScript.cpp:12699), so
- * on a tie the first directory wins. The keys keep the checkout's alphabetical order for
- * that tie, though no two shipped bodies can tie on one install (AUTODET-1, r2183). Each
- * entry probes the file dictionary `AutodetectCommon` built from the game path and adds a
- * weighted hint. The flat directory is BG2's, the way every other bg2 script is flat.
- */
-export const AUTODETECT_MODULES = Object.freeze({
-	// bg1/Autodetect.py — the three shared start-up files, priority 80.
-	bg1: AutodetectBg1Gui,
-	bg2: AutodetectBg2Gui,
-	// demo/Autodetect.py — GemRB's GPL demo (three PNG screens + riddler.dlg), priority 110.
-	demo: AutodetectDemoGui,
-	// iwd/Autodetect.py — EXPTABLE/MUSIC on top of the shared files: iwd 90, or how 95 with
-	// CHMB1A1.BAM and TRACKING.2DA.
-	iwd: AutodetectIwdGui,
-	iwd2: AutodetectIwd2Gui,
-	// pst/Autodetect.py — START.CHU + STARTPOS/STARTARE.2DA and the three PST-only files
-	// VAR.VAR, RESDATA.INI, BEAST.INI, for a priority-100 hint.
-	pst: AutodetectPstGui,
-	// test/Autodetect.py — PALETTE0.PNG (listed twice upstream), priority 110.
-	test: AutodetectTestGui,
-});
-
-/**
- * The runner boot injects into `createGameSources` for `GameType=auto`: list the game path
- * (`AutodetectCommon.py:12–19`), then run the hints against the mounted game. `HasResource`
- * (GUIScript.cpp:10617–10630) is what finds the probe files a stock install keeps in its BIFs.
- * The hint globals live as long as the process upstream, which runs one game; a host can boot a
- * second game in the same realm, so each vote starts clean.
- *
- * @param {string} gamePath the mount root (`config.GamePath`)
- * @param {import("@gemrb-js/formats/core/ResourceManager.js").ResourceManager} resourceManager the mounted game
- * @returns {string} the detected type, or "" when nothing matched
- */
-function runAutodetect(gamePath, resourceManager) {
-	loadFileDict(gamePath ?? "");
-	resetGameTypeHint();
-	const hintFace = {
-		AddGameTypeHint: (type, weight) => addGameTypeHint(type, weight),
-		HasResource: (resRef, type, silent) => resourceManager.exists(resRef, type, silent),
-	};
-	return autodetectGameType(hintFace, Object.values(AUTODETECT_MODULES));
-}
-
-/**
- * Resolve a window's module for a game: the game's own table first, the generic one second
- * (GUIScript.cpp:13266's `sys.path` order). An unknown game type has no table of its own and
- * therefore always lands on the generic one, which is what upstream's directory fallback does.
- *
- * @param {string} gameType `bg2`, `bg2ee`, `iwd2`, `how`, …
- * @param {string} moduleName the window/module name, e.g. `"QuitGame"`
- * @param {object} [overlay] per-game tables (tests inject their own)
- * @returns {object|undefined} the module namespace
- */
-export function resolveGuiScriptModule(gameType, moduleName, overlay = GAME_SCRIPT_MODULES) {
-	const dir = GUI_SCRIPT_GAME_DIR[gameType] ?? gameType;
-	return overlay[dir]?.[moduleName] ?? GUI_SCRIPT_MODULES[moduleName];
-}
-
-/**
- * Whether the game has a script of its own under this name, in place of the shared one.
- * @param {string} gameType
- * @param {string} moduleName
- * @returns {boolean}
- */
-export function hasOwnGuiScript(gameType, moduleName) {
-	return resolveGuiScriptModule(gameType, moduleName) !== GUI_SCRIPT_MODULES[moduleName];
-}
-
 /**
  * The SoundMgr resource extensions music is looked up under, in plugin registration
  * order: ACMReader registers acm + wav (ACMReader.cpp:132–133), OGGReader ogg
@@ -1022,93 +531,6 @@ export function readSoundBytesSync(scheduler, key, logger) {
 		MUSIC_SOUND_EXTS.map((ext) => `${key}.${ext}`).join(" "), // ResourceManager.js:81 shape
 	);
 	return null;
-}
-
-/** GUIScript.cpp RunFunction resolves Python names; JS ports use lower camel case.
- *
- * Python is case-sensitive and the module dict carries the authored name, so the port
- * needs a rename map: `MenuWindow.AIPress` (MenuWindow.py:277) is exported as
- * `aiPress`. A single-character lowerFirst is not enough — an uppercase acronym run
- * (`AIPress`, `GetGUISpellButtonCount`) would resolve to `aIPress`/`getGUISpellButtonCount`
- * and die (w9-GUISC-28). Resolution order: exact name, lowerFirst (the common
- * `openStoreWindow` shape), then a case-insensitive index built per module. The index
- * is keyed by the module namespace object in a WeakMap, so nothing is retained beyond
- * the module's own lifetime (rule 21). */
-const guiScriptNameIndex = new WeakMap();
-
-function indexGUIScriptModule(mod) {
-	let index = guiScriptNameIndex.get(mod);
-	if (index) return index;
-	index = new Map();
-	for (const key of Object.keys(mod)) {
-		if (typeof mod[key] !== "function") continue;
-		const lowered = key.toLowerCase();
-		const prior = index.get(lowered);
-		// Two exports differing only by case are ambiguous — upstream Python has one
-		// name each, so keep the first and let the caller see no resolution otherwise.
-		if (prior === undefined) index.set(lowered, key);
-		else if (prior !== key) index.set(lowered, null);
-	}
-	guiScriptNameIndex.set(mod, index);
-	return index;
-}
-
-/**
- * RunFunction's dispatch rule (Interface.cpp:1964–1972): resolve the module by GameType, then decide
- * what arguments the function receives. `Container`/`MessageWindow` bind their own services, so an
- * argument-less call passes none; every other module gets the `GemRB` facade. `Game` is the exception
- * that needs **both**: `EnterGame` takes none, but `Actions.cpp:3037–3084` runs
- * `Game.CheckKarachUpgrade` with three (globalID, moraleDelta, levelDelta) — dropping them silently
- * made every PST blade upgrade fail, which is why they are forwarded here.
- *
- * Exported so the law is testable without a live Boot.
- */
-export function dispatchGuiScriptFunction(
-	moduleName,
-	fnName,
-	gameType = null,
-	svc = null,
-	...args
-) {
-	const fn = resolveGUIScriptFunction(moduleName, fnName, gameType);
-	if (!fn) {
-		// Engine-side refusal (rule 12): Log works headless, hosts project it.
-		Log(LogLevel.WARNING, "GUIScript", "RunFunction: {}.{} not available", moduleName, fnName);
-		return null;
-	}
-	// LUCommon.ApplyFeats (Actor.cpp:6259) is the other: it takes the actor id and needs
-	// the facade for IDLUCommon.LearnFeatInnates (CHU-94).
-	// GUIWORLD.DeathWindow takes the EE GameOver action's text beside the facade.
-	if (moduleName === "Game" || moduleName === "LUCommon" || moduleName === "GUIWORLD")
-		return fn(svc, ...args);
-	const boundModule = moduleName === "Container" || moduleName === "MessageWindow";
-	return fn(...(args.length || boundModule ? args : [svc]));
-}
-
-/**
- * Whether the armed `Start` (Interface.cpp:408) resolves to a ported module that serves this
- * game. Port addition: upstream always ships the game's own Start.py; a pack whose Start is not
- * ported yet (classic iwd/how) falls back to bg2's, whose `servesGame` refuses. The host uses
- * this to refuse the start flow loudly instead of waiting on a menu that never opens.
- * @param {{ gameType?: string }} svc the GUIScript facade (GameCheck reads gameType, bg2Demo)
- */
-export function hasStartFlow(svc) {
-	const mod = resolveGuiScriptModule(svc?.gameType ?? "", "Start");
-	if (!mod) return false;
-	return typeof mod.servesGame === "function" ? mod.servesGame(svc) : true;
-}
-
-export function resolveGUIScriptFunction(moduleName, fnName, gameType = null) {
-	// The game-aware form is what engine dispatch uses (a window may differ per game); the
-	// two-argument form stays for callers that only know a module name (tests, Feats).
-	const mod = gameType
-		? resolveGuiScriptModule(gameType, moduleName)
-		: GUI_SCRIPT_MODULES[moduleName];
-	if (!mod) return undefined;
-	const direct = mod[fnName] ?? mod[fnName.charAt(0).toLowerCase() + fnName.slice(1)];
-	if (direct) return direct;
-	const exportName = indexGUIScriptModule(mod).get(String(fnName).toLowerCase());
-	return exportName ? mod[exportName] : undefined;
 }
 
 /** GUIScript resource extensions map to ResourceManager's SClass_ID values. */
@@ -1193,7 +615,6 @@ import {
 	parseSav,
 } from "@gemrb-js/formats/plugins/SAVImporter/SAVImporter.js";
 import { importSpell, parseSpl } from "@gemrb-js/formats/plugins/SPLImporter/SPLImporter.js";
-import { UAW } from "./includes/ie_action.js";
 import { HCStrings } from "./includes/strrefs.js";
 import { actorCreBytes, parseAre, parseAreEntities } from "./plugins/AREImporter/AREFormat.js";
 import { importArea, makeTileProps } from "./plugins/AREImporter/AREImporter.js";
@@ -1212,8 +633,6 @@ import {
 	resolveSavedGameArea,
 } from "./plugins/GAMImporter/GAMImporter.js";
 import {
-	addGameTypeHint,
-	autodetectGameType,
 	gameGetFormation,
 	gameGetPartyGold,
 	getJournalEntry,
@@ -1240,7 +659,6 @@ import {
 	spellCast as guiSpellCast,
 	useItem as guiUseItem,
 	installPythonBindings,
-	resetGameTypeHint,
 	setJournalEntry,
 	updateJournalNote,
 } from "./plugins/GUIScript/GUIScript.js";
@@ -2423,7 +1841,7 @@ export function createGameDataServices(cache, opts = {}) {
 		// silently dropped every VVC sound and `setPalette` copied an empty palette.
 		// core->GetPalette16(idx) is the Palette16; ScriptedAnimation::SetPalette copies
 		// its 12 colour entries (ScriptedAnimation.cpp:365–382), so the seam hands the
-		// colour array (CharAnimations.js:986 reads the same `.colors`).
+		// colour array (CharAnimations.js:1022 reads the same `.colors`).
 		getPalette16: opts.getPalette16 ?? ((idx) => getPalette16(idx)?.colors ?? []),
 		getDictionary: opts.getDictionary ?? (() => getDictionary()),
 		audio: opts.audio ?? {
@@ -2630,26 +2048,6 @@ export function loadGemRBINI(gameType, logger = mainLogger, scheduler = null) {
 	);
 	return parseIni(text);
 }
-
-/**
- * Port addition (owner directive 2026-12-23): the message window's text and name fonts at the
- * original Enhanced Editions' sizes (MessageWindow.js styleMessageArea). They live here because
- * fonts.2da is GemRB's own file, vendored byte for byte. The faces' own line height (19 at 20 px) is
- * less than their letters need: capitals ran into the line above.
- */
-export const MESSAGE_LOG_FONTS = Object.freeze([
-	{ resref: "LOGTEXT", fontName: "NORMAL", pxSize: 20, lineHeight: 22 },
-	{ resref: "LOGNAME", fontName: "STONESML", pxSize: 16, lineHeight: 22 },
-]);
-
-/**
- * Port deviation (owner directive, 2026-12-12; TITLEFONT-1): the size a TrueType face is opened at when
- * fonts.2da's own is wrong for the pages. GemRB asks for 14 px in every row (bg2ee/fonts.2da), but
- * the EE CHU pages are laid out around the REALMS bitmap font, whose letters are exactly twice as
- * wide as the face's at 14 px (H 20 to 10, A 18 to 9, x 20 to 10), so every page title drew at half
- * its size. The other faces match their bitmaps to within two pixels.
- */
-export const EE_FACE_SIZES = Object.freeze({ REALMS: 28 });
 
 const CAPITAL_H = "H".charCodeAt(0);
 
@@ -3243,7 +2641,7 @@ export async function bootEngine({
 			"Core",
 			"gametime.2da is unavailable: falling back to the vendored BG2 day/night table",
 		);
-		Object.assign(timeStruct, bg2TimeStruct());
+		Object.assign(timeStruct, defaultTimeStruct());
 	}
 
 	// --- TLK string cache: async dialog.tlk reads bridged to the sync getString seam ---
@@ -3961,7 +3359,7 @@ export async function bootEngine({
 		hasFeature: hf,
 		// core->config.UseAsLibrary (InterfaceConfig.js:177) is a bool every reader tests
 		// as a value: Inventory's SanitizeCharges early return (Interface.cpp:3264),
-		// readItem's IWD gold roll (:3248), Actor's party regrouping (Actor.js:11316),
+		// readItem's IWD gold roll (:3248), Actor's party regrouping (Actor.js:11312),
 		// Scriptable's "None" script slot (r2060, one-law sweep).
 		useAsLibrary: Boolean(config.UseAsLibrary),
 		// Actor.cpp:284 — projectileImmunity.resize(GetHighestProjectileNumber())
@@ -4079,8 +3477,8 @@ export async function bootEngine({
 			makeQueue: () => new EffectQueue(fxServices),
 			applyEffectQueue: applyEffectQueueCore,
 			// `EffectQueue::OverrideTarget` (`Item.cpp:79–82` → `EffectQueue.cpp:2335–2342`) reads the
-			// process-wide opcode table, so every caller has it. The equipping (`Inventory.js:1421`)
-			// and spell (`Scriptable.js:1370`) paths already pass the seam; the item path did not,
+			// process-wide opcode table, so every caller has it. The equipping (`Inventory.js:1428`)
+			// and spell (`Scriptable.js:1373`) paths already pass the seam; the item path did not,
 			// which left an `EFFECT_PRESET_TARGET` effect on the user instead of the target
 			// (round-52 USE52-3).
 			opcodeFlags: (op) => registry.getOpcodeFlags(op),
@@ -4158,7 +3556,6 @@ export async function bootEngine({
 		fxPuppetmarkerRef: { name: "PuppetMarker", opcode: -1 },
 		fxAttacksPerRoundModifierRef: { name: "AttacksPerRoundModifier", opcode: -1 },
 		fxCriticalMissRef: { name: "CriticalMissModifier", opcode: -1 },
-		fxEyeSwordRef: { name: "EyeOfTheSword", opcode: -1 },
 		fxCureSleepRef: { name: "Cure:Sleep", opcode: -1 },
 		fxSmiteEvilRef: { name: "SmiteEvil", opcode: -1 },
 		fxCleaveRef: { name: "Cleave", opcode: -1 },
@@ -4468,9 +3865,9 @@ export async function bootEngine({
 		video,
 		zeroSpace: getTLKEncoding().zerospace,
 		logger,
-		extraFonts: isAnyEE({ gameType }) ? MESSAGE_LOG_FONTS : [],
-		faceSizes: gameProfile({ gameType }).largeRealms ? EE_FACE_SIZES : {},
-		outlines: isIWD2({ gameType }),
+		extraFonts: gameProfile({ gameType }).extraFonts,
+		faceSizes: gameProfile({ gameType }).faceSizes,
+		outlines: gameProfile({ gameType }).smoothLetters,
 		western: /1252|8859-1$/.test(getTLKEncoding().encoding),
 	});
 	// GameData::PreloadColors + the DisplayMessage colour lookup (DisplayMessage.cpp:131,
@@ -4814,10 +4211,11 @@ export async function bootEngine({
 		const probe = { gameType };
 		const opts = { isDemo: isGemRBDemo(probe), isPST: isPST(probe) };
 		if (isIWD2(probe)) {
+			const records = resolveGuiScriptModule(gameType, "GUIREC");
 			opts.isIWD2 = true;
-			opts.ecl = GUIRECIwd2Gui.getECL(guiScriptSvc(), pc);
+			opts.ecl = records.getECL(guiScriptSvc(), pc);
 			opts.nextLevelExp = (levelSum, adjustment) =>
-				GUIRECIwd2Gui.getNextLevelExp(guiScriptSvc(), levelSum, adjustment);
+				records.getNextLevelExp(guiScriptSvc(), levelSum, adjustment);
 		}
 		return opts;
 	};
@@ -4831,7 +4229,7 @@ export async function bootEngine({
 	const classSkills = loadClassSkills(gameData, hf(GFFlags.RULES_3ED));
 	actorServices.isclass = classSkills.isclass;
 	actorServices.turnLevelOffset = classSkills.turnLevelOffset;
-	if (isAnyEE({ gameType })) correctPaladinTurning(actorServices.turnLevelOffset);
+	if (corrects({ gameType }, "PALTURN-1")) correctPaladinTurning(actorServices.turnLevelOffset);
 	actorServices.bookTypes = classSkills.bookTypes;
 	actorServices.castingStat = classSkills.castingStat;
 	actorServices.iwd2SPLTypes = classSkills.iwd2SPLTypes;
@@ -5901,7 +5299,7 @@ export async function bootEngine({
 	};
 	// Globals::Init runs EVERY effect plugin's initializer once the whole context is ready
 	// (EffectQueue.cpp:34–48, Globals::Init :108–118) — and both builders *copy* the bag they
-	// are handed (`FXOpcodes/handlers.js:5837` `const c = { …stubs, ...ctx }`), so registering
+	// are handed (`FXOpcodes/handlers.js:5889` `const c = { …stubs, ...ctx }`), so registering
 	// a plugin before a seam is filled leaves that plugin holding an object that never learns
 	// the name. r2201 filled `getGameControl`/`getListFrom2DA`/`getEffect` 15 lines *after*
 	// `buildFxOpcodes(fxctx)` had already snapshotted it, so opcode 0x133 Reveal:Tracks still
@@ -5915,7 +5313,7 @@ export async function bootEngine({
 	// `AutoTable efftextTable = gamedata->LoadTable("efftext")` — and stamps each bound
 	// opcode's Strref from it (:108–118). Without the table every EffectDesc keeps
 	// ieStrRef::INVALID (makeEffectDesc) and applyEffect's displayStringName
-	// (EffectQueue.js:1247) hits DisplayMessage.cpp:345's INVALID early-return, so the
+	// (EffectQueue.js:1251) hits DisplayMessage.cpp:345's INVALID early-return, so the
 	// "effect applied" feedback line never printed for any opcode (wave 17 W17-S4-01).
 	// Upstream is silent when the table is absent (`if (!efftextTable) continue;`); the
 	// log is a marked port addition (rule 12).
@@ -7038,7 +6436,14 @@ export async function bootEngine({
 			/** GUICommon.py:85–89 — the PST arm of OpenFloatMenuWindow calls the module; the
 			 * facade is the `GemRB` global it reaches, so the hook hands it back in. */
 			openFloatMenuWindow: (x, y) =>
-				FloatMenuWindowPstGui.openFloatMenuWindow(guiScriptSvc(), x, y),
+				dispatchGuiScriptFunction(
+					"FloatMenuWindow",
+					"openFloatMenuWindow",
+					gameType,
+					guiScriptSvc(),
+					x,
+					y,
+				),
 			getButtonFont: () => getButtonFont(), // core->GetButtonFont() (Button.cpp:23)
 			getScrollbarTemplate: cache.peekScrollbarTemplate, // ScrollView.cpp:114–118
 			// Wave 18 W18-S5-03 — the names the binding bodies read and no bag carried.
@@ -7638,7 +7043,7 @@ export async function bootEngine({
 		// loaded zoom was never applied, so the next save recorded the control's 100 (round-39
 		// SL39-F2: 175 → 100), and a reloaded game zoomed back to the default.
 		// Port deviation (owner directive 2026-12-31, LOADNOTE-1): a game opens on an empty message log.
-		// One line names the moment, said only when the log has nothing else (`noteGameStart`).
+		// One line names the moment, if the log has nothing else and no hint is coming (`noteGameStart`).
 		MessageWindowGui.noteGameStart(runningSave !== null);
 		coreGameControl.setScalePercent(game.zoomLevel); // :876
 		// Interface.cpp:879–882 — `gamewin->AddSubviewInFrontOfView(gc)`, `SetDisabled(false)`,
@@ -8215,8 +7620,7 @@ export async function bootEngine({
 		// CustomizeChar (bg2/CharGenEnd.py:103–110): use the standard biography
 		// for a newly created character without a custom BIO token.
 		// GameCheck.IsBG2OrEE (GameCheck.py:39–40) — the one home for the family test.
-		if (guiGameFamilyFlags().isBG2OrEE || guiGameFamilyFlags().isBGEE)
-			actor.StrRefs[Verbal.Bio] = defaultBiographyRef(guiFamilyFlagsProbe());
+		setStockBiography(actor, guiFamilyFlagsProbe());
 		// the spellbook comes from the Actor ctor (Actor.h:478 by-value member);
 		// chargen sets the caster slots below.
 		// CharGenEnd.py:34–77 — the rule-derived stats (APR/saves/THAC0/lore/HP/gold/CLAB)
@@ -8450,7 +7854,7 @@ export async function bootEngine({
 		// portrait (SaveGameIterator.cpp:431), which a game that ships only `_L`/`_M` (IWD:EE)
 		// does not have — its slots then carry no portrait and its load screen draws empty frames.
 		// The games are named in the profile, as for the HUD's PartyReform portraits.
-		savePortraitFallback: gameProfile({ gameType }).corrections.has("IWDPORT-1")
+		savePortraitFallback: corrects({ gameType }, "IWDPORT-1")
 			? (pc) => pc?.copyPortrait?.(false) ?? null
 			: undefined,
 		cachePath: CachePath,
@@ -8778,7 +8182,7 @@ export async function bootEngine({
 		if (party.length) importSavedGame(game, gam, party, actors, currentArea, options);
 		else importCampaignTemplate(game, gam, actors, options);
 		game.currentCampaign = campaign?.name ?? ""; // CAMPAIGN-1: the template is the game's own
-		if (isAnyEE({ gameType })) MessageWindowGui.openLogOfNewGame(game);
+		if (corrects({ gameType }, "LOGOPEN-1")) MessageWindowGui.openLogOfNewGame(game);
 		++auxLoad;
 		tlkImporter.closeAux();
 		logger.message(

@@ -64,7 +64,7 @@ import { HCStrings } from "../../includes/strrefs.js";
 import { VOODOO_EXISTENCE_DELAY_DEFAULT } from "../../includes/voodooconst.js";
 import { ArmorType, Stance } from "../CharAnimations.js";
 import {
-	bg2TimeStruct,
+	defaultTimeStruct,
 	ScriptableType,
 	schedule,
 	withinAudibleRange,
@@ -73,7 +73,7 @@ import {
 } from "../Core.js";
 import { FT, GUIColors } from "../DisplayMessage.js";
 import { matchIds } from "../EffectQueue.js";
-import { SevenEyes, WS, WSB } from "../GameData.js";
+import { WS, WSB } from "../GameData.js";
 import { canSee, getHappiness } from "../GameScript/GSUtils.js";
 import { ACF_OVERRIDE, DSF } from "../GameScript/ScriptFlags.js";
 import { idAlignment, idClassMask } from "../GameScript/StatTriggerLinks.js";
@@ -101,6 +101,7 @@ import { FindPathRequestPriority } from "../PathFinderRequest.js";
 import { IE_VVC, P_RELEASE } from "../ScriptedAnimation.js";
 import { PATH_MAP_FLAGS } from "../Searchmap.js";
 import { memoSvc } from "../ServiceCache.js";
+import { spendEye } from "../SevenEyes.js";
 import {
 	HS_DEPLETE,
 	IE_IWD2_SPELL_BARD,
@@ -147,6 +148,7 @@ import {
 	TEF_PROCESSED_EFFECTS,
 	TRIGGER,
 	TriggerEntry,
+	UNSELECTABLE,
 } from "./Scriptable.js";
 
 export const ISCLASSES = 13; // Actor.h:195 — the 2ed class slots (13)
@@ -344,7 +346,7 @@ export function updateActorConfig(services = {}) {
 }
 /** The strongest channel of a colored marker (DEADOPT-1). */
 const MARKER_STRENGTH = 235;
-const defaultScheduleTime = bg2TimeStruct();
+const defaultScheduleTime = defaultTimeStruct();
 
 // mcwasflags and levelslotsbg (Actor.cpp:127–144). The 23-element BG table ends with
 // ISCLASS13, not zero (Actor.cpp:143); it is its *flag* that is 0 (mcwasflags[12]), and
@@ -414,10 +416,10 @@ function setTokenAsString(actor, key, value) {
 const WEAPON_BYPASS = 0x10000;
 
 // core->Time for headless actors without a game (Interface::ReadGameTimeTable on BG2's table)
-const BG2_TIME = bg2TimeStruct();
+const DEFAULT_TIME = defaultTimeStruct();
 /** core->Time — the game's TimeStruct (Interface.h:101–119). */
 function coreTime(actor) {
-	return actor.svc().getTime?.() ?? BG2_TIME;
+	return actor.svc().getTime?.() ?? DEFAULT_TIME;
 }
 
 /** Actor.cpp:3198 — divide in tick_t before keeping the low 32 bits for FatigueDiff. */
@@ -4503,9 +4505,7 @@ export class Actor extends Movable {
 				damagetype &
 				(DAMAGE.DAMAGE_FIRE | DAMAGE.DAMAGE_COLD | DAMAGE.DAMAGE_ACID | DAMAGE.DAMAGE_ELECTRICITY)
 			) {
-				this.fxqueue?.removeAllEffects({ name: "EyeOfTheMage", opcode: -1 });
-				this.spellbook?.removeSpell(SevenEyes[OpcodeParams.EYE_MAGE]);
-				this.setBaseBit(IE.IE_EXTSTATE_ID, IE.EXTSTATE_EYE_MAGE, false);
+				spendEye(this, OpcodeParams.EYE_MAGE);
 				dmg = 0;
 			}
 		}
@@ -8793,11 +8793,7 @@ export class Actor extends Movable {
 			});
 		}
 		if (target.getStat(IE.IE_EXTSTATE_ID) & IE.EXTSTATE_EYE_SWORD) {
-			target.fxqueue?.removeAllEffects?.(
-				this.services.fxEyeSwordRef ?? { name: "EyeOfTheSword", opcode: -1 },
-			);
-			target.spellbook?.removeSpell?.("spin127"); // SevenEyes[EYE_SWORD] (GameData.h:32, opcode_params.h:69)
-			target.setBaseBit(IE.IE_EXTSTATE_ID, IE.EXTSTATE_EYE_SWORD, false);
+			spendEye(target, OpcodeParams.EYE_SWORD);
 			success = false;
 			roll = 2; // avoid chance critical misses
 		}
@@ -9964,7 +9960,7 @@ export class Actor extends Movable {
 		let ownColor = null;
 		let normalIdx;
 		const EA = this.services.ea ?? {};
-		if (this.UnselectableTimer) {
+		if (this.UnselectableTimer && !(this.UnselectableType & UNSELECTABLE.PLAIN_CIRCLE)) {
 			color = this.services.colorMagenta;
 			normalIdx = 4;
 		} else if (
@@ -11685,7 +11681,7 @@ export function pcf_morale_break(actor, oldValue, newValue) {
 export function pcf_stat(actor, newValue, stat) {
 	if ((newValue | 0) <= 0) {
 		const { hasFeature } = actor.svc();
-		// HasEffectWithParam is EffectQueue's own law (EffectQueue.js:487, EffectQueue.cpp:1793);
+		// HasEffectWithParam is EffectQueue's own law (EffectQueue.js:488, EffectQueue.cpp:1793);
 		// asking svc() for it read a key no services object has, so `!undefined` made every actor
 		// mortal under DEATH_ON_ZERO_STAT (wave-14 S1-03).
 		const protectedByMinimumBaseStats = Boolean(

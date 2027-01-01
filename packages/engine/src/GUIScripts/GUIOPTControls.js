@@ -16,6 +16,7 @@ import { Slider } from "../core/GUI/Slider.js";
 import { ModalShadow } from "../core/GUI/Window.js";
 import { gameProfile, hasBG2Pages, textRef } from "../games/index.js";
 import { controlSetVarAssoc, setBAM, setSprites } from "../plugins/GUIScript/GUIScript.js";
+import { showHint } from "./Descriptions.js";
 import { isBG1, isIWD1, isIWD2, isPST } from "./GameCheck.js";
 
 /** OptButton (GUIOPTControls.py:101–107). */
@@ -243,7 +244,7 @@ export function optHelpText(window, svc, textId, strref) {
 		Log(LogLevel.ERROR, "GUIOPTControls", "OptHelpText: control {} is missing", textId);
 		return null;
 	}
-	text.setText(svc.getString(strref));
+	showHint(text, svc.getString(strref), svc);
 	viewAddAlias(text, "OPTHELP", 0, 1); // :139
 	text.setValue(strref); // :140 — `help_ta.Value` is the default the leaves restore
 	return text;

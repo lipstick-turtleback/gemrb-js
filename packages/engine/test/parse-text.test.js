@@ -26,7 +26,7 @@ function fixture() {
 	const symbols = Object.fromEntries(
 		Object.entries({
 			action:
-				"1 ActionOverride(O:Actor*,A:Action*)\n2 SetGlobal(S:Name*,S:Scope*,I:Value*)\n3 SetInterrupt(I:Enabled*boolean)\n4 Direct(P:Point*)\n5 Named(O:Target*)\n6 Say(S:Text*)\n7 Move(P:Point*,I:V*,I:A*,I:B*,I:C*)\n8 NoAction()\n9 NoAction()\n10 Absent()",
+				"1 ActionOverride(O:Actor*,A:Action*)\n2 SetGlobal(S:Name*,S:Scope*,I:Value*)\n3 SetInterrupt(I:Enabled*boolean)\n4 Direct(P:Point*)\n5 Named(O:Target*)\n6 Say(S:Text*)\n7 Move(P:Point*,I:V*,I:A*,I:B*,I:C*)\n8 NoAction()\n9 NoAction()\n10 Absent()\n11 Aimed(O:Target*,I:Time*)",
 			trigger:
 				"0x4001 Global(S:Name*,S:Scope*,I:Value*)\n0x4002 Seen(O:Target*)\n0x4003 Pair(S:A*,S:B*)\n0x4004 Missing()",
 			object: "1 Myself\n2 Nearest\n3 EnemyOf",
@@ -97,16 +97,30 @@ test("typed IDS operands accept numeric precedence and distinguish unresolved sy
 test("nested selectors reverse filters, reorder dialog IDS fields, and retain omitted-object fallback", () => {
 	const { compiler } = fixture();
 	const { objectParameter } = compiler.generateTrigger("Seen(Nearest(EnemyOf([Female.Elf])))");
-	assert.deepEqual(objectParameter.objectFilters.slice(0, 3), [-1, 3, 2]);
-	// ParseText.cpp:141–143 enters ParseIdsTarget with the cursor still on the `[` (only
-	// the `case '['` branch skips it, :122–124), so GetIdsValue reads the *empty* symbol
-	// there and stores its value — upstream leaves 0/-1 in these fields, not the parsed
-	// `[Female.Elf]` (w10 GS-5).
-	assert.deepEqual(objectParameter.objectFields.slice(0, 2), [0, -1]);
+	assert.deepEqual(objectParameter.objectFilters.slice(0, 3), [3, 2, 0]);
+	// NESTOBJ-1: upstream enters ParseIdsTarget on the `[` itself (ParseText.cpp:141–143), reads an
+	// empty symbol and leaves [0, -1] here, which names a creature by number and not its kind.
+	assert.deepEqual(objectParameter.objectFields.slice(0, 2), [4, 2]);
 	assert.equal(compiler.generateAction('Named("Minsc")').objects[1].objectNameVar, "minsc");
 	assert.equal(compiler.generateTrigger("Seen()").objectParameter.objectFilters[0], 1);
 	assert.equal(compiler.generateTrigger("Missing()").flags, TF_MISSING_OBJECT);
 	assert.equal(compiler.generateAction("Absent()").flags, ACF_MISSING_OBJECT);
+});
+
+// NESTOBJ-1, as the dialogues of BG1:EE and BG2:EE write it: the crew of KIERES.DLG attack
+// LastTalkedToBy("kieres"), and the rest of the line must still be read.
+test("a name inside a selector is kept, and the text goes on behind it", () => {
+	const { compiler, logs } = fixture();
+	const act = compiler.generateAction('ActionOverride("crew",Aimed(Nearest(EnemyOf("kieres")),8))');
+	assert.equal(act.objects[0].objectName, "crew");
+	assert.equal(act.objects[1].objectName, "kieres");
+	assert.deepEqual(act.objects[1].objectFilters.slice(0, 3), [3, 2, 0]);
+	assert.equal(act.int0Parameter, 8);
+	const kind = compiler.generateAction("Aimed(Nearest([Female.Elf]),8)");
+	assert.deepEqual(kind.objects[1].objectFields.slice(0, 2), [4, 2]);
+	assert.equal(kind.int0Parameter, 8);
+	assert.equal(compiler.generateAction('Aimed(Nearest("open').objects[1].objectName, "open");
+	assert.deepEqual(logs, []);
 });
 
 // CONFUSE-1: a compiled script drops an object with nothing in it (ParseBCS.cpp:97–99) and flags it.

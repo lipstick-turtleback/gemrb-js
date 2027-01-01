@@ -1,0 +1,520 @@
+{
+	"id": "bg2-options-hidden",
+	"set": "windows",
+	"title": "Hidden settings",
+	"save": "promenade-day",
+	"recipe": {
+		"id": "promenade-day",
+		"about": "Waukeen's Promenade by day: crowds, caged animals, shops",
+		"area": "AR0700",
+		"party": ["Brogan", "Aelis", "Selune", "Pip", "Fenwick"],
+		"globals": {
+			"CHAPTER": 2
+		}
+	},
+	"frame": [1366, 768],
+	"steps": [
+		{
+			"key": "o"
+		},
+		{
+			"play": 200
+		},
+		{
+			"click": "GEMRB OPTIONS"
+		},
+		{
+			"click": "HIDDEN OPTIONS"
+		},
+		{
+			"mouse": [1272, 745]
+		},
+		{
+			"play": 800
+		}
+	],
+	"windows": [10, 5, 2, 1, 0],
+	"issues": [
+		{
+			"window": "GUIOPT 10",
+			"kind": "picture and frame differ",
+			"id": 10001,
+			"type": "Button",
+			"frame": {
+				"x": 213,
+				"y": 145,
+				"w": 40,
+				"h": 32
+			},
+			"art": {
+				"w": 32,
+				"h": 32
+			}
+		},
+		{
+			"window": "GUIOPT 10",
+			"kind": "picture and frame differ",
+			"id": 10002,
+			"type": "Button",
+			"frame": {
+				"x": 213,
+				"y": 179,
+				"w": 40,
+				"h": 32
+			},
+			"art": {
+				"w": 32,
+				"h": 32
+			}
+		},
+		{
+			"window": "GUIOPT 10",
+			"kind": "picture and frame differ",
+			"id": 10003,
+			"type": "Button",
+			"frame": {
+				"x": 213,
+				"y": 213,
+				"w": 40,
+				"h": 32
+			},
+			"art": {
+				"w": 32,
+				"h": 32
+			}
+		},
+		{
+			"window": "GUIOPT 10",
+			"kind": "picture and frame differ",
+			"id": 10004,
+			"type": "Button",
+			"frame": {
+				"x": 213,
+				"y": 247,
+				"w": 40,
+				"h": 32
+			},
+			"art": {
+				"w": 32,
+				"h": 32
+			}
+		},
+		{
+			"window": "GUIOPT 10",
+			"kind": "picture and frame differ",
+			"id": 20001,
+			"type": "Button",
+			"frame": {
+				"x": 533,
+				"y": 145,
+				"w": 40,
+				"h": 32
+			},
+			"art": {
+				"w": 32,
+				"h": 32
+			}
+		},
+		{
+			"window": "GUIOPT 10",
+			"kind": "picture and frame differ",
+			"id": 20002,
+			"type": "Button",
+			"frame": {
+				"x": 533,
+				"y": 179,
+				"w": 40,
+				"h": 32
+			},
+			"art": {
+				"w": 32,
+				"h": 32
+			}
+		},
+		{
+			"window": "GUIOPT 10",
+			"kind": "picture and frame differ",
+			"id": 20003,
+			"type": "Button",
+			"frame": {
+				"x": 533,
+				"y": 213,
+				"w": 40,
+				"h": 32
+			},
+			"art": {
+				"w": 32,
+				"h": 32
+			}
+		},
+		{
+			"window": "GUIOPT 10",
+			"kind": "picture and frame differ",
+			"id": 30001,
+			"type": "Button",
+			"frame": {
+				"x": 853,
+				"y": 145,
+				"w": 40,
+				"h": 32
+			},
+			"art": {
+				"w": 32,
+				"h": 32
+			}
+		},
+		{
+			"window": "GUIOPT 10",
+			"kind": "picture and frame differ",
+			"id": 30002,
+			"type": "Button",
+			"frame": {
+				"x": 853,
+				"y": 179,
+				"w": 40,
+				"h": 32
+			},
+			"art": {
+				"w": 32,
+				"h": 32
+			}
+		},
+		{
+			"window": "GUIOPT 10",
+			"kind": "picture and frame differ",
+			"id": 30003,
+			"type": "Button",
+			"frame": {
+				"x": 853,
+				"y": 213,
+				"w": 40,
+				"h": 32
+			},
+			"art": {
+				"w": 32,
+				"h": 32
+			}
+		},
+		{
+			"window": "GUIOPT 10",
+			"kind": "picture and frame differ",
+			"id": 10007,
+			"type": "Button",
+			"frame": {
+				"x": 213,
+				"y": 359,
+				"w": 40,
+				"h": 32
+			},
+			"art": {
+				"w": 32,
+				"h": 32
+			}
+		},
+		{
+			"window": "GUIOPT 10",
+			"kind": "picture and frame differ",
+			"id": 10010,
+			"type": "Button",
+			"frame": {
+				"x": 213,
+				"y": 471,
+				"w": 40,
+				"h": 32
+			},
+			"art": {
+				"w": 32,
+				"h": 32
+			}
+		},
+		{
+			"window": "GUIOPT 10",
+			"kind": "picture and frame differ",
+			"id": 20004,
+			"type": "Button",
+			"frame": {
+				"x": 533,
+				"y": 437,
+				"w": 40,
+				"h": 32
+			},
+			"art": {
+				"w": 32,
+				"h": 32
+			}
+		},
+		{
+			"window": "GUIOPT 10",
+			"kind": "picture and frame differ",
+			"id": 20005,
+			"type": "Button",
+			"frame": {
+				"x": 533,
+				"y": 471,
+				"w": 40,
+				"h": 32
+			},
+			"art": {
+				"w": 32,
+				"h": 32
+			}
+		},
+		{
+			"window": "GUIOPT 10",
+			"kind": "picture and frame differ",
+			"id": 10012,
+			"type": "Button",
+			"frame": {
+				"x": 213,
+				"y": 549,
+				"w": 40,
+				"h": 32
+			},
+			"art": {
+				"w": 32,
+				"h": 32
+			}
+		},
+		{
+			"window": "GUIOPT 10",
+			"kind": "picture and frame differ",
+			"id": 10013,
+			"type": "Button",
+			"frame": {
+				"x": 213,
+				"y": 583,
+				"w": 40,
+				"h": 32
+			},
+			"art": {
+				"w": 32,
+				"h": 32
+			}
+		},
+		{
+			"window": "GUIOPT 10",
+			"kind": "picture and frame differ",
+			"id": 10014,
+			"type": "Button",
+			"frame": {
+				"x": 213,
+				"y": 617,
+				"w": 40,
+				"h": 32
+			},
+			"art": {
+				"w": 32,
+				"h": 32
+			}
+		},
+		{
+			"window": "GUIOPT 10",
+			"kind": "picture and frame differ",
+			"id": 20008,
+			"type": "Button",
+			"frame": {
+				"x": 533,
+				"y": 617,
+				"w": 40,
+				"h": 32
+			},
+			"art": {
+				"w": 32,
+				"h": 32
+			}
+		},
+		{
+			"window": "GUIOPT 10",
+			"kind": "picture and frame differ",
+			"id": 20009,
+			"type": "Button",
+			"frame": {
+				"x": 533,
+				"y": 651,
+				"w": 40,
+				"h": 32
+			},
+			"art": {
+				"w": 32,
+				"h": 32
+			}
+		},
+		{
+			"window": "GUIOPT 10",
+			"kind": "picture and frame differ",
+			"id": 30004,
+			"type": "Button",
+			"frame": {
+				"x": 853,
+				"y": 549,
+				"w": 40,
+				"h": 32
+			},
+			"art": {
+				"w": 32,
+				"h": 32
+			}
+		},
+		{
+			"window": "GUIOPT 10",
+			"kind": "picture and frame differ",
+			"id": 30005,
+			"type": "Button",
+			"frame": {
+				"x": 853,
+				"y": 583,
+				"w": 40,
+				"h": 32
+			},
+			"art": {
+				"w": 32,
+				"h": 32
+			}
+		},
+		{
+			"window": "GUIOPT 10",
+			"kind": "picture and frame differ",
+			"id": 30006,
+			"type": "Button",
+			"frame": {
+				"x": 853,
+				"y": 617,
+				"w": 40,
+				"h": 32
+			},
+			"art": {
+				"w": 32,
+				"h": 32
+			}
+		},
+		{
+			"window": "GUIOPT 10",
+			"kind": "picture and frame differ",
+			"id": 30007,
+			"type": "Button",
+			"frame": {
+				"x": 853,
+				"y": 651,
+				"w": 40,
+				"h": 32
+			},
+			"art": {
+				"w": 32,
+				"h": 32
+			}
+		},
+		{
+			"window": "GUIOPT 2",
+			"kind": "picture and frame differ",
+			"id": 9,
+			"type": "Button",
+			"frame": {
+				"x": 819,
+				"y": 442,
+				"w": 263,
+				"h": 74
+			},
+			"art": {
+				"w": 258,
+				"h": 71
+			}
+		},
+		{
+			"window": "GUIOPT 2",
+			"kind": "picture and frame differ",
+			"id": 12,
+			"type": "Button",
+			"frame": {
+				"x": 512,
+				"y": 176,
+				"w": 400,
+				"h": 499
+			},
+			"art": {
+				"w": 346,
+				"h": 449
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 6,
+			"type": "Button",
+			"frame": {
+				"x": 1292,
+				"y": 669,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 7,
+			"type": "Button",
+			"frame": {
+				"x": 1292,
+				"y": 719,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 8,
+			"type": "Button",
+			"frame": {
+				"x": 1296,
+				"y": 0,
+				"w": 67,
+				"h": 16
+			},
+			"art": {
+				"w": 64,
+				"h": 14
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 9,
+			"type": "Button",
+			"frame": {
+				"x": 1292,
+				"y": 619,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 0",
+			"kind": "picture and frame differ",
+			"id": 10,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 0,
+				"w": 67,
+				"h": 16
+			},
+			"art": {
+				"w": 64,
+				"h": 14
+			}
+		}
+	],
+	"log": []
+}

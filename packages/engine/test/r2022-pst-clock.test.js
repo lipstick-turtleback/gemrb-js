@@ -8,12 +8,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Region } from "@gemrb-js/formats/core/Region.js";
-import { resolveGuiScriptModule } from "../src/boot.js";
 import { Button, ButtonFlags, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { ScriptEngine } from "../src/core/ScriptEngine.js";
 import * as Shared from "../src/GUIScripts/Clock.js";
 import * as Pst from "../src/GUIScripts/pst/Clock.js";
+import { resolveGuiScriptModule } from "../src/plugins/GUIScript/ScriptModules.js";
 
 /** A facade with the five seams the dial touches, over real controls. */
 function fakeSvc({ time = 0, top = null } = {}) {

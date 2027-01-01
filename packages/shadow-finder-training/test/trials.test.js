@@ -17,7 +17,8 @@ test("fine-tuning cools over short trials and restarts only after two hours", ()
 
 test("validation keeps the benchmark and separates repeated plain pictures", () => {
 	const icons = Array.from({ length: 20 }, (_, i) => ({ rgba: [i] }));
-	const { train, held } = splitPlain([...icons, ...icons]);
+	const { train, held, distinct } = splitPlain([...icons, ...icons]);
+	assert.equal(distinct, 18);
 	assert.deepEqual(held, [icons[0], icons[10]]);
 	assert.equal(train.length, 36);
 	assert.ok(train.every((icon) => !held.includes(icon)));
@@ -76,4 +77,23 @@ test("the mini training model packs into the runtime format and can grow into sm
 	} finally {
 		model.dispose();
 	}
+});
+
+test("edge training doubles the weight on both sides of a shadow without weighting transparency", async (t) => {
+	if (!existsSync(new URL("../node_modules/@tensorflow/tfjs", import.meta.url)))
+		return t.skip("install the training dependencies for the gradient test");
+	const tf = await import("@tensorflow/tfjs");
+	const { fineLoss } = await import("../learning/lesson.js");
+	tf.tidy(() => {
+		const row = (values) => tf.tensor4d(values, [1, 1, values.length, 1]);
+		const grad = tf.grad((x) =>
+			fineLoss(x, row([0, 0, 1, 1, 0]), row([1, 1, 1, 1, 0]), false, true),
+		);
+		const [body, rim, edge, shadow, transparent] = grad(row([0, 0, 0, 0, 0])).dataSync();
+		assert.ok(body > 0 && shadow < 0);
+		assert.equal(rim, 2 * body);
+		assert.equal(edge, 2 * shadow);
+		assert.equal(transparent, 0);
+		assert.ok(Math.abs(body - 1 / 12) < 1e-6);
+	});
 });

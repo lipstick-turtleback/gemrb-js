@@ -26,7 +26,7 @@ import { clampToOrientation } from "@gemrb-js/formats/core/Orientation.js";
 import { Point } from "@gemrb-js/formats/core/Region.js";
 import { RAND } from "@gemrb-js/formats/core/RNG.js";
 import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
-import { bg2TimeStruct, schedule } from "./Core.js";
+import { defaultTimeStruct, schedule } from "./Core.js";
 import { diffCore } from "./GameScript/GSUtils.js";
 
 /** CritterEntry (IniSpawn.h:52–86). */
@@ -247,7 +247,7 @@ export class IniSpawn {
 		this.map = owner;
 		this.services = services;
 		this.game = services.game ?? null;
-		this.timeStruct = services.timeStruct ?? bg2TimeStruct();
+		this.timeStruct = services.timeStruct ?? defaultTimeStruct();
 		// IniSpawn.cpp:48 — "Detail Level" from the dictionary, default 0
 		// r1708: the dictionary is a Map, so the old `.Get?.()` was always undefined and every
 		// spawn read detail level 0 regardless of the player's setting.

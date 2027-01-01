@@ -45,6 +45,7 @@ import { ModalShadow, WindowFlags } from "../core/GUI/Window.js";
 import { corrects, gameProfile, hasBG2Pages } from "../games/index.js";
 import { setSprites, viewSetBackground } from "../plugins/GUIScript/GUIScript.js";
 import { placePage } from "./ChuMeasures.js";
+import { showHint } from "./Descriptions.js";
 import { isAnyEE, isBG1, isBG2, isBG2EE, isIWD1, isIWD2, isPST } from "./GameCheck.js";
 import {
 	createButton,
@@ -204,7 +205,8 @@ function subWindow(svc) {
  */
 export function addGemRBOptionsButton(window, frame, xOff, yOff, sprite, cycle = 0, svc = {}) {
 	// IWDOPT-1: use the matching wide button where the logo has no button slot (GUIOPTExtra.py:62–64).
-	const art = sprite === "GUIOSTCL" ? (gameProfile(svc).optionsSprite ?? sprite) : sprite;
+	const own = sprite === "GUIOSTCL" ? gameProfile(svc).optionsSprite : null;
+	const [art, row] = own ?? [sprite, cycle];
 	const at = new Region(frame.x + xOff, frame.y + yOff, frame.w, frame.h);
 	let extraOpts = createButton(window, EXTRA_BUTTON_ID, at.x, at.y, at.w, at.h, svc);
 	if (!extraOpts) {
@@ -232,9 +234,9 @@ export function addGemRBOptionsButton(window, frame, xOff, yOff, sprite, cycle =
 
 	// GUIOPTExtra.py:77–80 — IWD1/IWD2 swap the pressed and disabled frames.
 	if (isIWD1(svc) || isIWD2(svc)) {
-		setSprites(svc.gs ?? svc, extraOpts, art, cycle, 1, 2, 0, 3);
+		setSprites(svc.gs ?? svc, extraOpts, art, row, 1, 2, 0, 3);
 	} else {
-		setSprites(svc.gs ?? svc, extraOpts, art, cycle, 0, 1, 2, 3);
+		setSprites(svc.gs ?? svc, extraOpts, art, row, 0, 1, 2, 3);
 	}
 
 	extraOpts.setAction(ControlAction.Click, () => openGemRBOptionsWindow(svc));
@@ -329,7 +331,7 @@ export function prepareBlankWindow(
 	// GUIOPTControls.OptHelpText (controlIDs.help, introText)
 	const help = window.getControl(ids.help);
 	if (help) {
-		help.setText(introText);
+		showHint(help, introText, svc);
 		viewAddAlias(help, "OPTHELP", 0, true);
 	}
 	// GUIOPTExtra.py:103–104 — Done is CloseConfigWindow (close + SaveConfig), Cancel is
@@ -782,15 +784,17 @@ export function guessControlType(keyData) {
 /** The size of a row: the value control, then the name (HIDDENOPT-1). */
 // The checkbox picture stands low in its frame, and a text area starts at the top of its own.
 const ROW = Object.freeze({
-	H: 28,
+	H: 34, // two pixels and more between the tips of two gems (owner request, GEMTIP-1)
 	VALUE_W: 46,
 	GAP: 4,
 	LABEL_W: 250,
-	CHECK_Y: -2,
+	CHECK_Y: -1,
+	CHECK_H: 32,
 	TEXT_X: 6,
-	TEXT_Y: 7,
+	TEXT_Y: 10,
 });
 const ROW_W = ROW.VALUE_W + ROW.GAP + ROW.LABEL_W;
+const COLUMN_GAP = 20;
 const HEADING = new Color(255, 200, 80, 255);
 
 /** A line of text of the hidden options: a button without a picture, as upstream uses. */
@@ -828,7 +832,7 @@ export function addKeyControls(window, row, position, offset, introText, svc = {
 	let valueCtrl;
 	if (control === "checkbox") {
 		const y = position.y + ROW.CHECK_Y;
-		if (!createButton(window, secondID, position.x, y, 40, ROW.H, svc)) {
+		if (!createButton(window, secondID, position.x, y, 40, ROW.CHECK_H, svc)) {
 			Log(LogLevel.ERROR, "GUIOPTExtra", "AddKeyControls: checkbox {} is missing", secondID);
 			return label;
 		}
@@ -902,8 +906,8 @@ const HIDDEN_INTRO =
 /**
  * OpenINIConfigWindow (GUIOPTExtra.py:238–298) — the "Hidden options" window, built out of the
  * reused autopause window with the help area moved to the top. Port deviation (owner request,
- * HIDDENOPT-1): the keys stand in groups with headings, two groups side by side, and then the groups
- * that go across both columns.
+ * HIDDENOPT-1): the keys stand in groups with headings, side by side, and then the groups
+ * that go across all columns.
  */
 export function openINIConfigWindow(svc = {}) {
 	const groups = groupINIKeys(prepareINIKeyList(svc), svc);
@@ -935,9 +939,11 @@ export function openINIConfigWindow(svc = {}) {
 
 	viewSetBackground(window, new Color(0, 0, 0, 235)); // the menu below must not show through the rows
 	const middle = Math.trunc(screenW / 2);
-	// GUIOPTExtra.py:260–266 — up to two columns on wide screens
-	const columns =
-		screenW >= 800 ? [middle - ROW_W - 20, middle + 20] : [middle - Math.trunc(ROW_W / 2)];
+	// GUIOPTExtra.py:260–266 — up to two columns on wide screens. Port deviation (rule 25, HIDDENCOL-1): three where they
+	// fit, so that Done and Cancel of the longest list stand on a screen of 768 lines.
+	const count = Math.min(3, Math.max(1, Math.trunc((screenW - 40) / (ROW_W + COLUMN_GAP))));
+	const first = middle - Math.trunc((count * (ROW_W + COLUMN_GAP) - COLUMN_GAP) / 2);
+	const columns = Array.from({ length: count }, (_, i) => first + i * (ROW_W + COLUMN_GAP));
 	const helpTA = svc.getView?.("OPTHELP") ?? window.getControl(ids.help);
 	if (helpTA) {
 		const left = columns.length > 1 ? columns[0] : 10;
@@ -1020,7 +1026,7 @@ export function openGUIEnhancementsWindow(svc = {}) {
 	const intro = "Here you can toggle various little improvements over the originals.";
 	const help = window.getControl(ids.help);
 	if (help) {
-		help.setText(intro); // Literal default is passed directly to each buddy.
+		showHint(help, intro, svc); // Literal default is passed directly to each buddy.
 		viewAddAlias(help, "OPTHELP", 0, true);
 	}
 	// The intro is already set above (OptHelpText); OptDone/OptCancel never touch it.

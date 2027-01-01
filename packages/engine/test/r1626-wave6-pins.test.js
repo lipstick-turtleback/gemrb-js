@@ -15,12 +15,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
-import { resolveGUIScriptFunction } from "../src/boot.js";
 import { explodeStar, GameData } from "../src/core/GameData.js";
 import { actionLinksBatch } from "../src/core/GameScript/ActionLinks.js";
 import { GAMVersion } from "../src/core/versions.js";
 import { Actor, Button, ControlAction, Game } from "../src/index.js";
 import { importSavedGame } from "../src/plugins/GAMImporter/GAMImporter.js";
+import { resolveGUIScriptFunction } from "../src/plugins/GUIScript/ScriptModules.js";
 
 const handlers = Object.fromEntries(actionLinksBatch.map(([name, fn]) => [name, fn]));
 

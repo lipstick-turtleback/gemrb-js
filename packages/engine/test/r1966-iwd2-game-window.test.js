@@ -8,10 +8,13 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { resolveGUIScriptFunction, resolveGuiScriptModule } from "../src/boot.js";
 import { isBG1, isIWD1, isIWD2 } from "../src/GUIScripts/GameCheck.js";
 import { setSaveDir } from "../src/GUIScripts/GUICommon.js";
 import { enterGame, gameExpansion } from "../src/GUIScripts/iwd2/Game.js";
+import {
+	resolveGUIScriptFunction,
+	resolveGuiScriptModule,
+} from "../src/plugins/GUIScript/ScriptModules.js";
 
 /** A facade whose game type is fixed, recording the tokens it is given. */
 function saveDirSpy(gameType, playMode = 0) {

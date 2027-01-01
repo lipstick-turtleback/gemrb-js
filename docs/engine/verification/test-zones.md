@@ -112,6 +112,9 @@ install does not have, draws perfectly and then does nothing when the player wal
 reads a script lazily on first use (`GameScript::CacheScript`, `GameScript.cpp:1816–1857`), so a
 missing file stays silent until the moment it would have run.
 
+`npm run zones:coverage -- --game "<install>"` counts the effects, actions, triggers and object filters that the files of a
+game use, and names those the engine does not do.
+
 `npm run zones:scripts -- --game "<install>"` asks the question up front for **every script name a
 zone mentions** — the area's own script, every door, region, container and info point, and each
 actor's six ARE stub slots and five CRE slots — through the game's own `ScriptRuntime`, which is the

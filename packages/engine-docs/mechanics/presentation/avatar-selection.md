@@ -91,7 +91,7 @@ first row every time (AVT-1).
   or `rmax > 0xffff`. Ported (`mergeBloodColors`).
 - **walksnd.2da**: walk sound resref only — not animation geometry. The merge is
   ported (`mergeWalkSounds`, `Avatars.js:293`, called at `:183`); it fills
-  `walkSound`/`walkSoundCount`, which `playWalkSound` reads (`Actor.js:9267–9311`,
+  `walkSound`/`walkSoundCount`, which `playWalkSound` reads (`Actor.js:9263–9307`,
   `Actor.cpp:4720–4753`); [the walk-sound test](../../test/presentation/avatar-selection.walksnd.test.js)
   pins the merge's span, `*`, ieByte and refusal laws.
 - **stances.2da** (`:157–181`): row name = animID (exact match only), col0
@@ -181,7 +181,7 @@ switch statement for statement in `core/CharAnimations.js:addVHRSuffix`
 arms are live: `ATTACK*` indexes `Slash/Back/JabPrefix[WeaponType]`
 (`:2265–2277`, `CharAnimations.cpp:1925–1939`) and `SHOOT` indexes
 `RangedPrefix[RangedType]` (`:2331–2334`, `CharAnimations.cpp:2005–2008`), fed
-by the weapon `SetUsedWeapon`/`SetUsedShield` installed (`Actor.js:10368–10398`,
+by the weapon `SetUsedWeapon`/`SetUsedShield` installed (`Actor.js:10364–10394`,
 `Actor.cpp:10113–10169`). `READY` takes the two-handed `g13`:27 branch when
 `WeaponType` is `IE_ANI_WEAPON_2H` (`:2183–2192`,
 `CharAnimations.cpp:1994–2004`), and `HEAD_TURN` tosses upstream's coin
@@ -306,7 +306,7 @@ mismatches (`CD2/data/AREA060A.bif`, `AREA070C.bif`) are also demo trims;
 KEY sizes there are harmless (BIF entry lookup uses the internal locator,
 not the KEY size). The full-retail install resolves all of these. The engine logs each affected
 actor — `Couldn't create animationfactory: <resref> (0x<animID>)` at ERROR,
-once per part (`core/CharAnimations.js:881–889` ≡ `CharAnimations.cpp:1063`,
+once per part (`core/CharAnimations.js:910–925` ≡ `CharAnimations.cpp:1063`,
 verbatim upstream) — and
 returns no animation for that part instead of failing silently (rule 12).
 
@@ -326,6 +326,16 @@ The demo's AR0603 actor records observed during the level-load audit use
 external CREs; the earlier description of this example as embedded was
 incorrect. A real-disc area-import test now checks each loaded actor against
 its actual CRE source and verifies its initialized area backlink.
+
+## Weapons of the creatures of Icewind Dale (types 9 and 16)
+
+Port deviation (rule 25; WEAPONART-1). Some bodies of these types have a second set of pictures for each weapon they can hold:
+the body's name, one letter and the pose, as `MSKASSD` for the sword of a standing skeleton. The letter is the first of the weapon's
+animation code: A axe, B bow, C club or crossbow, D dagger, F flail, H halberd, M mace, Q quarterstaff, S sword, W war hammer (IESDP, `ini_anim`,
+type E000). The pictures hold the weapon alone, sometimes with a shield, so they are drawn over the body, in their own colors. A
+weapon without a picture leaves the body alone. Upstream marks such rows with `+` in the SIZE column and never reads the mark.
+
+BG2:EE has them for skeletons, lizard men and yuan-ti, BG1:EE for skeletons, and IWD:EE also for barbarians, sahuagin, fire giants and barrow wights.
 
 ## Body palette law (`USE_PALETTE` column, `SetupColors`)
 
@@ -479,9 +489,9 @@ palette from `Actor::Colors`:
 
 **LockPalette (CharAnimations.cpp:479–492)** — locks the color palette once
 usable: already-locked → no-op (:481); `GetAnimType() >= IE_ANI_PST_ANIMATION_1`
-(=56, CharAnimations.h:79) → PST animations never lock (:443–446); else
-**force init**: `SetColors(gradients)` + `GetAnimation(stanceID, S)` (:448–450),
-and lock only if `PartPalettes[MAIN]` materialized (:451–452).
+(=56, CharAnimations.h:79) → PST animations never lock (:483–485). Upstream then keeps the
+gradients and marks every palette as changed (:486–491). The port's `lockPalette` initializes at once
+instead, with `setColors(gradients)` and `getAnimation(stanceID, S)`, and locks only if the main palette is there.
 
 Pinned in `packages/engine/test/charanimations-palette-verify.test.js`.
 

@@ -13,7 +13,13 @@ import { generatedIcon } from "../reports/generated-icons.js";
 import { chooseHardIcons, chooseSpellsAndSigns } from "../reports/hard-icons.js";
 import { iconPage, VIEWS, writePages } from "../reports/labeled-pictures.js";
 import { createMarks, kindOf } from "../reports/marks.js";
-import { madePages, mistakesOf, realPages } from "../reports/measured-pages.js";
+import {
+	madePages,
+	marksPage,
+	mistakesOf,
+	realPages,
+	reviewPage,
+} from "../reports/measured-pages.js";
 import { numberedPages } from "../reports/numbered-pages.js";
 import { openDoubtingFinder } from "../reports/open-finder.js";
 import { encodePng, GROUND } from "../reports/png.js";
@@ -167,22 +173,21 @@ test("the wrong pixels of an example are shadow that is left and parts of the th
 	assert.equal(mistakesOf({ rgba, label: mask(1, 1, 0, 0, 1) }, null).count.left, 2);
 });
 
-test("the worst examples come first, and a kind without a mistake has no page", () => {
-	const one = (kind, found) => {
-		const rgba = new Uint8Array(16 * 4).fill(255);
-		const label = Uint8Array.from({ length: 16 }, (_, i) => (i < 8 ? 1 : 0));
-		const answer = Uint8Array.from({ length: 16 }, (_, i) => (i < found ? 1 : 0));
-		return { kind, w: 4, h: 4, rgba, label, mask: answer };
-	};
-	const pages = madePages([
-		one("threads", 6),
-		one("threads", 2),
-		one("threads", 8),
-		one("drawn", 8),
-	]);
-	assert.equal(pages["1-made-drawn-1"], null);
-	const notes = pages["1-made-drawn-2"].match(/\d+% of the shadow left/g);
-	assert.deepEqual(notes, ["75% of the shadow left", "25% of the shadow left"]);
+test("one mixed gallery retains exact matches alongside mistakes and supports source filtering", () => {
+	const rows = ["game", "local", "noto", "twitter", "fluent", "procedural"].map((source, i) => ({
+		source,
+		w: 2,
+		h: 2,
+		rgba: new Uint8Array(16).fill(255),
+		label: mask(1, 0, 0, 0),
+		mask: mask(i ? 1 : 0, 0, 0, 0),
+	}));
+	const pages = madePages(rows);
+	assert.deepEqual(Object.keys(pages), ["1-made-mix"]);
+	assert.match(pages["1-made-mix"], /1 missed · 0 removed/);
+	assert.equal(pages["1-made-mix"].match(/Exact match/g).length, 5);
+	const html = reviewPage("", rows);
+	for (const { source } of rows) assert.ok(html.includes(`data-source="${source}"`));
 	assert.deepEqual(realPages({ empty: { title: "", text: "", icons: [] } }), { empty: null });
 });
 
@@ -336,4 +341,26 @@ test("a picture that is written as PNG is read again as it was", async () => {
 	);
 	assert.deepEqual([read.width, read.height], [5, 3]);
 	assert.deepEqual([...read.pixels], [...rgba]);
+});
+
+test("the summary uses the full mix and keeps the ordinary benchmark separate", () => {
+	const marks = (examples, value) => ({
+		row: () => ({
+			examples,
+			"shadow left": value,
+			"thing lost": "0.2%",
+			"nearly perfect": "98.0%",
+		}),
+	});
+	const page = marksPage(
+		new Map([
+			["all, new", marks(600, "1.2%")],
+			["mix, new", marks(1000, "3.2%")],
+			["noto, new", marks(100, "9.9%")],
+		]),
+		["new"],
+	);
+	assert.match(page, /Candidate network on the training mix · 1000 examples/);
+	assert.match(page, /<strong>3.2%<\/strong>/);
+	assert.match(page, /Google Noto Emoji.*100 examples.*9.9%/);
 });

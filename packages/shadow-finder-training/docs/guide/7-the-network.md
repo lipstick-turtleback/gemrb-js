@@ -51,7 +51,7 @@ This happens about four times a second on an Apple M4, for hours. The graphics c
 
 ## 6. Rounds, and the average
 
-**Rounds.** The learning rate falls along a cosine curve over about two hours. A new network starts with larger steps in the first round. Resumed runs use smaller steps throughout.
+**Rounds.** The learning rate falls along a cosine curve over about two hours. A new network starts with larger steps in the first round. Resumed training uses smaller steps and restores the best average with fresh Adam state about once an hour.
 
 **The average.** Learning swings: now it is better at harps, now at cloaks. We noticed it on 26 December, when a new training was better at drawn things but a little worse at ordinary items: 2.2% of the shadow left, 1.7% before. Somebody took the mean of the two networks, number by number, and it had the strengths of both.
 

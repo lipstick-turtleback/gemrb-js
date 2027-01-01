@@ -2,15 +2,18 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import { newOnes } from "../examples/collect-icons.js";
 import { drawKind, SCRIPTS } from "../examples/draw-kind.js";
 import { drawAnyModel, drawModel, MODELS } from "../examples/draw-models.js";
 import { drawOpenwork, OPENWORK } from "../examples/draw-openwork.js";
 import { drawThing, THINGS } from "../examples/draw-thing.js";
 import { drawThreads, THREADS } from "../examples/draw-threads.js";
+import { heldObjects, objects, pixelArt } from "../examples/emoji.js";
 import { KNOWN, shadowByMove } from "../examples/known-shadows.js";
 import { createExamples } from "../examples/make-example.js";
 import { createRandom } from "../examples/random.js";
+import { recolorIcon, tiltIcon } from "../examples/recolor-icon.js";
 
 const SIDE = 40;
 /** A bright square whose own shadow the rules have marked, in the color `red`. */
@@ -361,4 +364,339 @@ test("an icon with a known answer is learned from even when it is dark, and neve
 	assert.ok(Object.keys(KNOWN).length >= 12);
 	for (const [name, [dx, dy]] of Object.entries(KNOWN))
 		assert.ok(/#\d$/.test(name) && Math.abs(dx) <= 14 && dy >= 0 && dy <= 14, name);
+});
+
+test("pixel emoji have solid edges and room in the palette for randomized shadows", () => {
+	const rgba = new Uint8ClampedArray(1024 * 4);
+	for (let i = 0; i < 1024; i++) rgba.set([i % 256, i >> 2, i % 129, i ? 128 : 127], 4 * i);
+	pixelArt(rgba);
+	assert.deepEqual([...rgba.slice(0, 4)], [0, 0, 0, 0]);
+	assert.ok(new Set(new Uint32Array(rgba.buffer)).size <= 193);
+	assert.ok(rgba.every((c, i) => i % 4 !== 3 || i === 3 || c === 255));
+});
+
+test("emoji replace two-thirds of generated examples without changing validation or real-only input", () => {
+	const glyphs = [icon("symbol", 180)];
+	for (const only of ["generated", "real", undefined]) {
+		const options = { only, fineTune: true };
+		const before = createExamples(icons, options);
+		const after = createExamples(icons, { ...options, glyphs });
+		for (const kind of ["drawn", "threads", "openwork", "models", "left", "recolored"])
+			assert.deepEqual(
+				after.example(after.toTest, 42, kind),
+				before.example(before.toTest, 42, kind),
+			);
+		let changed = 0;
+		for (let i = 0; i < 400; i++) {
+			const a = before.example(before.toLearn, i);
+			const b = after.example(after.toLearn, i);
+			if (!Buffer.from(a.rgba).equals(b.rgba)) changed++;
+		}
+		const expected = only === "generated" ? (400 * 2) / 3 : only === "real" ? 0 : 400 / 3;
+		assert.ok(expected ? Math.abs(changed - expected) < 23 : changed === 0, `${only}: ${changed}`);
+	}
+});
+
+test("emoji palette changes preserve the source, flat colors and dark detail", () => {
+	const row = [240, 10, 10, 255, 90, 10, 10, 255, 240, 10, 10, 255];
+	const glyph = { w: 3, h: 3, rgba: Uint8Array.from([...row, ...row, ...row]) };
+	const source = glyph.rgba.slice();
+	for (const shifted of [false, true]) {
+		const rng = createRandom();
+		for (let seed = 0; seed < 20; seed++) {
+			rng.start(seed);
+			const out = new Uint8Array(3 * 3 * 4);
+			recolorIcon(out, 3, glyph, rng, { exposure: -0.75, shifted });
+			assert.deepEqual(out.slice(0, 4), out.slice(8, 12));
+			if (!shifted) assert.ok(out[0] < 240 && out[0] - out[4] > 100);
+			else assert.ok(Math.max(out[1], out[2]) > out[0]);
+		}
+	}
+	assert.deepEqual(glyph.rgba, source);
+});
+
+test("emoji saturation varies at fixed pixel brightness and coverage", () => {
+	const glyph = icon("symbol", 240, 0);
+	const vivid = createExamples(icons, { glyphs: [glyph], augmentReal: true, fineTune: true });
+	const levels = new Set();
+	for (let seed = 0; seed < 80; seed++) {
+		const random = createRandom();
+		random.start(seed);
+		const options = { exposure: random.between(-0.75, 0.35), shifted: random.chance(0.25) };
+		const render = (saturation) => {
+			random.start(seed);
+			const rgba = new Uint8Array(12 * 12 * 4);
+			recolorIcon(rgba, 12, glyph, random, { ...options, saturation });
+			return rgba;
+		};
+		const before = render(1);
+		const after = render([0.3, 0.45, 0.6, 0.8][seed % 4]);
+		for (let i = 0; i < before.length; i += 4) {
+			assert.equal(
+				after[i] + after[i + 1] + after[i + 2],
+				before[i] + before[i + 1] + before[i + 2],
+			);
+			assert.equal(after[i + 3], before[i + 3]);
+		}
+		const { rgba, label } = vivid.example(vivid.toLearn, seed, "emoji");
+		const i = label.findIndex((shadow, j) => !shadow && rgba[j * 4 + 3]) * 4;
+		const rgb = rgba.slice(i, i + 3);
+		const ratio = (Math.max(...rgb) - Math.min(...rgb)) / (rgb[0] + rgb[1] + rgb[2]);
+		levels.add(Math.round(ratio * 20));
+	}
+	assert.deepEqual(levels, new Set([6, 9, 12, 16]));
+});
+
+test("dimming ignores transparent and shadow pixels and keeps naturally dark ink intact", () => {
+	const rgba = Uint8Array.from([
+		0, 0, 0, 255, 40, 50, 60, 255, 255, 255, 255, 0, 255, 255, 255, 255,
+	]);
+	const glyph = { w: 4, h: 1, rgba, mask: [0, 0, 0, 1] };
+	const out = new Uint8Array(64);
+	const random = createRandom();
+	random.start(42);
+	recolorIcon(out, 4, glyph, random, { exposure: -0.75, shifted: false });
+	assert.deepEqual([...out].sort((a, b) => a - b).slice(-6), [0, 40, 50, 60, 255, 255]);
+});
+
+test("production emoji keep midtones and the fixed benchmark retains its own lighting", () => {
+	const glyphs = [icon("symbol", 160, 160)];
+	const base = createExamples(icons, { fineTune: true });
+	const mix = createExamples(icons, { fineTune: true, augmentReal: true, glyphs });
+	for (const kind of ["threads", "openwork", "models", "recolored", "left"])
+		for (let seed = 0; seed < 12; seed++)
+			assert.deepEqual(mix.example(mix.toTest, seed, kind), base.example(base.toTest, seed, kind));
+	let low = 255,
+		high = 0;
+	for (let seed = 0; seed < 100; seed++) {
+		const { rgba, label } = mix.example(mix.toLearn, seed, "emoji");
+		for (let i = 0; i < label.length; i++) {
+			if (label[i] || !rgba[i * 4 + 3]) continue;
+			low = Math.min(low, rgba[i * 4]);
+			high = Math.max(high, rgba[i * 4]);
+		}
+	}
+	assert.ok(low >= 85 && low < 140 && high > 170, `midtones ${low} to ${high}`);
+});
+
+test("measurement reserves eighty emoji that training never draws", () => {
+	const train = objects.split(" ");
+	const held = heldObjects.split(" ");
+	assert.equal(train.length, 500);
+	assert.equal(held.length, 80);
+	assert.equal(new Set([...train, ...held]).size, 580);
+});
+
+test("emoji tilt stays inside the patch, scales the palette and keeps binary alpha", () => {
+	const glyph = { w: 58, h: 58, rgba: new Uint8ClampedArray(58 * 58 * 4) };
+	for (let y = 0; y < 58; y++)
+		for (let x = 0; x < 58; x++) glyph.rgba.set([100, 200, 240, 255], (y * 58 + x) * 4);
+	for (const angle of [-15, 15]) {
+		const { w, h, rgba } = tiltIcon(glyph, angle, 1.25, 72);
+		assert.ok(w > 58 && w <= 72 && h === w);
+		assert.equal(rgba[3], 0);
+		assert.deepEqual(
+			[...rgba.slice((36 * w + 36) * 4, (36 * w + 36) * 4 + 4)],
+			[125, 250, 255, 255],
+		);
+		assert.ok(rgba.every((c, i) => i % 4 !== 3 || c === 0 || c === 255));
+	}
+	assert.deepEqual([...tiltIcon(glyph, 0, 0.75, 72).rgba.slice(0, 4)], [75, 150, 180, 255]);
+});
+
+test("randomized emoji retain consistent labels across shifts, tints and shadow-free examples", () => {
+	const glyphs = [{ w: 12, h: 12, rgba: new Uint8Array(12 * 12 * 4).fill(255) }];
+	const { example } = createExamples([], { glyphs, only: "generated", fineTune: true });
+	const inks = new Set();
+	const offsets = new Set();
+	let bare = 0;
+	for (let i = 0; i < 80; i++) {
+		const one = example([], i, "emoji");
+		const { rgba, label } = one;
+		if (!i) assert.deepEqual(example([], i, "emoji"), one);
+		const first = label.indexOf(1);
+		if (first < 0) {
+			bare++;
+			continue;
+		}
+		inks.add(rgba.slice(first * 4, first * 4 + 3).join());
+		const object = label.findIndex((v, j) => !v && rgba[4 * j + 3] === 255);
+		offsets.add(first - object);
+		for (let j = 0; j < label.length; j++) if (label[j]) assert.equal(rgba[j * 4 + 3], 255);
+	}
+	assert.ok(bare > 0 && bare < 80);
+	assert.ok(inks.size > 5 && offsets.size > 5);
+});
+
+test("items with no mask keep the same emoji share when falling back to drawings", () => {
+	const plain = icons.map((one) => ({ ...one, mask: null }));
+	const before = createExamples(plain, { fineTune: true });
+	const after = createExamples(plain, { fineTune: true, glyphs: [icon("symbol", 180)] });
+	const rng = createRandom();
+	let changed = 0,
+		total = 0;
+	for (let seed = 0; seed < 800; seed++) {
+		rng.start(seed);
+		const choice = rng.next();
+		if (choice <= 0.875) continue;
+		const a = before.example(before.toLearn, seed);
+		const b = after.example(after.toLearn, seed);
+		if (!Buffer.from(a.rgba).equals(b.rgba)) changed++;
+		total++;
+	}
+	assert.ok(total > 60 && changed / total > 0.5 && changed / total < 0.8);
+});
+
+test("tilted game items fit the patch and leave their old shadow behind", () => {
+	const source = icon("test", 100);
+	for (const angle of [-15, 0, 15]) {
+		const { rgba, w, h } = tiltIcon(source, angle, 1, 10);
+		assert.ok(w <= 10 && h <= 10);
+		let kept = 0;
+		for (let i = 0; i < rgba.length; i += 4)
+			if (rgba[i + 3]) {
+				assert.equal(rgba[i], 100);
+				kept++;
+			}
+		assert.ok(kept > 30);
+	}
+	assert.equal(
+		source.mask.reduce((sum, v) => sum + v, 0),
+		24,
+	);
+});
+
+test("the report samples all six training sources without changing fixed validation", () => {
+	const plain = [{ ...icon("sign", 80, 160), mask: null }];
+	const options = {
+		plain,
+		glyphs: [icon("local", 180)],
+		noto: [icon("noto", 130)],
+		twitter: [icon("twitter", 115)],
+		fluent: [icon("fluent", 90)],
+		fineTune: true,
+	};
+	const before = createExamples(icons, options);
+	const mixed = createExamples(icons, { ...options, augmentReal: true });
+	const counts = (entries) =>
+		Object.fromEntries(
+			Object.entries(Object.groupBy(entries, (one) => one.source)).map(([key, rows]) => [
+				key,
+				rows.length,
+			]),
+		);
+	const batch = mixed.hundred(mixed.toLearn, 200);
+	assert.deepEqual(counts(batch), {
+		game: 50,
+		local: 10,
+		noto: 10,
+		twitter: 10,
+		fluent: 10,
+		procedural: 10,
+	});
+	assert.deepEqual(mixed.hundred(mixed.toLearn, 200), batch);
+	assert.notDeepEqual(
+		mixed.hundred(mixed.toTest, 400).map((x) => x.source),
+		batch.map((x) => x.source),
+	);
+	for (const kind of ["plain", "drawn", "recolored", "openwork", "threads", "left", "models"]) {
+		const pool = kind === "plain" ? plain : mixed.toTest;
+		assert.deepEqual(mixed.example(pool, 9, kind), before.example(pool, 9, kind));
+	}
+});
+
+test("production selects the intended artwork in each ten percent interval and preserves clean negatives", () => {
+	const plain = [{ ...icon("sign", 80, 160), mask: null }];
+	const pools = {
+		glyphs: [icon("apple", 180)],
+		noto: [icon("noto", 130)],
+		twitter: [icon("twitter", 95)],
+		fluent: [icon("fluent", 225)],
+	};
+	const opts = { plain, ...pools, fineTune: true, augmentReal: true };
+	const mixed = createExamples(icons, opts);
+	const rng = createRandom();
+	let clean = 0,
+		cast = 0,
+		cutouts = 0;
+	const names = Object.keys(pools);
+	const swaps = names.map((name) =>
+		createExamples([], { ...opts, [name]: [icon("replacement", 35)] }),
+	);
+	const changes = [0, 0, 0, 0];
+	for (let n = 0; n < 800; n++) {
+		rng.start(n);
+		const source = rng.whole(0, 99);
+		const at = rng.next() * 4;
+		const { rgba, label } = mixed.example(mixed.toLearn, n);
+		if (source >= 50) {
+			if (source >= 90) continue;
+			const index = Math.floor((source - 50) / 10);
+			if (!Buffer.from(rgba).equals(swaps[index].example([], n).rgba)) changes[index]++;
+			continue;
+		}
+		if (at >= 2 && at < 3) {
+			const colors = new Set();
+			for (let i = 0; i < label.length; i++)
+				if (!label[i] && rgba[4 * i + 3]) colors.add(rgba[4 * i + 1]);
+			assert.equal(colors.size, 1);
+			assert.ok([...colors][0] >= 170);
+			cutouts++;
+		} else if (at >= 0.5 && at < 1) {
+			assert.equal(label.includes(1), false);
+			clean++;
+		} else if (at < 0.5 && label.includes(1)) cast++;
+	}
+	assert.ok(clean > 15 && cast > 15 && cutouts > 15);
+	assert.ok(
+		changes.every((n) => n > 40),
+		changes.join(","),
+	);
+});
+
+test("Twemoji and Fluent have SVGs for every training and held-out symbol", async (t) => {
+	const { existsSync } = await import("node:fs");
+	if (!existsSync(new URL("../node_modules/@iconify-json/twemoji", import.meta.url)))
+		return t.skip("install the training dependencies for the artwork test");
+	const { emojiArt } = await import("../learning/emoji-art.js");
+	for (const held of [false, true]) {
+		const { twitter, fluent } = await emojiArt(held);
+		for (const pool of [twitter, fluent]) {
+			assert.equal(pool.length, held ? 80 : 500);
+			assert.ok(
+				pool.every(
+					(svg) => svg.startsWith("<svg ") && svg.includes("viewBox=") && svg.length > 140,
+				),
+			);
+		}
+		assert.ok(twitter.every((svg, i) => svg !== fluent[i]));
+	}
+});
+
+test("the bundled trainer can still select named objects after function renaming", async () => {
+	const { build } = await import("esbuild");
+	const { outputFiles } = await build({
+		stdin: {
+			contents:
+				'export { OPENWORK, drawOpenwork } from "./draw-openwork.js"; export { THREADS, drawThreads } from "./draw-threads.js";',
+			resolveDir: fileURLToPath(new URL("../examples/", import.meta.url)),
+		},
+		bundle: true,
+		format: "esm",
+		minifyIdentifiers: true,
+		write: false,
+	});
+	const bundled = await import(
+		`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString("base64")}`
+	);
+	assert.deepEqual(bundled.OPENWORK, OPENWORK);
+	assert.deepEqual(bundled.THREADS, THREADS);
+	for (const [draw, kind] of [
+		[bundled.drawOpenwork, "lyre"],
+		[bundled.drawThreads, "strungBow"],
+	]) {
+		const rgba = new Uint8Array(72 * 72 * 4);
+		draw(rgba, 72, createRandom(), kind);
+		assert.ok(rgba.some(Boolean));
+	}
 });

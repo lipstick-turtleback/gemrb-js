@@ -13,7 +13,7 @@ import { parseIni } from "@gemrb-js/formats/plugins/INIImporter/INIImporter.js";
 import { nodeCompression } from "@gemrb-js/platform-node/compression";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
-import { bootEngine, GUI_SCRIPT_GAME_DIR, resolveGuiScriptModule } from "../src/boot.js";
+import { bootEngine } from "../src/boot.js";
 import {
 	getBeastsIni,
 	getMusicPlaylist,
@@ -26,10 +26,12 @@ import {
 	OVERRIDE_BY_TYPE,
 	UNHARDCODED_BY_TYPE,
 } from "../src/core/Resources/game-sources.js";
+import { GUI_SCRIPT_GAME_DIR } from "../src/data/installations.js";
 import { UNHARDCODED_BG2EE, UNHARDCODED_PST } from "../src/data/unhardcoded/index.js";
 import { isAnyEE, isPST, isPSTEE } from "../src/GUIScripts/GameCheck.js";
 import { createScrollbarArgs } from "../src/GUIScripts/GUIClasses.js";
 import { GFFlags, MemoryStream, ParseBCS } from "../src/index.js";
+import { resolveGuiScriptModule } from "../src/plugins/GUIScript/ScriptModules.js";
 
 function installWith(engineLua) {
 	const bytes = new TextEncoder().encode(engineLua);

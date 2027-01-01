@@ -63,7 +63,7 @@ function actorOf({ third = false, ac = null, svc = {} } = {}) {
 		isReverseToHit: () => true,
 		stateInvisible: IE.STATE_INVISIBLE,
 		resolveEffect: () => -1,
-		// the real seam shape (Actor.js:3154): the SUBJECT answers for itself
+		// the real seam shape (Actor.js:3156): the SUBJECT answers for itself
 		isInvisibleTo: (subject, checker, flags) => !!subject?.isInvisibleTo?.(checker, flags),
 		...svc,
 	});

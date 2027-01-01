@@ -130,6 +130,15 @@ spells, and the explosion code below draws them. The meaning of the fields is fr
 
 Tests: [`custom-explosions.test.js`](../../../engine/test/custom-explosions.test.js).
 
+### GemRB's stand-ins and the game's own records
+
+`gemprjtl.ids` names records that GemRB ships for what the original drew from its executable, and its rows always win over
+the game's `projectl.ids` (`ProjectileServer.cpp:50–55`). Where a game has a record of its own under such a number, that is
+wrong. Port deviation (rule 25; IWDPRO-1): IWD:EE uses its own for 22, 39, 98, 108, 205 and 206, which are call lightning,
+a lightning bolt, the wall of moonlight, the scorcher and two more bolts. Number 98 is a wall of fire in BG2:EE, and
+GemRB's record for it has no size. BG1:EE does the same for 205 and 206 (PRORAYS-1). Test:
+[`iwdee-own-texts.test.js`](../../../engine/test/iwdee-own-texts.test.js).
+
 ### Light painted on black
 
 Pictures of fire and light are painted on black and are meant to be added to the scene. The travel flags 0x80 and 0x200 of

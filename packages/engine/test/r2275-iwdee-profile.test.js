@@ -8,8 +8,9 @@
 // adapted files, override/bgee's single wildmag.2da, and the bg2 GUI scripts.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createResourceCache, GUI_SCRIPT_GAME_DIR, textEncodingLabelFor } from "../src/boot.js";
+import { createResourceCache, textEncodingLabelFor } from "../src/boot.js";
 import { detectGameType, readEngineMode } from "../src/core/Resources/game-sources.js";
+import { GUI_SCRIPT_GAME_DIR } from "../src/data/installations.js";
 // upstream's own files: the port's corrections for BG2:EE are not IWD:EE's (CREATUREART-1)
 import { UNHARDCODED_BG2EE } from "../src/data/unhardcoded/bg2ee.js";
 import { UNHARDCODED_BGEE } from "../src/data/unhardcoded/bgee.js";
@@ -25,6 +26,7 @@ import {
 	usesBG2GUI,
 } from "../src/GUIScripts/GameCheck.js";
 import { createScrollbarArgs } from "../src/GUIScripts/GUIClasses.js";
+import { gameProfile } from "../src/games/index.js";
 
 /** A host filesystem holding only engine.lua (readInstallText's openSync/readSync shape). */
 function installWith(engineLua) {
@@ -83,6 +85,7 @@ test("UNHARDCODED_IWDEE: bg2ee wins every overlap, iwd fills the rest, the patch
 				DETECTTRAPS: ["34619", "34620"],
 				BARDSONG: ["34624", "34625"],
 				TURNUNDEAD: ["34621", "34622"],
+				SHAMANDANCE: ["40882", "40883"],
 			};
 			for (const row of expected)
 				if (Object.hasOwn(messages, row[0])) row.splice(3, 2, ...messages[row[0]]);
@@ -97,12 +100,21 @@ test("UNHARDCODED_IWDEE: bg2ee wins every overlap, iwd fills the rest, the patch
 			name in UNHARDCODED_IWDEE_PATCH ||
 			name === "randitem.2da" ||
 			name === "pictures.2da" ||
-			name === "guils.chu"
+			name === "gemprjtl.ids" || // IWDPRO-1: without the rows the game has itself (iwdee-own-texts.test.js)
+			name === "guils.chu" ||
+			// IWDCREATURE-1 (creature-art.test.js)
+			["avatars.2da", "stances.2da", "pdolls.2da", "shtable.2da", "walksnd.2da"].includes(name) ||
+			// IWDTEXT-1 (iwdee-own-texts.test.js)
+			name === "guibtact.2da" ||
+			name === "magesch.2da"
 		)
 			continue;
 		const own = UNHARDCODED_BG2EE[name];
 		// BGEE-EQUIP-1: with the one action that the end of the character creation runs
-		const wanted = name === "gemact.ids" ? `${own}499 EquipWeapon()\n` : own;
+		let wanted = name === "gemact.ids" ? `${own}499 EquipWeapon()\n` : own;
+		// SEQUENCER-1: op 260 has a handler here
+		if (name === "effects.ids")
+			wanted = own.replace("0x104 *Crash*", "0x104 Sequencer:ActivatePoint");
 		assert.equal(UNHARDCODED_IWDEE[name], wanted, `${name} comes from bg2ee`);
 	}
 	for (const name of Object.keys(UNHARDCODED_IWD)) {
@@ -115,8 +127,23 @@ test("UNHARDCODED_IWDEE: bg2ee wins every overlap, iwd fills the rest, the patch
 		"gender.2da",
 		"strings.2da",
 	]);
-	for (const [name, text] of Object.entries(UNHARDCODED_IWDEE_PATCH))
-		assert.equal(UNHARDCODED_IWDEE[name], text, `${name} is the adapted copy`);
+	for (const [name, text] of Object.entries(UNHARDCODED_IWDEE_PATCH)) {
+		if (name !== "strings.2da") {
+			assert.equal(UNHARDCODED_IWDEE[name], text, `${name} is the adapted copy`);
+			continue;
+		}
+		// DMGTEXT-1: only the messages of the profile differ from the adapted copy
+		const rows = (table) => table.split("\n").map((line) => line.trim().split(/\s+/).join(" "));
+		const before = rows(text);
+		const changed = rows(UNHARDCODED_IWDEE[name]).filter((line, i) => line !== before[i]);
+		const { messages } = gameProfile({ gameType: "iwdee" }).tableTexts;
+		assert.deepEqual(
+			changed.sort(),
+			Object.entries(messages)
+				.map(([key, ref]) => `${key} ${ref}`)
+				.sort(),
+		);
+	}
 	assert.ok("vcremap.2da" in UNHARDCODED_IWDEE, "an iwd-only table is present");
 	// IWDEE-LOAD-1 + GTRBPCAP-1: the load screen is no longer a borrowed window. IWD:EE ships no
 	// GUILS.CHU and upstream ships none for it, so the port authors one out of IWD:EE's own art
@@ -175,7 +202,11 @@ test("GameCheck and the GUI script alias treat iwdee like bgee", () => {
 	assert.equal(usesBG2GUI(svc), true);
 	assert.equal(isIWD1(svc), false, "the classic IWD GUI paths stay off");
 	assert.equal(isBG2OrEE(svc), false, "BG2 content checks stay off, as for bgee");
-	assert.equal(GUI_SCRIPT_GAME_DIR.iwdee, "bg2");
+	assert.equal(
+		GUI_SCRIPT_GAME_DIR.iwdee,
+		undefined,
+		"a folder of its own, over the shared scripts",
+	);
 	assert.equal(textEncodingLabelFor("iwdee"), "UTF-8", "Interface.cpp:1614–1618 ee suffix");
 	assert.deepEqual(createScrollbarArgs(svc), { bam: "GUISCRCW", frames: [0, 1, 2, 3, 5, 4] });
 });
@@ -233,7 +264,13 @@ test("r2280: every EE profile mounts upstream's EE itemtype.2da above the game d
 			`${type} mounts override/bg2ee/itemtype.2da`,
 		);
 	}
-	assert.equal(OVERRIDE_BY_TYPE.bgee["wildmag.2da"], OVERRIDE_BG2EE["wildmag.2da"]);
+	// SURGETEXT-1 (iwdee-own-texts.test.js): only the numbers of the messages are the game's own
+	const spells = (table) => table.split("\n").map((line) => line.trim().split(/\s+/)[1]);
+	for (const type of ["bgee", "iwdee"])
+		assert.deepEqual(
+			spells(OVERRIDE_BY_TYPE[type]["wildmag.2da"]),
+			spells(OVERRIDE_BG2EE["wildmag.2da"]),
+		);
 	// The mounted table maps ARMOR (type 2) to the armor slot (SLOT_ARMOUR = 2), unlike the
 	// EE-format table, whose SLOT column set only the shield bit for every type.
 	const types = new ItemTypeTable(
@@ -312,7 +349,7 @@ test("missing shadow tables fall back to the mounted game (Interface.cpp:388–4
 		);
 		assert.equal(
 			findAvatarRow(cache.peekAvatarRows(), 0x6405).shadowAnimation,
-			gameType === "iwdee" ? "CSHD" : "",
+			"", // DOOMSHADOW-1: the files of both games leave it empty
 			gameType,
 		);
 	}

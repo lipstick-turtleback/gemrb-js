@@ -27,7 +27,7 @@ import { textBars } from "@gemrb-js/game-profiles/ee.js";
 const game = (gameType) => ({ gameType });
 
 test("a game without a profile takes no correction, and IWD:EE selects its own art", () => {
-	for (const type of ["bg1", "bg2", "iwd", "pst", "pstee", "toString", undefined]) {
+	for (const type of ["bg1", "bg2", "iwd", "pst", "toString", undefined]) {
 		const profile = gameProfile(game(type));
 		assert.equal(profile.corrections.size, 0, `${type}`);
 		assert.equal(profile.places, undefined, `${type}`);
@@ -35,12 +35,13 @@ test("a game without a profile takes no correction, and IWD:EE selects its own a
 	}
 	assert.equal(gameProfile(null).corrections.size, 0);
 	const ice = gameProfile(game("iwdee"));
-	assert.equal(ice.optionsSprite, "GUIBUTWT");
+	assert.deepEqual(ice.optionsSprite, ["GUIBUTWT", 1]);
 	assert.equal(textRef(game("iwdee"), 45485), 34592);
 	assert.equal(barPlace(game("iwdee"), "GUICG", 7, 40)[0], 806);
 	assert.notEqual(ice.places, bg2ee.places);
 	for (const id of bg2ee.corrections) {
 		if (id === "OPTTITLE-1") continue; // BG2:EE-only: the campaign title on the options page
+		if (id === "CGTITLE-1") continue; // the titles of the creation are in capitals in BG2:EE alone
 		assert.ok(bgee.corrections.has(id), `${id} holds for BG1:EE too`);
 	}
 	for (const id of ["BG2PAGES-1", "RECORDROWS-1", "IMPORT-SPARE-1", "SCROLLTEXT-1"]) {
@@ -107,9 +108,9 @@ test("a place counts from the corner of the window, also for the bar inside a te
 	assert.deepEqual(at(81), [1, 2, 30, 40], "a classic game keeps what its file says");
 	placePage(win, svc, "inventory");
 	const [x, y, , h] = at(82);
-	assert.deepEqual([x, y, h], [827, 53, 75], "the bar's place in the window");
-	assert.equal(at(77)[0], 607, "the text keeps its left edge");
-	assert.equal(at(77)[2], 827 + 16 - 607, "and ends where its bar ends");
+	assert.deepEqual([x, y, h], [827, 56, 75], "the bar's place in the window");
+	assert.deepEqual(at(77).slice(0, 2), [615, 56], "the text stands clear of the frame");
+	assert.equal(at(77)[0] + at(77)[2], 827 + 16, "and ends where its bar ends");
 });
 
 test("a text and its bar end at the same place", () => {
@@ -117,6 +118,11 @@ test("a text and its bar end at the same place", () => {
 		[1, null, null, 216],
 		[2, 300, null, null, 75],
 	]);
+	assert.deepEqual(
+		textBars([[1, 2, 100, 300, 75, 50]])[0],
+		[1, 108, 50, 208, 75],
+		"clear of the frame",
+	);
 });
 
 test("the names of goods end before the bars of the shop (STOREBAR-1)", () => {

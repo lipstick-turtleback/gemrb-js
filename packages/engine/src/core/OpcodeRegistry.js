@@ -140,7 +140,11 @@ export class OpcodeRegistry {
 			}
 			desc.opcode = i;
 			this.opcodes[i].opcode = i;
-			if (efftext) this.opcodes[i].strref = lookupEffText(efftext, i);
+			// Port deviation (rule 25; DMGTWICE-1): damage has a message of its own, with the amount (Actor.cpp:4642), and
+			// GemRB's tables and BG2:EE's switch this row off ("#12"). BG1:EE and IWD:EE forgot to, and every hit of a
+			// spell was followed by an empty "Damage Taken".
+			if (efftext && name.toUpperCase() !== "DAMAGE")
+				this.opcodes[i].strref = lookupEffText(efftext, i);
 		}
 	}
 

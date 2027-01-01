@@ -6,8 +6,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import { addLogWriter, removeLogWriter } from "@gemrb-js/formats/core/Logging/Logging.js";
-import { resolveGuiScriptModule } from "../src/boot.js";
 import { loadPartyCharacters, onLoad } from "../src/GUIScripts/iwd2/SPParty2.js";
+import { resolveGuiScriptModule } from "../src/plugins/GUIScript/ScriptModules.js";
 
 function captureLogs(fn) {
 	const lines = [];

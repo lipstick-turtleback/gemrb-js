@@ -44,3 +44,21 @@ test("boot and the search path must get game names from installation data", () =
 		assert.match(findings[0], /names a game 1 times.*0 allowed/);
 	}
 });
+
+test("the scripts and tables of one game are reached through their registries", () => {
+	const core = (text) => problems([file("packages/engine/src/core/A.js", text)]);
+	assert.match(core('import { a } from "../GUIScripts/pst/GUIREC.js";')[0], /script of one game/);
+	assert.deepEqual(core('import { a } from "../GUIScripts/GUIREC.js";'), []);
+	assert.match(core('import { UNHARDCODED_BG2 } from "../data/x.js";')[0], /tables of one game/);
+	assert.deepEqual(core('import { UNHARDCODED_BY_TYPE } from "../data/x.js";'), []);
+});
+
+test("a check for a family of games outside the scripts is counted", () => {
+	const text = "if (isAnyEE(svc) && !isPST(svc)) return;";
+	const path = "packages/engine/src/core/A.js";
+	const ask = (most) => problems([file(path, text)], new Map(), new Map([[path, most]]));
+	assert.match(ask(0)[0], /2 times for a family.*0 allowed/);
+	assert.deepEqual(ask(2), []);
+	assert.match(ask(3)[0], /lower its number from 3/);
+	assert.deepEqual(problems([file(`${S}B.js`, text)], new Map()), []);
+});

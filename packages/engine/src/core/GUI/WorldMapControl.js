@@ -35,10 +35,11 @@ import { resRefEquals } from "@gemrb-js/formats/core/ie_types.js";
 import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { Point, Region, Size } from "@gemrb-js/formats/core/Region.js";
-import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
+import { Color, ColorBlack } from "@gemrb-js/formats/core/RGBAColor.js";
 import { RAND } from "@gemrb-js/formats/core/RNG.js";
 import { BlitFlags } from "@gemrb-js/formats/core/Sprite2D.js";
 import { WMP_ENTRY, WMPDirection } from "@gemrb-js/formats/core/WorldMap.js";
+import { corrects } from "../../games/index.js";
 import { IE_CURSOR } from "../../includes/ie_cursors.js";
 import { HCStrings } from "../../includes/strrefs.js";
 import { GUIColors } from "../DisplayMessage.js";
@@ -55,6 +56,20 @@ const DEFAULT_NOTVISITED = new Color(0x80, 0x80, 0xf0, 0xff);
 /** unhardcoded/shared.js MAPICNBG / MAPTXTBG — the fallbacks when no displaymsg. */
 const DEFAULT_MAPICNBG = new Color(0xff, 0xff, 0xff, 0xff);
 const DEFAULT_MAPTXTBG = new Color(0, 0, 0, 0);
+
+/** Where the dark edge of a name is drawn (WMAPEDGE-1): all around it, and a little more below. */
+const EDGE = [
+	[-1, -1],
+	[0, -1],
+	[1, -1],
+	[-1, 0],
+	[1, 0],
+	[-1, 1],
+	[0, 1],
+	[1, 1],
+	[0, 2],
+	[1, 2],
+];
 
 export class WorldMapControl extends Control {
 	/** WorldMapControl (WorldMapControl.cpp:21–59). `font` is Holder<Font>; the
@@ -351,6 +366,13 @@ export class WorldMapControl extends Control {
 			const ts = this.ftext.stringSize(caption);
 			ts.w += 10;
 			const r = new Region(new Point(r2.x + Math.trunc((r2.w - ts.w) / 2), r2.y + r2.h), ts);
+			// Port deviation (owner request, rule 25; WMAPEDGE-1): the names were hard to read on the painted map. Each
+			// has a dark edge around its letters now.
+			if (corrects(this.services, "WMAPEDGE-1")) {
+				const edge = new PrintColors(ColorBlack, ColorBlack);
+				for (const [dx, dy] of EDGE)
+					this.ftext.print(new Region(r.x + dx, r.y + dy, r.w, r.h), caption, 0, edge, video);
+			}
 			this.ftext.print(r, caption, 0, colors, video);
 		}
 	}

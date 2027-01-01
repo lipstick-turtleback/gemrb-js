@@ -50,7 +50,9 @@ import {
 	setViewTooltip,
 	unmemorizeSpell,
 } from "../plugins/GUIScript/GUIScript.js";
-import { isBG2OrEE, isBGEE } from "./GameCheck.js";
+import { placePage } from "./ChuMeasures.js";
+import { showDescription } from "./Descriptions.js";
+import { isAnyEE, isBG2OrEE } from "./GameCheck.js";
 import {
 	adjustWindowVisibility,
 	asksToConfirm,
@@ -60,8 +62,8 @@ import {
 } from "./GUICommon.js";
 import { createTopWinLoader, openWindowOnce, toggleWindow } from "./GUICommonWindows.js";
 import {
-	centreSpellTitle,
 	layoutPreparedRow,
+	nameSpell,
 	placePreparedLabel,
 	preparedCount,
 	preparedSlot,
@@ -210,7 +212,7 @@ export function updatePriestWindow(win = priestSpellWindow, svc) {
 	for (let i = 0; i < knownCnt; i++) {
 		knownSpells.push([getKnownSpell(gs, pc, SPELL_TYPE, level, i), i]);
 	}
-	if (isBG2OrEE(svc) || isBGEE(svc)) {
+	if (isBG2OrEE(svc) || isAnyEE(svc)) {
 		// GUIMG.py:203–206 / GUIPR.py:133–137 — Python sort is codepoint order, not locale
 		knownSpells.sort((a, b) => {
 			const an =
@@ -307,6 +309,7 @@ export function openPriestSpellInfoWindow(spell, svc) {
 		Log(LogLevel.ERROR, "GUIPR", "OpenPriestSpellInfoWindow: cannot load GUIPR window 3");
 		return null;
 	}
+	placePage(win, svc, "spell"); // ITEMTEXT-1
 
 	// back
 	const button = win.getControl(5);
@@ -314,9 +317,7 @@ export function openPriestSpellInfoWindow(spell, svc) {
 	button?.setAction(ControlAction.Click, () => win.close());
 
 	// the name label: 0x0fffffff on BG2/EE, 0x10000000 elsewhere (:207–211)
-	const label = win.getControl(hasBG2Pages(svc) ? 0x0fffffff : 0x10000000);
-	setTextRef(label, spell?.SpellName, svc);
-	centreSpellTitle(win, svc); // SPELLTITLE-2
+	nameSpell(win, spell, hasBG2Pages(svc) ? 0x0fffffff : 0x10000000, svc); // SPELLTITLE-2
 
 	const icon = win.getControl(2);
 	// GetSpell supplies SpellResRef from Spell::Name (Spell.h:95); the binding reads it at
@@ -324,7 +325,7 @@ export function openPriestSpellInfoWindow(spell, svc) {
 	if (icon) setSpellIcon(svc.gs, icon, spell?.SpellResRef ?? spell?.Name, 1);
 	const text = win.getControl(3);
 	if (text) {
-		setTextRef(text, spell?.SpellDesc, svc);
+		showDescription(text, svc.getString(spell?.SpellDesc ?? -1), svc);
 		win.setEventProxy(text); // Window.SetEventProxy(Text)
 	}
 

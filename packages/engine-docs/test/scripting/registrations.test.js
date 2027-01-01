@@ -232,16 +232,10 @@ test("a null registration blocks nothing, warns nothing, and frees the slot", ()
 	);
 });
 
-test("NextTriggerObject records the masked GEMTRIG id before the function check", () => {
-	// GameScript.cpp:1595,1604–1606 — SetupOverrideTriggers resets the marker, masks the
-	// row, and compares the whole prototype string with stricmp *before* FindLink, so a
-	// null registration (:305) still records its id.
+test("NextTriggerObject has no function, and its flag says so", () => {
+	// GameScript.cpp:309: the null registration carries TF_NEXT_OBJECT (32), which Condition::AddTrigger asks for.
 	const marker = build({ gemtrig: "IDS\n16512 NextTriggerObject(O:Object*)" });
-	assert.equal(marker.nextTriggerObjectID, 16512 & 0x3fff);
 	assert.equal(marker.runtime.triggers[16512 & 0x3fff], null);
-	// The compare is the whole prototype: another argument list is not the marker.
-	const spelling = build({ gemtrig: "IDS\n225 NextTriggerObject(O:Object)" });
-	assert.equal(spelling.nextTriggerObjectID, 0);
-	// A fresh run starts from zero, so the marker cannot leak between profiles.
-	assert.equal(build({ gemtrig: "IDS\n226 Nothing()" }).nextTriggerObjectID, 0);
+	assert.ok(marker.runtime.triggerFlags[16512 & 0x3fff] & 32);
+	assert.ok(!(build({ gemtrig: "IDS\n226 Nothing()" }).runtime.triggerFlags[226] & 32));
 });

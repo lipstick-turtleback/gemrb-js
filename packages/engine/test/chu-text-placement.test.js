@@ -14,7 +14,7 @@ import { setLabelFeatureProvider } from "../src/core/GUI/GUIScriptInterface.js";
 import { Label } from "../src/core/GUI/Label.js";
 import { placePage, sliderStep, textInset } from "../src/GUIScripts/ChuMeasures.js";
 import { setSlotSprites } from "../src/GUIScripts/GUIINV.js";
-import { centreSpellTitle } from "../src/GUIScripts/GUIMG.js";
+import { nameSpell } from "../src/GUIScripts/GUIMG.js";
 import { arrangeCustomPage } from "../src/GUIScripts/GUIPortraitCommon.js";
 import { rowName, setupStoreEncumbrance } from "../src/GUIScripts/GUISTORE.js";
 import { insetParchment } from "../src/GUIScripts/StatDetails.js";
@@ -111,9 +111,9 @@ test("the page for portraits of one's own gives its text the room of an empty li
 test("a spell's title is centred on the whole plate (SPELLTITLE-1)", () => {
 	const title = label(78, 16, 353, 37);
 	const both = { 268435455: title, 268435456: label(434, 10, 356, 50) };
-	centreSpellTitle(holds({ 268435455: title }), ee);
+	nameSpell(holds({ 268435455: title }), {}, 0x0fffffff, ee);
 	assert.equal(title.frame.w, 353, "a page with one label is left alone");
-	centreSpellTitle(holds(both), ee);
+	nameSpell(holds(both), {}, 0x0fffffff, ee);
 	assert.equal(title.frame.x + title.frame.w / 2, 432, "the middle of the 864 px window");
 	assert.equal(title.alignment & IE_FONT_ALIGN_CENTER, IE_FONT_ALIGN_CENTER);
 	assert.equal(title.alignment & IE_FONT_ALIGN_MIDDLE, IE_FONT_ALIGN_MIDDLE);

@@ -86,7 +86,8 @@ export const DEFAULT_AVATAR_TABLES = UNHARDCODED_BY_TYPE[EE_FALLBACK];
  *   GemRB.cfg (`GemRB.cfg.sample.in:20–31`); the hosts here have no such file.
  * - Otherwise `GUIScript::Autodetect` executes every game's `Autodetect.py` and the heaviest hint
  *   wins (GUIScript.cpp:13277–13304). The checkout ships seven, and boot injects the ported
- *   bg1, bg2, demo, iwd, iwd2, pst and test bodies as `autodetect` (boot.js `AUTODETECT_MODULES`), which keeps core free of the GUIScripts layer.
+ *   bg1, bg2, demo, iwd, iwd2, pst and test bodies as `autodetect` (`runAutodetect` in
+ *   plugins/GUIScript/ScriptModules.js), which keeps core free of the GUIScripts layer.
  * - With no hint upstream leaves "auto" in place and every later module lookup fails
  *   (GUIScript.cpp:13300 logs it). The port says so and tries "bg2" (decisions.md, r2004).
  * Downstream branches stay data-driven so every game type slots in (AGENTS.md rule 15).

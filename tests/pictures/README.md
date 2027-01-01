@@ -2,7 +2,7 @@
 
 Port addition, host tooling (owner request, 2026-12-24): GemRB has no counterpart.
 
-`npm run release:check` sets up 243 named moments of BG2:EE, BG1:EE and IWD:EE and draws each one into
+`npm run release:check` sets up 295 named moments of BG2:EE, BG1:EE and IWD:EE and draws each one into
 [`tests/pictures/approved/`](approved/README.md). The committed pictures are the expected ones: the
 check fails when a new picture differs, when one could not be taken, or when a scene has no committed picture yet.
 Git then shows what changed, before and after, and committing a new picture approves it (owner request).
@@ -54,7 +54,7 @@ There are five sets.
   alignment and the roll of the dice. The campaign's chapter hubs are drawn in the
   order it walks them — Kuldahar Pass, the Vale of Shadows, the Temple of the
   Forgotten God, Dragon's Eye, the Severed Hand, Dorn's Deep and Wyrm's Tooth —
-  so twelve of the install's 173 zones have a picture (`npm run pictures:coverage`),
+  so twenty-three of the install's 173 zones have a picture (`npm run pictures:coverage`),
   while all 173 are proved to load and draw a floor headlessly (`npm run zones:audit`,
   and one picture of every floor with `npm run zones:sheet`).
 
@@ -66,11 +66,11 @@ npm run release:check -- --game iwdee iwdee-stealth iwdee-find-traps iwdee-pickp
 - **windows**: every window of the game in the states a player meets, from the menu and character creation to
   shops, options and the dead member's inventory.
 - **gameplay**: places by day and night, talk, and fights with random foes and gear. Six single casts
-  (`cast-*`) are strips of twelve moments, like the set below: one picture at a fixed time can miss the spell.
+  (`bg2-cast-*`) are strips of twelve moments, like the set below: one picture at a fixed time can miss the spell.
 - **spells**: fights with two spells each (owner request), one from a mage and one from a priest, so that every
   kind of effect is seen: flight, impact, ground, aura, summons. Such a picture is a strip of twelve moments of the same
   fight, 0.4 to 7.5 seconds after the order.
-- **bg1**: BG1:EE has windows, colors and tables of its own, so eighteen moments of it are drawn too: menu, windows, places, a
+- **bg1**: BG1:EE has windows, colors and tables of its own, so thirty-four moments of it are drawn too: menu, character creation, windows, stores, places, a
   lightning bolt, and one place of Siege of Dragonspear. Its options pages, save and load lists and the quit question are
   drawn as BG2:EE's and IWD:EE's are, so all three games' window layouts are judged side by side. They are left out, with a line that says so, where BG1:EE is not installed, and on
   a page of `--url`, which has one game (`npm run release:check -- bg1 --url …` for a page with BG1:EE). An area with a film is
@@ -78,12 +78,12 @@ npm run release:check -- --game iwdee iwdee-stealth iwdee-find-traps iwdee-pickp
 
 ## BG2:EE movement and light
 
-Run `npm run release:check -- --game bg2ee party-passage projectile-glow`.
+Run `npm run release:check -- --game bg2ee bg2-party-passage bg2-projectile-glow`.
 Read each strip from left to right, then down.
 
-- [Party passage](approved/party-passage.webp) isolates two companions on the Promenade.
+- [Party passage](approved/bg2-party-passage.webp) isolates two companions on the Promenade.
   The stationary one waits until contact, moves aside, then returns after the other passes.
-- [Projectile glow](approved/projectile-glow.webp) follows the BG2:EE BGLRY projectile over the Docks.
+- [Projectile glow](approved/bg2-projectile-glow.webp) follows the BG2:EE BGLRY projectile over the Docks.
   The white glow stays round and separate from the sparks. In frames 3–5 the bright core
   passes in front of the barrels without a diagonal cut (FLIGHTWALL-1).
 
@@ -93,18 +93,18 @@ destinations are reachable after an ambush. Neither result can be read from a st
 
 ## Use
 
-| What                            | Command                                                                                |
-| ------------------------------- | -------------------------------------------------------------------------------------- |
-| Everything, about 30 minutes    | `npm run release:check`                                                                |
-| Thirteen that touch every part  | `npm run release:check -- --short`                                                     |
-| One set                         | `npm run release:check -- windows`                                                     |
-| Some scenes                     | `npm run release:check -- temple "cast-*"`                                             |
-| What there is                   | `npm run release:check -- --list`                                                      |
-| Keep the new pictures           | commit them, after looking                                                             |
-| Refuse a new picture            | `git checkout tests/pictures/approved/temple.webp tests/pictures/approved/temple.json` |
-| The page again, no new pictures | `npm run release:check -- --report`                                                    |
-| Go on after a stop              | `npm run release:check -- --since 2026-12-25T19:43`                                    |
-| The notes nobody has judged yet | `npm run pictures:notes`                                                               |
+| What                            | Command                                                                                        |
+| ------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Everything, about 30 minutes    | `npm run release:check`                                                                        |
+| Thirteen that touch every part  | `npm run release:check -- --short`                                                             |
+| One set                         | `npm run release:check -- windows`                                                             |
+| Some scenes                     | `npm run release:check -- bg2-temple "bg2-cast-*"`                                             |
+| What there is                   | `npm run release:check -- --list`                                                              |
+| Keep the new pictures           | commit them, after looking                                                                     |
+| Refuse a new picture            | `git checkout tests/pictures/approved/bg2-temple.webp tests/pictures/approved/bg2-temple.json` |
+| The page again, no new pictures | `npm run release:check -- --report`                                                            |
+| Go on after a stop              | `npm run release:check -- --since 2026-12-25T19:43`                                            |
+| The notes nobody has judged yet | `npm run pictures:notes`                                                                       |
 
 Two games run at once (`--jobs N`); three together can pass the memory guard's 4 GB, which stops everything.
 
@@ -121,7 +121,7 @@ that tree for comparison, with the same pixel thresholds and failure rules.
 It never stages or commits files. Ordinary runs still compare with HEAD.
 
 ```sh
-npm run release:check -- --staged-pictures party-passage projectile-glow
+npm run release:check -- --staged-pictures bg2-party-passage bg2-projectile-glow
 npm run check:all -- --staged-pictures
 ```
 

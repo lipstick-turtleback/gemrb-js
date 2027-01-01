@@ -71,6 +71,9 @@ export class TextSpan extends Content {
 		this.font = font ?? null; // Holder<Font> — null means the container's font
 		this.colors = colors ? new PrintColors(colors.fg, colors.bg) : null;
 		this.alignment = IE_FONT_ALIGN_LEFT; // :90
+		// Port addition (DESCTEXT-1): where the first line and the lines after it begin, from the left margin
+		this.indent = 0;
+		this.hang = 0;
 	}
 
 	/** SetColors (TextContainer.cpp:39–42). */
@@ -158,6 +161,7 @@ export class TextSpan extends Content {
 				lineheight,
 			);
 			let lineSegment = new Region();
+			let inset = 0;
 			const lineRemainder = () => lineRgn.w - lineSegment.x;
 
 			let excluded = null;
@@ -178,7 +182,8 @@ export class TextSpan extends Content {
 					lineRgn.x = drawOrigin.x;
 					lineRgn.y += lineheight;
 					lineRgn.w = rgn.w;
-					lineSegment = new Region(lineRgn.x, lineRgn.y, lineRgn.w, lineheight);
+					inset = numPrinted ? this.hang : this.indent;
+					lineSegment = new Region(lineRgn.x + inset, lineRgn.y, lineRgn.w - inset, lineheight);
 				}
 
 				// trim against other content and our own earlier segments (:105–137)
@@ -289,7 +294,10 @@ export class TextSpan extends Content {
 				if (newline || numPrinted === this.text.length) {
 					// claim the line's exclusions as layout (:195–202)
 					const lineLayout = Region.regionEnclosingRegions(lineExclusions);
-					layoutRegions.push(new TextLayoutRegion(lineLayout, begin, end));
+					// An indented line takes its row from the left margin on, or the next text would begin there.
+					lineLayout.x -= inset;
+					lineLayout.w += inset;
+					layoutRegions.push(new TextLayoutRegion(lineLayout, begin, end, inset));
 					lineExclusions = [];
 				}
 				if (numPrinted === printedBefore) {
@@ -322,9 +330,9 @@ export class TextSpan extends Content {
 			// own, so "gem-baldur.ini" came out as "gem-bald" and "ur.ini".
 			if (lrgn.endCharIdx < lrgn.beginCharIdx) continue;
 			const drawRect = new Region(
-				lrgn.region.x + offset.x,
+				lrgn.region.x + offset.x + (lrgn.inset ?? 0),
 				lrgn.region.y + offset.y,
-				lrgn.region.w,
+				lrgn.region.w - (lrgn.inset ?? 0),
 				lrgn.region.h,
 			);
 			const printFont = this.layoutFont();
@@ -355,8 +363,9 @@ export class TextSpan extends Content {
 
 /** TextSpan::TextLayoutRegion (TextContainer.h:70–76). */
 class TextLayoutRegion extends LayoutRegion {
-	constructor(region, beginCharIdx, endCharIdx) {
+	constructor(region, beginCharIdx, endCharIdx, inset = 0) {
 		super(region);
+		this.inset = inset; // what an indented line leaves free on its left
 		this.beginCharIdx = beginCharIdx;
 		this.endCharIdx = endCharIdx;
 	}
@@ -376,6 +385,15 @@ export class ImageSpan extends Content {
 		video.blitSprite(this.image, new Point(r.x + offset.x, r.y + offset.y), r);
 	}
 }
+
+/** A box lower than this shows what it can of its lines. */
+const FEW_LINES = 3;
+/** The space a font leaves above and below its letters may be cut. */
+const LOOSE = 3;
+
+/** Is a line wholly inside the part of its text that shows? Both are in the screen's pixels once `at` is added. */
+const isWithin = ({ y, h }, at, clip) =>
+	y + at.y >= clip.y - LOOSE && y + at.y + h <= clip.y + clip.h + LOOSE;
 
 /** ContentContainer (TextContainer.h:112, ctor at cpp:269–273). */
 export class ContentContainer extends View {
@@ -451,7 +469,15 @@ export class ContentContainer extends View {
 		}
 		if (!this.layout.length) return; // :320
 		const dp = new Point(drawFrame.x + this.margin.left, drawFrame.y + this.margin.top); // :321
-		for (const l of this.layout) this.drawContents(l, dp, video); // :323–327
+		// Port addition (owner request, rule 25; WHOLELINES-1): the first or last line of a scrolled box was cut through the
+		// middle of its letters. It is drawn once there is room for it.
+		const whole = this.wholeLines?.() && clip.h >= FEW_LINES * (this.font?.LineHeight ?? 1);
+		for (const l of this.layout) {
+			const regions = whole
+				? l.regions.filter((line) => isWithin(line.region, dp, clip))
+				: l.regions;
+			if (regions.length) this.drawContents({ content: l.content, regions }, dp, video); // :323–327
+		}
 	}
 
 	/** DrawContents (TextContainer.cpp:355–358). */

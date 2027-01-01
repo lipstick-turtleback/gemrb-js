@@ -16,7 +16,7 @@ import {
 	readNetwork,
 	writeWhole,
 } from "../learning/network-file.js";
-import { countRounds, minutesOf, stepSize } from "../learning/pace.js";
+import { countRounds, minutesOf, resumeRounds, stepSize } from "../learning/pace.js";
 import { duration, endLines, scoreLine, startLines } from "../learning/progress.js";
 import { IN_GAME } from "../settings.js";
 
@@ -145,14 +145,24 @@ test("the log lines up, and says when a better network is saved", () => {
 		"1 h 0 min",
 		"5 h 59 min",
 	]);
-	const news = { step: 134, loss: 0.0576, took: 30e3, left: 21_540e3, before: 0.91 };
+	const news = { step: 134, fresh: 2131, loss: 0.0576, took: 30e3, left: 21_540e3, before: 0.91 };
 	const [better, worse] = [0.918, 0.9].map((score) =>
 		stripVTControlCharacters(scoreLine({ ...news, score })),
 	);
-	assert.match(better, /^ +30 s +5 h 59 min +134 +0\.058 +0\.9180 +\+0\.0080 {2}✔ saved$/);
+	assert.match(better, /^ +30 s +5 h 59 min +134 +2,131 +0\.058 +0\.9180 +\+0\.0080 {2}✔ saved$/);
 	assert.match(worse, /0\.9000 +-0\.0100$/);
-	const start = { device: "webgl", numbers: 205_857, learnsFrom: 1455, testedOn: 214, best: 0.91 };
+	const start = {
+		device: "webgl",
+		numbers: 205_857,
+		learnsFrom: 1455,
+		testedOn: 214,
+		distinct: 2202,
+		heldPlain: 245,
+		best: 0.91,
+	};
 	const lines = stripVTControlCharacters(startLines(start, 480));
+	assert.match(lines, /3,657 sources/);
+	assert.match(lines, /214 items \+ 245 shadow-free pictures/);
 	assert.match(lines, /0\.9100 to beat/);
 	assert.match(lines, /8 h 0 min in 4 cosine cycles/);
 	assert.doesNotMatch(startLines(start, 2), /rounds/);
@@ -161,6 +171,7 @@ test("the log lines up, and says when a better network is saved", () => {
 		["time", /30 s/],
 		["left", /5 h 59 min/],
 		["steps", /134/],
+		["fresh", /2,131/],
 		["loss", /0\.058/],
 		["score", /0\.9180/],
 		["than best", /\+0\.0080/],
@@ -180,4 +191,17 @@ test("the end says what to do next, and never that something was saved when noth
 	assert.match(nothing, /nothing: none was better/);
 	assert.doesNotMatch(nothing, /measure/);
 	assert.match(endLines({ ...end, isSaved: true, options: "" }), /npm run measure\n/);
+});
+
+test("resuming cools for about an hour and restarts at the fine-tuning rate", () => {
+	const rounds = resumeRounds(480);
+	assert.equal(rounds, 8);
+	assert.equal(resumeRounds(2), 1);
+	near(stepSize(30, 480, false, rounds), 0.0000775);
+	near(stepSize(60, 480, false, rounds), 0.00015);
+	near(stepSize(480, 480, false, rounds), 0.000005);
+	assert.match(
+		startLines({ device: "webgl", numbers: 1, best: 0.91 }, 480, rounds),
+		/8 cosine cycles, restarting from best/,
+	);
 });

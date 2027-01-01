@@ -10,6 +10,7 @@ import {
 	AF_SCRIPTLEVEL,
 	TF_HAS_OBJECT,
 	TF_MISSING_OBJECT,
+	TF_NEXT_OBJECT,
 	TF_PRECOMPILED,
 } from "../src/core/GameScript/ScriptFlags.js";
 import {
@@ -131,45 +132,33 @@ test("reads trigger ID, operand order, PST point and missing-object metadata", (
 	assert.equal(invalid.readLine(), "CO");
 });
 
-test("NextTriggerObject applies first when consecutive overrides occur and keeps decoded flags", () => {
-	const parser = new ParseBCS({ nextTriggerObjectID: 224, triggerFlags: { 17: TF_HAS_OBJECT } });
+test("NextTriggerObject names who evaluates the next trigger, which keeps its own object", () => {
+	const { log, messages } = warnings();
+	const parser = new ParseBCS({ triggerFlags: { 224: TF_NEXT_OBJECT, 17: TF_HAS_OBJECT }, log });
 	const condition = parser.readCondition(
 		stream(
 			"CO",
 			...trigger(224, selector("First")),
-			...trigger(224, selector("Second")),
-			...trigger(224),
-			...trigger(224, selector("Third")),
+			...trigger(224, selector("Who")), // the last of several wins (GameScript.cpp:2036–2038)
+			...trigger(17, selector("Target")),
 			...trigger(17),
+			...trigger(224, selector("Nobody")),
 			"CO",
 		),
 	);
 	assert.deepEqual(
-		condition.triggers.map((t) => [t.triggerID, t.objectParameter?.objectName]),
+		condition.triggers.map((t) => [
+			t.triggerID,
+			t.senderObject?.objectName,
+			t.objectParameter?.objectName,
+		]),
 		[
-			[224, "First"],
-			[17, "Third"],
+			[17, "Who", "Target"],
+			[17, undefined, undefined],
 		],
 	);
 	assert.equal(condition.triggers[1].flags, 1 | TF_MISSING_OBJECT | TF_PRECOMPILED);
-});
-
-test("EE: NextTriggerObject redirects who evaluates the trigger and keeps its own object", () => {
-	const read = (redirectsSender) =>
-		new ParseBCS({
-			nextTriggerObjectID: 224,
-			redirectsSender,
-			triggerFlags: { 17: TF_HAS_OBJECT },
-		}).readCondition(
-			stream("CO", ...trigger(224, selector("Who")), ...trigger(17, selector("Target")), "CO"),
-		).triggers[0];
-	const ee = read(true);
-	assert.deepEqual([ee.senderObject.objectName, ee.objectParameter.objectName], ["Who", "Target"]);
-	const upstream = read(false);
-	assert.deepEqual(
-		[upstream.senderObject, upstream.objectParameter.objectName],
-		[undefined, "Who"],
-	);
+	assert.match(JSON.stringify(messages), /ends with NextTriggerObject/);
 });
 
 test("reads response weights and action slots, including both script-level and missing-object flags", () => {
@@ -312,7 +301,6 @@ test("direct stream reader decodes every compiled script on the BG2 demo disc", 
 	let triggers = 0;
 	for (const { resRef } of refs) {
 		const parser = new ParseBCS({
-			nextTriggerObjectID: 224, // shared/gemtrig.ids, first definition
 			log: (level, message) => assert.fail(`${resRef} ${level}: ${message}`),
 		});
 		const bytes = await scheduler.getBytes(resRef, TYPE_BY_EXT.bcs);

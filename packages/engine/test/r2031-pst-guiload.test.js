@@ -14,7 +14,6 @@ import { BitOp } from "@gemrb-js/formats/core/globals.js";
 import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import { addLogWriter, removeLogWriter } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { Region } from "@gemrb-js/formats/core/Region.js";
-import { resolveGuiScriptModule } from "../src/boot.js";
 import { Button, ButtonFlags, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { GEM_KEY } from "../src/core/GUI/EventMgr.js";
@@ -22,6 +21,7 @@ import { getScriptingView } from "../src/core/GUI/GUIScriptInterface.js";
 import { ModalShadow, Window, WindowFlags } from "../src/core/GUI/Window.js";
 import * as SharedGuiLoad from "../src/GUIScripts/GUILOAD.js";
 import * as PstGuiLoad from "../src/GUIScripts/pst/GUILOAD.js";
+import { resolveGuiScriptModule } from "../src/plugins/GUIScript/ScriptModules.js";
 
 const {
 	deleteGameCancel,

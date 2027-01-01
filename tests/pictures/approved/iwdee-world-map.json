@@ -1,0 +1,221 @@
+{
+	"id": "iwdee-world-map",
+	"set": "iwdee",
+	"title": "The world map of the North",
+	"game": "iwdee",
+	"save": "iwdee-kuldahar",
+	"recipe": {
+		"party": ["Pip", "Brogan", "Aelis", "Selune"],
+		"level": 6,
+		"gold": 415,
+		"member": {
+			"Pip": {
+				"portrait": "HAMT_",
+				"stats": {
+					"IE_TRAPS": 80,
+					"IE_PICKPOCKET": 75,
+					"IE_HIDEINSHADOWS": 95,
+					"IE_STEALTH": 95
+				}
+			},
+			"Brogan": {
+				"portrait": "HMF_"
+			},
+			"Aelis": {
+				"portrait": "DFF_"
+			},
+			"Selune": {
+				"portrait": "HFW_"
+			}
+		},
+		"id": "iwdee-kuldahar",
+		"about": "Kuldahar, under the great tree by day",
+		"area": "AR2100"
+	},
+	"frame": [1366, 768],
+	"steps": [
+		{
+			"play": 4000
+		},
+		{
+			"key": "Escape"
+		},
+		{
+			"play": 2000
+		},
+		{
+			"key": "m"
+		},
+		{
+			"play": 300
+		},
+		{
+			"click": {
+				"win": 2,
+				"id": 1
+			}
+		},
+		{
+			"mouse": [1272, 745]
+		},
+		{
+			"play": 800
+		}
+	],
+	"windows": [0, 1, 0],
+	"issues": [
+		{
+			"window": "GUIWMAP 0",
+			"kind": "covers another",
+			"id": 8,
+			"type": "Button",
+			"frame": {
+				"x": 1013,
+				"y": 23,
+				"w": 49,
+				"h": 50
+			},
+			"other": 11,
+			"by": {
+				"w": 13,
+				"h": 13
+			}
+		},
+		{
+			"window": "GUIWMAP 0",
+			"kind": "covers another",
+			"id": 9,
+			"type": "Button",
+			"frame": {
+				"x": 1111,
+				"y": 23,
+				"w": 49,
+				"h": 50
+			},
+			"other": 11,
+			"by": {
+				"w": 17,
+				"h": 13
+			}
+		},
+		{
+			"window": "GUIWMAP 0",
+			"kind": "covers another",
+			"id": 11,
+			"type": "Button",
+			"frame": {
+				"x": 1049,
+				"y": 60,
+				"w": 79,
+				"h": 78
+			},
+			"other": 13,
+			"by": {
+				"w": 14,
+				"h": 17
+			}
+		},
+		{
+			"window": "GUIWMAP 0",
+			"kind": "covers another",
+			"id": 11,
+			"type": "Button",
+			"frame": {
+				"x": 1049,
+				"y": 60,
+				"w": 79,
+				"h": 78
+			},
+			"other": 14,
+			"by": {
+				"w": 15,
+				"h": 17
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 6,
+			"type": "Button",
+			"frame": {
+				"x": 1292,
+				"y": 669,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 7,
+			"type": "Button",
+			"frame": {
+				"x": 1292,
+				"y": 719,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 8,
+			"type": "Button",
+			"frame": {
+				"x": 1296,
+				"y": 0,
+				"w": 67,
+				"h": 16
+			},
+			"art": {
+				"w": 64,
+				"h": 14
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 9,
+			"type": "Button",
+			"frame": {
+				"x": 1292,
+				"y": 619,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 0",
+			"kind": "picture and frame differ",
+			"id": 10,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 0,
+				"w": 67,
+				"h": 16
+			},
+			"art": {
+				"w": 64,
+				"h": 14
+			}
+		}
+	],
+	"log": [
+		"warning: [other:RLE] DecodeRLEData: RLE stream ended early (13x13)",
+		"warning: [resource:INIImporter] Skipping empty section in 'AR2100', entry: 'locals'",
+		"warning: [gui:GUI] CloseWindow refused: window 1 is not open"
+	]
+}

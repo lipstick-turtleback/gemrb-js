@@ -75,6 +75,7 @@
 		"gallery:collage": "node --max-old-space-size=64 packages/test-kit/src/mem-guard.js --label collage --limit 2G -- node --max-old-space-size=1024 gallery/src/collage.js",
 		"pictures:probe": "node --max-old-space-size=64 packages/test-kit/src/mem-guard.js --label pictures:probe --limit 4G -- node --max-old-space-size=1024 tests/pictures/src/probe.js",
 		"pictures:notes": "node --max-old-space-size=1024 tests/pictures/src/notes.mjs",
+		"zones:coverage": "node --max-old-space-size=64 packages/test-kit/src/mem-guard.js --label zones:coverage --limit 4G -- node --max-old-space-size=1024 packages/zone-check/bin/coverage.js",
 		"zones:scripts": "node --max-old-space-size=64 packages/test-kit/src/mem-guard.js --label zones:scripts --limit 4G -- node --max-old-space-size=1024 packages/zone-check/bin/scripts.js",
 		"zones:audit": "node --max-old-space-size=64 packages/test-kit/src/mem-guard.js --label zones:audit --limit 4G -- node --max-old-space-size=1024 packages/zone-check/bin/zones.js",
 		"zones:sheet": "node --max-old-space-size=64 packages/test-kit/src/mem-guard.js --label zones:sheet --limit 4G -- node --max-old-space-size=1024 packages/zone-check/bin/sheet.js",

@@ -92,22 +92,14 @@ once on disposal (`GameScript.cpp:1804–1857`).
   and discard IDs at or above 300. Trigger metadata marks a null selector
   as `TF_MISSING_OBJECT` when an object is expected. All compiled triggers
   carry `TF_PRECOMPILED` (`ParseBCS.cpp:103–141`).
-- `NextTriggerObject` uses the first matching definition in the override
-  table. The shared table starts with `0x40e0`, or 224 after masking.
-  `0x406b` is `NumInPartyGT`. A pending selector applies to the next
-  trigger before that trigger's ID is checked, so consecutive override
-  opcodes behave differently from two independent overrides. Replacing
-  the selector leaves the recipient's decoded flags intact
-  (`GameScript.cpp:1594–1606`, `ParseBCS.cpp:151–164`, shared
-  `gemtrig.ids:3`).
-- **Port deviation (owner directive, rule 25): the Enhanced Editions.** BG:EE and BG2:EE declare
-  `NextTriggerObject` in their own `trigger.ids` (`0x40e0`), and upstream's `gemtrig.ids` for them is
-  empty. Upstream therefore never recognises it, and 119 conditions of BG2:EE never hold, among
-  them the companions' combat scripts. The port takes the ID from `trigger.ids` there. The next
-  trigger is then evaluated as that object and keeps its own selector, because the scripts write
-  `NextTriggerObject(FarthestEnemyOf) Range(NearestAllyOf(Myself),15)`. When the object is not
-  found, the trigger is false, negated or not. IESDP (`bgeetriggers`) and WeiDU's `TriggerOverride`
-  describe it the same way. Classic games and IWD2 keep upstream's rule.
+- `NextTriggerObject` is no trigger. Its registration has no function and the flag `TF_NEXT_OBJECT`
+  (`GameScript.cpp:309`), whether the name comes from `gemtrig.ids` (IWD2) or from the game's own
+  `trigger.ids` (the Enhanced Editions, `0x40e0`). `Condition::AddTrigger` keeps its object and gives
+  it to the next trigger, which is evaluated as that object and keeps its own selector:
+  `NextTriggerObject(FarthestEnemyOf) Range(NearestAllyOf(Myself),15)`. The last of several in a row
+  wins. When the object is not found, the trigger is false, negated or not
+  (`GameScript.cpp:2028–2045`, `:2111–2116`). Conditions of dialogues pass through the same function
+  (`DLGImporter.cpp:131–151`): Dorn and Edwin of BG1:EE have such lines (NEXTOBJ-DLG-1).
 - Response weights and action IDs parse as saturated unsigned decimal
   values of 8 and 16 bits respectively. Actions follow only when `AC`
   immediately follows the weight. Each action's parameter line is followed by
@@ -128,7 +120,7 @@ once on disposal (`GameScript.cpp:1804–1857`).
   `TF_MISSING_OBJECT` from `triggerflags[triggerID]` **before** it discards an
   ID at 300 or above (`ParseBCS.cpp:138` then `:140`), and `triggerflags` is a
   300-entry `std::array` (`GSUtils.h:38`), so a corrupt ID is an out-of-bounds
-  read; the port tests the ID first (`ParseBCS.js:234`), and the [records
+  read; the port tests the ID first (`ParseBCS.js:231`), and the [records
   test](../../test/scripting/bcs-interpreter.records.test.js) pins that order
   with a flags table that throws when indexed out of range
   (`ParseBCS.cpp:115–139, 248–273`, `GameScript.h:89`).
@@ -526,8 +518,8 @@ unbound id warns **once**: the next dispatch finds `NoAction`, which does
 nothing, and the ordinary non-blocking release still runs (`:2311–2315`;
 [pinned here](../../test/scripting/bcs-interpreter.dispatch.test.js)).
 The port's `executeAction` logs `Unknown Action: <id> <name>`
-(`GameScript.js:654`) with the same two fields: `getActionName` is the linked
-table's `symbolOf` (`ScriptTables.js:446`, `IDSImporter.js:66–68`), and an id
+(`GameScript.js:653`) with the same two fields: `getActionName` is the linked
+table's `symbolOf` (`ScriptTables.js:426`, `IDSImporter.js:66–68`), and an id
 ACTION.ids does not carry leaves the name slot empty instead of printing
 `undefined` (ledger BCS-WARN-1, fixed wave 14). **The arm is only reachable if nothing binds
 the id.** Three names absent from the oracle's table — `continuegame`, `disableai` and

@@ -56,6 +56,9 @@ Area enumeration uses floor(sqrt(dx² + dy²)), while the IDS scan uses dx² + d
   (`GameScript.h:71,83`, `Matching.cpp:217–278, 464–516`).
   In text, `[ANYONE]` and `[0]` parse to no object at all, as in a compiled script
   (`ParseBCS.cpp:97–99`), which is what sets that flag (CONFUSE-1).
+  A name or a kind inside a selector, as in `LastTalkedToBy("kieres")` and `SecondNearest([PC])`, is kept beside
+  the filters, as in a compiled script. Upstream looks for another filter there and loses it
+  (`ParseText.cpp:128–143`), so the crew in BG1:EE's KIERES.DLG had no target (NESTOBJ-1).
 - IDS selectors scan actors backwards and exclude the sender unless
   `AREA_OVERRIDE` is set for PST. Zero fields impose no condition. An
   unimplemented predicate warns and leaves its nonzero field satisfied.

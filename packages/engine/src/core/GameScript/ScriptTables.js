@@ -203,7 +203,6 @@ function createOpcodeTable(kind, limit, symbols, links, log) {
 
 /** SetupOverrideActions / SetupOverrideTriggers (GameScript.cpp:1559–1635). */
 function applyOverrides(table, overrides, log) {
-	let nextTriggerObjectID = 0;
 	for (const { value, symbol } of overrides?.entries ?? []) {
 		const id = table.opcode(value);
 		if (id < 0 || id >= table.limit) {
@@ -213,13 +212,6 @@ function applyOverrides(table, overrides, log) {
 			continue;
 		}
 		const isTrigger = table.kind === "trigger";
-		if (
-			isTrigger &&
-			!nextTriggerObjectID &&
-			symbol.toLowerCase() === "nexttriggerobject(o:object*)"
-		) {
-			nextTriggerObjectID = id;
-		}
 		const link = findLink(symbol, table.links);
 		if (!link) {
 			// GameScript.cpp:1610–1615 builds "Couldn't assign function to override
@@ -249,7 +241,6 @@ function applyOverrides(table, overrides, log) {
 		table.handlers[id] = handler;
 		table.flags[id] = flags;
 	}
-	return nextTriggerObjectID;
 }
 
 /** LoadActionFlags (GameScript.cpp:1345–1374) / SetupSavedTriggers (:1637–1664). */
@@ -376,16 +367,7 @@ export function initializeIEScript({
 		log,
 	);
 	applyOverrides(actions, gemact, log);
-	// Port deviation (owner directive, rule 25): the Enhanced Editions declare NextTriggerObject in
-	// their own trigger.ids (0x40e0). Upstream looks in gemtrig.ids alone and ships an empty one for
-	// BGEE and BG2EE, so 119 conditions of BG2:EE, the companions' combat scripts among them, never
-	// hold. The redirected trigger also runs as the object there; see ScriptRuntime.evaluateTrigger.
-	let nextTriggerObjectID = applyOverrides(triggers, gemtrig, log);
-	const redirectsSender = hasFeature(GFFlags.HAS_EE_EFFECTS);
-	if (!nextTriggerObjectID && redirectsSender)
-		nextTriggerObjectID = triggers.opcode(
-			triggerSymbols.valueOf("NextTriggerObject(O:Object*)") ?? 0,
-		);
+	applyOverrides(triggers, gemtrig, log);
 	const objects = createOpcodeTable(
 		"object",
 		MAX_OBJECTS,
@@ -416,8 +398,6 @@ export function initializeIEScript({
 
 	const parser = new ParseBCS({
 		...layout,
-		nextTriggerObjectID,
-		redirectsSender,
 		actionFlags: actions.flags,
 		triggerFlags: triggers.flags,
 		log,
@@ -463,7 +443,6 @@ export function initializeIEScript({
 		textCompiler,
 		matching,
 		layout,
-		nextTriggerObjectID,
 		noCreate: hasFeature(GFFlags.NO_NEW_VARIABLES),
 		hasKaputz: hasFeature(GFFlags.HAS_KAPUTZ),
 		maxOperatingDistance: hasFeature(GFFlags.AREA_OVERRIDE) ? 120 : 40,

@@ -18,33 +18,55 @@ export function duration(ms) {
 	return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
 }
 
-const timeText = (minutes) => {
-	const rounds = countRounds(minutes);
+const timeText = (minutes, rounds = countRounds(minutes)) => {
 	const all = duration(minutes * 60_000);
 	return rounds > 1 ? `${all} in ${rounds} cosine cycles` : `${all} with cosine decay`;
 };
 
-export const startLines = ({ device, numbers, learnsFrom, testedOn, best }, minutes) =>
+export const startLines = (
+	{
+		device,
+		numbers,
+		learnsFrom,
+		testedOn,
+		best,
+		distinct = 0,
+		heldPlain = 0,
+		batch = 16,
+		only,
+		glyphs,
+	},
+	minutes,
+	restarts,
+) =>
 	[
 		fact("network", `${number(numbers)} numbers, on ${device}`),
-		fact(
-			"icons",
-			learnsFrom
-				? `learns from ${number(learnsFrom)}, tested on ${testedOn} others`
-				: "all drawn by scripts, none of the games",
-		),
+		...(learnsFrom
+			? [
+					fact(
+						"game art",
+						`${number(learnsFrom + distinct)} sources (${number(learnsFrom)} items + ${number(distinct)} shadow-free pictures)`,
+					),
+					fact("held out", `${number(testedOn)} items + ${number(heldPlain)} shadow-free pictures`),
+				]
+			: []),
+		...(only === "real"
+			? []
+			: [fact("generated", glyphs ? "procedural drawings and emoji" : "procedural drawings")]),
+		fact("examples", `${batch} per step, made on demand. Fresh excludes replays.`),
 		fact("score", best ? `${best.toFixed(4)} to beat; 1 is perfect` : "none yet; 1 is perfect"),
-		fact("time", timeText(minutes)),
+		fact("time", timeText(minutes, restarts) + (restarts > 1 ? ", restarting from best" : "")),
 		fact("stop", "Ctrl+C keeps saved weights. Omit --new to resume."),
 		"",
-		paint("dim", "       time        left     steps    loss   score    than best"),
+		paint("dim", "       time        left     steps       fresh    loss   score    than best"),
 	].join("\n");
 
-export function scoreLine({ step, loss, score, before, took, left }) {
+export function scoreLine({ step, fresh, loss, score, before, took, left }) {
 	const facts = [
 		duration(took).padStart(11),
 		duration(left).padStart(12),
 		number(step).padStart(10),
+		number(fresh).padStart(12),
 		loss.toFixed(3).padStart(8),
 	].join("");
 	const change = score - before;

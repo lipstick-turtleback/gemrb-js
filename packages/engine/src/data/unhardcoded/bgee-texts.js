@@ -101,9 +101,9 @@ function correctRows(table, name, wanted, newRow) {
 	return lines.join("\n");
 }
 
-export const correctMessages = (table) =>
-	correctRows(table, "bgee/strings.2da", Object.keys(MESSAGES), (key) =>
-		Object.hasOwn(MESSAGES, key) ? `${key} ${MESSAGES[key]}` : null,
+export const correctMessages = (table, messages = MESSAGES, path = "bgee/strings.2da") =>
+	correctRows(table, path, Object.keys(messages), (key) =>
+		Object.hasOwn(messages, key) ? `${key} ${messages[key]}` : null,
 	);
 
 /** The rows with PRO_ are the same words for the protagonist. */
@@ -120,8 +120,25 @@ export const correctModal = (table, messages = MODAL, path = "bgee/modal.2da") =
 		return [name, spell, action, ...messages[key], ...rest].join(" ");
 	});
 
+/** wildmag.2da: what a wild surge says. Its numbers are written in base 16. */
+export function correctSurges(table, texts) {
+	const rows = table.replace(/^(\d+\s+\S+\s+)(0x[0-9a-f]+)/gim, (_row, before, ref) => {
+		const own = texts[Number(ref)];
+		if (own === undefined) throw new Error(`wildmag.2da: no text for ${ref}`);
+		return before + own;
+	});
+	if (rows === table) throw new Error("wildmag.2da: no row with a text");
+	return rows;
+}
+
 /** guibtact.2da: the tip of the button for the shaman's dance. */
-export const correctActions = (table) =>
-	correctRows(table, "bgee/guibtact.2da", ["Dance"], (key, line) =>
-		key === "Dance" ? line.replace(/\b103117\b/, "32398") : null,
+export const correctActions = (table, tip = 32398, path = "bgee/guibtact.2da") =>
+	correctRows(table, path, ["Dance"], (key, line) =>
+		key === "Dance" ? line.replace(/\b103117\b/, tip) : null,
+	);
+
+/** magesch.2da: the name, the description and the capitalized name of the wild mage. */
+export const correctSchools = (table, texts, path) =>
+	correctRows(table, path, ["WILDMAGE"], (key, line) =>
+		key === "WILDMAGE" ? [key, ...texts, line.trim().split(/\s+/).at(-1)].join(" ") : null,
 	);

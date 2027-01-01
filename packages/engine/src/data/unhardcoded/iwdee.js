@@ -11,22 +11,51 @@
  */
 import { gameProfile } from "../../games/index.js";
 import { UNHARDCODED_BG2EE } from "./bg2ee.js";
-import { correctModal } from "./bgee-texts.js";
+import { correctActions, correctMessages, correctModal, correctSchools } from "./bgee-texts.js";
+import { addStances, correctArt } from "./ee-creatures.js";
 import { UNHARDCODED_IWD } from "./iwd.js";
 import { UNHARDCODED_IWDEE_PATCH } from "./iwdee-patch.js";
-import { withEquipWeapon } from "./rows.js";
+import { withEquipWeapon, withoutRows, withPointSequencer } from "./rows.js";
+import { UNHARDCODED_SHARED } from "./shared.js";
+
+const profile = gameProfile({ gameType: "iwdee" });
 
 export const UNHARDCODED_IWDEE = Object.freeze({
 	...UNHARDCODED_IWD,
 	...UNHARDCODED_BG2EE,
 	...UNHARDCODED_IWDEE_PATCH,
+	// IWDCREATURE-1: BG2:EE's table drew 43 kinds of creatures as a rhinoceros beetle, Belhifet among them.
+	...correctArt(UNHARDCODED_BG2EE, UNHARDCODED_SHARED["shadows.2da"], profile.creatures),
+	"stances.2da": addStances(UNHARDCODED_BG2EE["stances.2da"], profile.creatureStances),
 	// IWDMODAL-1: the shared actions have different messages here (Actor.cpp:1636).
 	"modal.2da": correctModal(
 		UNHARDCODED_BG2EE["modal.2da"],
-		gameProfile({ gameType: "iwdee" }).modalMessages,
+		profile.modalMessages,
 		"iwdee/modal.2da",
 	),
+	// IWDTEXT-1: so have the shaman's dance and the wild mage.
+	"guibtact.2da": correctActions(
+		UNHARDCODED_BG2EE["guibtact.2da"],
+		profile.tableTexts.danceTip,
+		"iwdee/guibtact.2da",
+	),
+	"magesch.2da": correctSchools(
+		UNHARDCODED_BG2EE["magesch.2da"],
+		profile.tableTexts.wildMage,
+		"iwdee/magesch.2da",
+	),
+	// DMGTEXT-1: and the fire and cold of magic, which were "History of Halruaa" and "History of Luiren".
+	"strings.2da": correctMessages(
+		UNHARDCODED_IWDEE_PATCH["strings.2da"],
+		profile.tableTexts.messages,
+		"iwdee/strings.2da",
+	),
+	"effects.ids": withPointSequencer(UNHARDCODED_BG2EE["effects.ids"]),
 	"gemact.ids": withEquipWeapon(UNHARDCODED_BG2EE["gemact.ids"]),
+	// IWDPRO-1: GemRB's rows always win over the game's (ProjectileServer.cpp:50–55), and these six are BG2's while
+	// IWD:EE has records of its own: CALLLIH, IDPRO40, WOMOON, IDPRO109, IDPRO206 and IDPRO207. Number 98 is the
+	// wall of moonlight here, not a wall of fire, and the record without a size stopped every frame.
+	"gemprjtl.ids": withoutRows(UNHARDCODED_BG2EE["gemprjtl.ids"], [22, 39, 98, 108, 205, 206]),
 	// r2279 IRT-1: random treasure stays IWD's. GemRB's iwd and how profiles read
 	// `RND RNDTRES` (unhardcoded/iwd/randitem.2da), the table IWD:EE's areas and
 	// creatures are keyed to (RNDTRE01–89). bg2ee's file points at IWD:EE's

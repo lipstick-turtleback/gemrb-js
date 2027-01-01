@@ -47,8 +47,9 @@ import {
 	setSprites,
 	setViewTooltip,
 } from "../plugins/GUIScript/GUIScript.js";
-import { placePage } from "./ChuMeasures.js";
+import { centerDrawing, nameItem, placePage } from "./ChuMeasures.js";
 import { addScrollbarProxy } from "./CommonWindow.js";
+import { showDescription } from "./Descriptions.js";
 import { isAnyEE, isBG1, isBG2OrEE, isIWD1, isIWD2, isPST, SV_HEIGHT } from "./GameCheck.js";
 import { deleteControl } from "./GUIClasses.js";
 import { asksToConfirm, getPlayerName } from "./GUICommon.js";
@@ -219,7 +220,11 @@ function itemButtonCount(svc) {
  * (port addition, rule 13).
  */
 export function infoWindow(svc, entry, item) {
-	const win = svc.loadWindow?.(storeWindowIDs(svc).iteminfo, "GUISTORE", storeWindowPlacement(svc));
+	// STORE-CENTRE-1: as tall as the page with its bar, and right over them
+	const place = corrects(svc, "STORE-CENTRE-1")
+		? WindowPosition.Hmid | WindowPosition.Vmid
+		: storeWindowPlacement(svc);
+	const win = svc.loadWindow?.(storeWindowIDs(svc).iteminfo, "GUISTORE", place);
 	if (!win) {
 		Log(
 			LogLevel.ERROR,
@@ -235,6 +240,7 @@ export function infoWindow(svc, entry, item) {
 		Log(LogLevel.ERROR, "GUISTORE", "InfoWindow: no item data for '{}'", entry.ItemResRef);
 		return;
 	}
+	placePage(win, svc, "storeItem"); // before the text is laid out
 	const identified = Boolean(entry.Flags & IE_INV_ITEM.IDENTIFIED);
 	const pst = isPST(svc);
 	// :1528–1536 — which label carries the name differs per family
@@ -255,6 +261,7 @@ export function infoWindow(svc, entry, item) {
 		);
 		button.setState(ButtonState.LOCKED);
 		setItemIcon(svc.gs, button, entry.ItemResRef, pst ? 1 : 2);
+		if (corrects(svc, "ITEMART-1")) centerDrawing(button);
 	}
 	// :1557–1561 — the slot bam
 	const slot = win.getControl(2);
@@ -267,12 +274,12 @@ export function infoWindow(svc, entry, item) {
 	win
 		.getControl(nameId)
 		?.setText(svc.getString(identified ? item.ItemNameIdentified : item.ItemName));
-	text?.setText(svc.getString(identified ? item.ItemDescIdentified : item.ItemDesc));
+	nameItem(win, { name: nameId, icon: 2, drawing: alias.INFIMG }, svc);
+	showDescription(text, svc.getString(identified ? item.ItemDescIdentified : item.ItemDesc), svc);
 	// GUISTORE.py:1578–1580 — "hide the empty button": BG2/EE and IWD2 DELETE control 9
 	// (Window.DeleteControl), they do not just hide it. A hidden control stays in the window's
 	// control list, so it keeps focus/hotkey/mouse dispatch upstream's removal takes away.
 	if (hasBG2Pages(svc) || isIWD2(svc)) deleteControl(win, 9, "GUISTORE");
-	placePage(win, svc, "storeItem");
 	const done = press(win, alias.INFBTN, svc.getString(storeStrrefs(svc).done), () => win.close());
 	win.displayModal(ModalShadow.Gray);
 	win.setFocused(done);
@@ -1863,7 +1870,7 @@ export function bindStoreHealWindow(win, footer, svc) {
 		dialog.getControl(0x10000000).setText(getString(spell?.SpellName ?? -1));
 		const icon = dialog.getControl(2);
 		setSpellIcon(svc.gs, icon, cure.CureResRef, 1);
-		dialog.getControl(3).setText(getString(spell?.SpellDesc ?? -1));
+		showDescription(dialog.getControl(3), getString(spell?.SpellDesc ?? -1), svc);
 		press(dialog, 5, getString(storeStrrefs(svc).done), () => dialog.close());
 		dialog.displayModal(ModalShadow.Gray);
 	}
@@ -1914,6 +1921,7 @@ export function bindStoreDonateWindow(win, footer, svc) {
 	const session = storeSession;
 	const { getString } = svc;
 	viewAddAlias(win, "WINDONAT", 0, false);
+	placePage(win, svc, "storeDonate");
 	const textarea = win.getControl(0);
 	const graphics = win.getControl(10);
 	const donate = win.getControl(3);
@@ -2359,6 +2367,7 @@ export function bindStoreRentWindow(win, footer, svc) {
 	const roomNames = pst ? roomNamesPST : roomNamesClassic;
 	const roomDesc = pst ? roomDescPST : roomDescClassic;
 	viewAddAlias(win, "WINRENT", 0, false);
+	placePage(win, svc, "storeRooms");
 	const rentBtn = win.getControl(pst ? 8 : 11);
 	const rentTA = win.getControl(pst ? 9 : 12);
 	const rentLbl = win.getControl(pst ? 0x1000000c : 0x1000000d);

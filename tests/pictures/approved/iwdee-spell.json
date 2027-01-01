@@ -1,0 +1,136 @@
+{
+	"id": "iwdee-spell",
+	"set": "iwdee",
+	"title": "What a spell does",
+	"game": "iwdee",
+	"firstRun": true,
+	"save": "iwdee-easthaven",
+	"recipe": {
+		"id": "iwdee-easthaven",
+		"about": "A party in Easthaven",
+		"area": "AR1000",
+		"quiet": true,
+		"level": 5,
+		"party": ["Brogan", "Aelis", "Selune"],
+		"member": {
+			"Brogan": {
+				"portrait": "HMF_"
+			},
+			"Aelis": {
+				"portrait": "DFF_"
+			},
+			"Selune": {
+				"portrait": "HFW_"
+			}
+		}
+	},
+	"frame": [1366, 768],
+	"steps": [
+		{
+			"run": "(g, i) => g.select(g.pcs[i])",
+			"with": 2
+		},
+		{
+			"key": "w"
+		},
+		{
+			"play": 300
+		},
+		{
+			"right": {
+				"win": 2,
+				"id": 27
+			}
+		},
+		{
+			"mouse": [1272, 745]
+		},
+		{
+			"play": 800
+		}
+	],
+	"windows": [3, 2, 1, 0],
+	"issues": [
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 6,
+			"type": "Button",
+			"frame": {
+				"x": 1292,
+				"y": 669,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 7,
+			"type": "Button",
+			"frame": {
+				"x": 1292,
+				"y": 719,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 8,
+			"type": "Button",
+			"frame": {
+				"x": 1296,
+				"y": 0,
+				"w": 67,
+				"h": 16
+			},
+			"art": {
+				"w": 64,
+				"h": 14
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 9,
+			"type": "Button",
+			"frame": {
+				"x": 1292,
+				"y": 619,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 0",
+			"kind": "picture and frame differ",
+			"id": 10,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 0,
+				"w": 67,
+				"h": 16
+			},
+			"art": {
+				"w": 64,
+				"h": 14
+			}
+		}
+	],
+	"log": ["warning: [other:RLE] DecodeRLEData: RLE stream ended early (13x13)"]
+}

@@ -19,7 +19,6 @@ export {
 	createGameDataServices,
 	createResourceCache,
 	createTlkStringCache,
-	hasOwnGuiScript,
 	loadGameFonts,
 } from "./boot.js";
 export { ArchiveImporter } from "./core/ArchiveImporter.js";
@@ -82,7 +81,7 @@ export { rollAbilities as charGenRollAbilities } from "./core/CharGen.js";
 export { CircularBuffer } from "./core/CircularBuffer.js";
 export { damageRange, getCombatDetailsReport } from "./core/CombatDetails.js";
 export {
-	bg2TimeStruct,
+	defaultTimeStruct,
 	distance,
 	EARelationResult,
 	eaRelation,
@@ -752,6 +751,7 @@ export {
 	barFrames,
 	barPlace,
 	captionRef,
+	placeOnPlank,
 	sliderStep,
 	textInset,
 } from "./GUIScripts/ChuMeasures.js";
@@ -1028,6 +1028,7 @@ export {
 	updateReformWindow,
 } from "./GUIScripts/PartyReform.js";
 export { bindPortraitWindow } from "./GUIScripts/PortraitWindow.js";
+export { dressQuestion, questionText } from "./GUIScripts/QuestionBox.js";
 export { getClassFlag, getMageSpells, learnPriestSpells } from "./GUIScripts/Spellbook.js";
 export {
 	endTextScreen,
@@ -1094,6 +1095,7 @@ export {
 	setSpellIcon,
 	tableGetValue,
 } from "./plugins/GUIScript/GUIScript.js";
+export { hasOwnGuiScript } from "./plugins/GUIScript/ScriptModules.js";
 export { buildIwdOpcodes } from "./plugins/IWDOpcodes/IWDOpcodes.js";
 export { FrameResult, MVEPlayer } from "./plugins/MVEPlayer/MVEPlayer.js";
 export { buildPstOpcodes } from "./plugins/PSTOpcodes/PSTOpcodes.js";

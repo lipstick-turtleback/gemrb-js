@@ -14,13 +14,13 @@ import test from "node:test";
 import { BitOp } from "@gemrb-js/formats/core/globals.js";
 import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import { addLogWriter, removeLogWriter } from "@gemrb-js/formats/core/Logging/Logging.js";
-import { resolveGuiScriptModule } from "../src/boot.js";
 import { ButtonFlags, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { GEM_KEY } from "../src/core/GUI/EventMgr.js";
 import { ModalShadow } from "../src/core/GUI/Window.js";
 import * as SharedGuiSave from "../src/GUIScripts/GUISAVE.js";
 import * as PstGuiSave from "../src/GUIScripts/pst/GUISAVE.js";
+import { resolveGuiScriptModule } from "../src/plugins/GUIScript/ScriptModules.js";
 
 const {
 	cancelPress,

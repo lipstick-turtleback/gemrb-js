@@ -49,6 +49,25 @@ export function getCharGenWindow() {
 	return CharGenWindow;
 }
 
+/** The title of IWD:EE's overview ends here (GUICG window 0; CGPOS-3). */
+const OVERVIEW_TITLE_H = 58;
+
+/** Where a page stands in the overview, as [x, y] (CGPOS-2, CGPOS-3). */
+export function creationPagePlace(svc, cgFrame, frame) {
+	// Port deviation (owner directive 2026-12-31, CGPOS-2): IWD:EE authors its pages narrower than the
+	// overview — GUICG window 4 is 865 wide in a 1024 window, the gender panel 539 — and GemRB's rule
+	// puts every page on the overview's left edge (CharGenCommon.py:19–24), so a page leaves a hole on
+	// the right and reads as glued to the side. The profile of that game centres it instead; where a
+	// page is as wide as the overview (BG2:EE and BG1:EE author all of theirs 1024 wide) the two rules
+	// give the same x, and the correction is not asked for there at all. The title of the overview stays in
+	// view above the page: most are as high as the room under it, and a lower one stands in its middle.
+	const room = cgFrame.h - frame.h;
+	const centre = corrects(svc, "CGPOS-2");
+	const x = centre ? Math.trunc((cgFrame.w - frame.w) / 2) : 0;
+	const y = centre && room > OVERVIEW_TITLE_H ? Math.trunc((room + OVERVIEW_TITLE_H) / 2) : room;
+	return [x, y];
+}
+
 /** PositionCharGenWin (CharGenCommon.py:19–24) — bottom-align a sub-window with chargen.
  * Callers that predate the module global pass the chargen window explicitly. */
 export function positionCharGenWin(
@@ -63,16 +82,8 @@ export function positionCharGenWin(
 	}
 	const cgFrame = charGenWindow.frame;
 	const frame = window.frame;
-	// Port deviation (owner directive 2026-12-31, CGPOS-2): IWD:EE authors its pages narrower than the
-	// overview — GUICG window 4 is 865 wide in a 1024 window, the gender panel 539 — and GemRB's rule
-	// puts every page on the overview's left edge (CharGenCommon.py:19–24), so a page leaves a hole on
-	// the right and reads as glued to the side. The profile of that game centres it instead; where a
-	// page is as wide as the overview (BG2:EE and BG1:EE author all of theirs 1024 wide) the two rules
-	// give the same x, and the correction is not asked for there at all.
-	const centred = corrects(services, "CGPOS-2") ? Math.trunc((cgFrame.w - frame.w) / 2) : 0;
-	window.setFrameOrigin(
-		new Point(cgFrame.x + xOffset + centred, yOffset + cgFrame.y + (cgFrame.h - frame.h)),
-	);
+	const [x, y] = creationPagePlace(services, cgFrame, frame);
+	window.setFrameOrigin(new Point(cgFrame.x + xOffset + x, yOffset + cgFrame.y + y));
 }
 
 /**
@@ -388,6 +399,7 @@ export function cancelPress() {
 			return;
 		}
 		services.createPlayer("", myChar | 0x8000);
+		if (services.getVar("FormingParty")) services.setNextScript("PartyFormation"); // whose window made way
 	} else {
 		services.setNextScript("CharGen");
 		services.SetToken?.("LargePortrait", "");

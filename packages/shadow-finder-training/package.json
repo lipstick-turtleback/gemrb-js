@@ -19,11 +19,14 @@
 		"test": "gemrb-test --project shadow-finder-training --only"
 	},
 	"dependencies": {
+		"@fontsource/noto-color-emoji": "6.0.1",
 		"@gemrb-js/formats": "file:../formats",
 		"@gemrb-js/platform-node": "file:../platform-node",
 		"@gemrb-js/shadow-finder": "file:../shadow-finder",
 		"@gemrb-js/test-kit": "file:../test-kit",
 		"@gemrb-js/upscalers": "file:../upscalers",
+		"@iconify-json/fluent-emoji-flat": "1.2.6",
+		"@iconify-json/twemoji": "1.2.5",
 		"@tensorflow/tfjs": "4.22.0",
 		"esbuild": "^0.28.2",
 		"playwright": "1.65.1",

@@ -172,6 +172,70 @@ export const IWDEE_RECIPES = Object.freeze([
 		],
 	},
 
+	// The far ends of the campaign and its two expansions, each with art of its own.
+	...[
+		["iwdee-frozen-easthaven", "Easthaven under the ice of the last chapter", "AR1100", 11],
+		["iwdee-crystal-tower", "The crystal tower over Easthaven", "AR1102", 11],
+		["iwdee-hand-garden", "A tower of the Severed Hand", "AR5303", 8],
+		["iwdee-ice-palace", "The ice halls of Wyrm's Tooth", "AR7004", 10],
+		["iwdee-lava", "Lower Dorn's Deep and its rivers of fire", "AR8011", 11],
+		["iwdee-lonelywood", "Lonelywood, where Heart of Winter begins", "AR9100", 11],
+		["iwdee-barbarians", "The camp of the barbarians", "AR9200", 11],
+		["iwdee-burial-isle", "The Burial Isle", "AR9300", 11],
+		["iwdee-glacier", "The caves inside the glacier", "AR9501", 12],
+		["iwdee-castle", "The castle of Trials of the Luremaster", "AR9700", 12, [931, 1384]],
+		["iwdee-jungle-caves", "The green caves under the castle", "AR9800", 12],
+	].map(([id, about, area, level, at]) => ({
+		...scouts,
+		id,
+		about,
+		area,
+		level,
+		...(at && { at }),
+	})),
+	// Every kind of creature that only IWD:EE has, side by side (IWDCREATURE-1)
+	...[
+		[
+			"iwdee-people",
+			"The barbarians, Arundel, the seer, gnomes, suits of armour and other people of the north",
+			["BAR1AXE", "BAR2AXE", "BAR3AXE", "HJOLLDER", "JORN", "SKALDAR", "WYLFDENE", "ARUNDEL"],
+			["SEER", "POQUELIN", "CALLARD", "SVIRFNEB", "PSENTRY", "SENTRY", "CYANIMP3", "GOBLINE"],
+			["WIGHTBA", "DROWNED", "SHADOW", "SUMSHAD", "HRPCAT", "SACLER", "SAGRDM", "SUMDOOM"],
+		],
+		[
+			"iwdee-monsters",
+			"Belhifet, giants, elementals, yetis, a remorhaz and other monsters of the north",
+			["BELHIF", "GIANTFRO", "GIANTFIR", "VERBEEG", "GOLEMIRO"],
+			["ELEMEART", "ELEMFIRE", "ELEMWAT", "VSCYETI", "DLSCRAG"],
+			["REMORHA", "TANARRI", "SAUMBER", "FROSTBIT", "DEMNABSU"],
+		],
+	].map(([id, about, ...rows]) => ({
+		...scouts,
+		id,
+		about,
+		area: "AR1000",
+		level: 15,
+		quiet: true,
+		enemies: rows.flatMap((row, y) =>
+			row.map((ref, x) => ({
+				ref,
+				at: [Math.round((x - (row.length - 1) / 2) * (1040 / row.length)), y * 150 - 170],
+			})),
+		),
+	})),
+	{
+		...scouts,
+		id: "iwdee-high-magic",
+		about: "Trolls at hand for the spells of a great mage and a great priest",
+		area: "AR1000",
+		level: 15,
+		quiet: true,
+		enemies: [
+			{ ref: "TROLLICE", at: [240, -60] },
+			{ ref: "TROLLICE", at: [290, 40] },
+			{ ref: "NEOOROG", at: [330, -10] },
+		],
+	},
 	{
 		id: "iwdee-conlan",
 		about: "Kuldahar, trading equipment with Conlan at the smithy",

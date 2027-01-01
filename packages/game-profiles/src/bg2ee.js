@@ -4,8 +4,15 @@
 import {
 	EE_BAR_FRAMES,
 	EE_CORRECTIONS,
+	EE_EXTRA_FONTS,
+	EE_FACE_SIZES,
+	EE_LABEL_FONTS,
 	EE_SLIDER_ENDS,
 	EE_TABLE_ALIASES,
+	HEADING_SHIFTS,
+	INVENTORY_NUMBERS,
+	ITEM_PAGES,
+	ITEM_PLATE,
 	label,
 	storeLists,
 	textBars,
@@ -154,7 +161,7 @@ const unusedVideo = [
 ];
 /** The scroll bars of the boxes on these pages touched the frame at the right or below (TEXTBAR-1). */
 const inventory = [
-	...textBars([77, 78, 79, 80].map((id, i) => [id, 81 + i, 607, 833, 75])),
+	...textBars([77, 78, 79, 80].map((id, i) => [id, 81 + i, 607, 833, 75, [56, 150, 240, 330][i]])),
 	...textBars([[64, 89, 26, 338, 50]]),
 	[89, null, 446],
 ];
@@ -177,13 +184,18 @@ const bars = {
 };
 
 /** @type {import("./index.js").GameProfile} */
+/** LOADHINT-1: about screens of 640 by 480, a full installation, the program of settings and the Readme file, all long gone. */
+const staleHints = Object.freeze([60845, 26487, 26488, 38020]);
+
 export const bg2ee = Object.freeze({
+	staleHints,
 	tableAliases: EE_TABLE_ALIASES,
 	animationRates: true,
-	largeRealms: true,
+	extraFonts: EE_EXTRA_FONTS,
+	faceSizes: EE_FACE_SIZES,
+	plainFonts: EE_LABEL_FONTS,
 	extendedSpellControls: true,
 	effectColumns: 4,
-	fixedItemPicture: true,
 	staticLoadArt: true,
 	dayParts: { day: 4388, night: 4389, morning: 4390, afternoon: 4391, evening: 4392 },
 	postDialogue: true,
@@ -194,7 +206,16 @@ export const bg2ee = Object.freeze({
 	sliderEnds: EE_SLIDER_ENDS,
 	barFrames: EE_BAR_FRAMES,
 	bars,
+	itemPlate: ITEM_PLATE,
+	labelFonts: INVENTORY_NUMBERS,
+	// LABELPLATE-1, measured in the art
+	labelShifts: {
+		GUISTORE: HEADING_SHIFTS,
+		GUIINV: { "2:51": [-27, 0], "2:52": [5, 0], "2:53": [17, 0], "2:57": [0, 1], "2:58": [0, 1] },
+	},
 	places: {
+		...ITEM_PAGES,
+		worldMap: [[4, null, 104, null, 655]], // WMAPROOM-1
 		inventory,
 		records,
 		journal,
@@ -210,7 +231,8 @@ export const bg2ee = Object.freeze({
 		extras: [[3, 100, null]], // in the middle of the ring
 	},
 	barMiddles: { levelUp: 195, creation: 39 },
-	levelUpShift: -21,
+	dualClassShift: { names: -28, buttons: -28, bar: -33 },
+	levelUpShift: { names: -21, buttons: -29, bar: -26 },
 	bookStrip: { left: 66, width: 736, row: 647 },
 	portraits,
 	customPortraitTexts,

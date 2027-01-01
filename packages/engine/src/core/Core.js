@@ -33,7 +33,7 @@ import {
 import { feet2Pixels, GFFlags, ScriptableType } from "@gemrb-js/formats/core/globals.js";
 import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { parse2da } from "@gemrb-js/formats/plugins/2DAImporter/2DAImporter.js";
-import { UNHARDCODED_BG2 } from "../data/unhardcoded/index.js";
+import { CLASSIC_FALLBACK, UNHARDCODED_BY_TYPE } from "../data/installations.js";
 import { Table } from "./Table.js";
 
 const f = Math.fround;
@@ -265,7 +265,7 @@ let bgGametime = null;
 
 /**
  * ReadGameTimeTable from a `gametime.2da` text (Interface.cpp:895–915) — the port-side entry
- * point for a caller that holds the table bytes; `bg2TimeStruct` is the vendored default.
+ * point for a caller that holds the table bytes; `defaultTimeStruct` is the vendored default.
  * @param {string} text raw 2DA text
  * @param {string} [name]
  * @returns {TimeStruct}
@@ -281,20 +281,20 @@ export function timeStructFrom2da(text, name = GAMETIME_2DA) {
 }
 
 /**
- * The BG2 `gametime.2da` TimeStruct for consumers that have not loaded the game's own table
+ * The stock `gametime.2da` TimeStruct for consumers that have not loaded the game's own table
  * (tests, Game/GameScript/AreaAnimation defaults). The numbers are READ from the vendored
- * `unhardcoded/bg2/gametime.2da` (bg2 and bg2ee ship identical rows) — r1693 W10-SVC-25 removed
+ * `gametime.2da` of the installation registry's fallback (the games differ in the starting time only) — r1693 W10-SVC-25 removed
  * the literal object that duplicated game data inside engine code (rule 15).
  * @returns {TimeStruct} a fresh, independently mutable struct
  */
-export function bg2TimeStruct() {
+export function defaultTimeStruct() {
 	if (!bgGametime) {
-		const entry = UNHARDCODED_BG2[GAMETIME_2DA];
+		const entry = UNHARDCODED_BY_TYPE[CLASSIC_FALLBACK][GAMETIME_2DA];
 		const text = typeof entry === "string" ? entry : "";
 		if (!text) {
 			// rule 12: a missing vendored table must name itself, not silently yield zeros.
 			throw new Error(
-				`bg2TimeStruct: vendored unhardcoded/bg2/${GAMETIME_2DA} is missing from the data bundle`,
+				`defaultTimeStruct: vendored unhardcoded/${CLASSIC_FALLBACK}/${GAMETIME_2DA} is missing from the data bundle`,
 			);
 		}
 		bgGametime = new Table(parse2da(text, GAMETIME_2DA));

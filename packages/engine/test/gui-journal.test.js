@@ -277,6 +277,14 @@ test("InitJournalWindow binds the chapter radios, date order and name/date sorti
 	svc.dict.set("oldgame", 0);
 	win.getControl(3).performAction(ControlAction.Click);
 	assert.equal(svc.tokens.get("CurrentChapter"), "0");
+	const own = svc.gameType;
+	assert.equal(win.getControl(5).text, "(15873)");
+	svc.gameType = "iwdee"; // its chapter 0 has a name (PROLOGUE-1)
+	nextChapterPress(svc);
+	prevChapterPress(svc);
+	assert.equal(svc.tokens.get("CurrentChapter"), "0");
+	assert.equal(win.getControl(5).text, "(16202)");
+	svc.gameType = own;
 	nextChapterPress(svc);
 	nextChapterPress(svc);
 	assert.equal(svc.tokens.get("CurrentChapter"), "2");

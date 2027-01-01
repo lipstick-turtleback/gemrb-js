@@ -12,7 +12,7 @@
 //     pass (Actor.cpp:2863–2875) — that is how op 102's `1 << value` bit write reaches the globe
 //     PCF at all.
 // The port keeps the table as `PCF_NAMES` (stat index → function name) and binds it through
-// `PCF_FUNCTIONS` + `registerDefaultPCFs` (Actor.js:988–1040, 5000–5019); a slot without a
+// `PCF_FUNCTIONS` + `registerDefaultPCFs` (Actor.js:990–1042, 5000–5019); a slot without a
 // binding would be skipped silently by `if (fn)`, so test 2 asserts every one of the 51 slots.
 import assert from "node:assert/strict";
 import test from "node:test";

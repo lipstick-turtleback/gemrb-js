@@ -11,7 +11,7 @@ distinct opcodes**; the table below is that set, one row per id, and each id's u
 
 The census of _documentation_ is a different measurement and lives on
 [Effects](effects.md#measured-dispatch-and-documentation-coverage): of the 354 ids the FX table binds
-on this game, 102 have no describing sentence in this tree, and that count is pinned there as a
+on this game, 100 have no describing sentence in this tree, and that count is pinned there as a
 literal. That grep deliberately skips this page: listing an id is not describing it.
 
 Three things this page is **not**:
@@ -257,7 +257,7 @@ Three things this page is **not**:
 | 257 | 0x101 | `Sequencer:Create`              | 3       | 3       | —                                                                                                    |
 | 258 | 0x102 | `Sequencer:Activate`            | 3       | 3       | —                                                                                                    |
 | 259 | 0x103 | `SpellTrap`                     | 18      | 2       | —                                                                                                    |
-| 260 | 0x104 | `*Crash*`                       | 3       | 3       | —                                                                                                    |
+| 260 | 0x104 | `Sequencer:ActivatePoint`       | 3       | 3       | —                                                                                                    |
 | 261 | 0x105 | `RestoreSpells`                 | 10      | 2       | —                                                                                                    |
 | 263 | 0x107 | `BackstabModifier`              | 2       | 2       | —                                                                                                    |
 | 264 | 0x108 | `DropWeapon`                    | 1       | 1       | —                                                                                                    |
@@ -325,22 +325,22 @@ Three things this page is **not**:
 
 ## 3. Undescribed and unused
 
-Thirty of the 102 undescribed ids never occur in a shipped `SPL `/`ITM ` record on this install
+Twenty-eight of the 100 undescribed ids never occur in a shipped `SPL `/`ITM ` record on this install
 — they are reachable only through scripts or other content. They are the tail of the to-do list:
 
 ```
 113, 179, 182, 194, 202, 203, 223, 227,
 229, 237, 245, 246, 262, 266, 274, 279,
 306, 311, 312, 314, 327, 329, 330,
-333, 335, 336, 339, 340, 343, 366
+333, 339, 340, 343, 366
 ```
 
 The other 72 are the used half of the documentation gap and carry 867 effect records between them;
 they appear above with `—`, next to 184 more used ids that the grep counts as mentioned but that no
 section derives. The `—` column is therefore 256 rows — "not derived", not "not described". The
-split is measured, not asserted: the census test re-derives the used set and proves the 30 never
+split is measured, not asserted: the census test re-derives the used set and proves the 28 never
 occur, so the 256-row column and the 184 mentioned-but-not-derived ids follow from the table and the
-37 derived links; the 102 undescribed ids are the literal in
+37 derived links; the 100 undescribed ids are the literal in
 [`effects.coverage.test.js`](../../test/magic/effects.coverage.test.js), and
 [`opcode-census.split.test.js`](../../test/magic/opcode-census.split.test.js) pins the
 intersection — 72 ids, 867 records — so the three numbers cannot drift apart.
@@ -355,5 +355,5 @@ batches of handler prose.
 
 [`opcode-census.test.js`](../../test/magic/opcode-census.test.js) re-derives the table and compares
 it row for row: the id set, each hex, each IDS name, each `records`/`resrefs` pair, the 4515, the 293,
-the 30-id tail, and that every `derived in` link points at a section of a page that exists. A
+the 28-id tail, and that every `derived in` link points at a section of a page that exists. A
 transposed digit or a deleted opcode row fails the test rather than ageing quietly.

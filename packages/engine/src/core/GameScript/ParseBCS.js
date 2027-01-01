@@ -25,6 +25,7 @@ import {
 	STRING_PARAM_SIZE,
 	TF_HAS_OBJECT,
 	TF_MISSING_OBJECT,
+	TF_NEXT_OBJECT,
 	TF_PRECOMPILED,
 } from "./ScriptFlags.js";
 
@@ -110,8 +111,8 @@ class ParameterScanner {
 
 /**
  * Reads compiled B(C)S records for the structural engine. The object layout is
- * set by script.2da (GameScript.cpp:1670–1695), while opcode flags and the
- * NextTriggerObject ID come from GameScript's dispatch tables.
+ * set by script.2da (GameScript.cpp:1670–1695), while opcode flags come from
+ * GameScript's dispatch tables.
  */
 export class ParseBCS {
 	constructor({
@@ -120,8 +121,6 @@ export class ParseBCS {
 		maxObjectNesting = MAX_NESTING,
 		hasAdditionalRect = false,
 		hasTriggerPoint = false,
-		nextTriggerObjectID = 0,
-		redirectsSender = false,
 		actionFlags = [],
 		triggerFlags = [],
 		log = () => {},
@@ -152,8 +151,6 @@ export class ParseBCS {
 		this.maxObjectNesting = maxObjectNesting;
 		this.hasAdditionalRect = hasAdditionalRect;
 		this.hasTriggerPoint = hasTriggerPoint;
-		this.nextTriggerObjectID = nextTriggerObjectID;
-		this.redirectsSender = redirectsSender;
 		this.actionFlags = actionFlags;
 		this.triggerFlags = triggerFlags;
 		this.log = log;
@@ -250,21 +247,34 @@ export class ParseBCS {
 	readCondition(stream) {
 		if (!stream.readLine(10)?.startsWith("CO")) return null;
 		const triggers = [];
-		let triggerer = null;
-		for (let trigger = this.readTrigger(stream); trigger; trigger = this.readTrigger(stream)) {
-			if (triggerer) {
-				// Port deviation: upstream replaces the trigger's object, which would lose the
-				// range target of `NextTriggerObject(FarthestEnemyOf) Range(NearestAllyOf(Myself),15)`.
-				if (this.redirectsSender) trigger.senderObject = triggerer;
-				else trigger.objectParameter = triggerer;
-				triggerer = null;
-			} else if (trigger.triggerID === this.nextTriggerObjectID) {
-				triggerer = trigger.objectParameter;
+		for (let trigger = this.readTrigger(stream); trigger; trigger = this.readTrigger(stream))
+			triggers.push(trigger);
+		return { triggers: this.redirectTriggers(triggers) };
+	}
+
+	/**
+	 * Condition::AddTrigger (GameScript.cpp:2028–2045) over a whole list: NextTriggerObject is no trigger
+	 * itself. It names the object that the trigger behind it is evaluated as, and the last of several wins.
+	 * Compiled scripts and the texts of dialogues (DLGImporter.cpp:131–151) both pass here.
+	 */
+	redirectTriggers(records) {
+		const triggers = [];
+		let pending = null;
+		for (const trigger of records) {
+			if (!trigger) {
+				pending = null; // DLGImporter.cpp:141–142: it belonged to the line that did not compile
 				continue;
 			}
+			if (this.triggerFlags[trigger.triggerID] & TF_NEXT_OBJECT) {
+				pending = trigger.objectParameter;
+				continue;
+			}
+			if (pending) trigger.senderObject = pending;
+			pending = null;
 			triggers.push(trigger);
 		}
-		return { triggers };
+		if (pending) this.log("warning", "Condition ends with NextTriggerObject, ignoring it."); // ParseBCS.cpp:161–163
+		return triggers;
 	}
 
 	/** ReadResponseBlock (ParseBCS.cpp:167–196). */

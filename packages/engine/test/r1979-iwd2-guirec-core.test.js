@@ -6,7 +6,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Region } from "@gemrb-js/formats/core/Region.js";
 import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
-import { resolveGuiScriptModule } from "../src/boot.js";
 import { Label } from "../src/core/GUI/Label.js";
 import {
 	getCommonTables,
@@ -34,6 +33,7 @@ import {
 } from "../src/GUIScripts/iwd2/GUIREC.js";
 import { LEVELS } from "../src/GUIScripts/iwd2/IDLUCommon.js";
 import { PY_BINDINGS } from "../src/plugins/GUIScript/GUIScript.js";
+import { resolveGuiScriptModule } from "../src/plugins/GUIScript/ScriptModules.js";
 
 /* ------------------------------------------------------------------ tables */
 

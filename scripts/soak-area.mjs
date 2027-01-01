@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Soak test: load areas from a real game folder, drop a level-7 party in, run N game ticks and
-// report every exception (unique by message + top stack frame) and logged ERROR.
+// report every exception (unique by message + top stack frame) and logged ERROR; WARN=1 adds the warnings.
 // node scripts/soak-area.mjs [AR0604,AR0300|all] [ticks=300] [gameRoot]
 
 import { bootEngine, composeAreaView, IE, Point, parseChitinKey } from "@gemrb-js/engine";
@@ -64,14 +64,21 @@ const checkInvariants = (map, area, tick) => {
 		if (apr < 0 || apr > 40) note("INVARIANT", area, `APR stat ${apr} (${who})`);
 	}
 };
+const text = (f, a) => {
+	let i = 0;
+	return String(f).replace(/\{\}/g, () => String(a[i++]));
+};
+// WARN=1: report the warnings too. Names of actors and resources stay in, so read the counts per area.
+const WARN = process.env.WARN === "1";
 const logger = {
-	warning() {},
-	error: (o, f, ...a) => {
-		let i = 0;
-		note("ERROR", cur, `[${o}] ${String(f).replace(/\{\}/g, () => String(a[i++]))}`.slice(0, 200));
+	warning: (o, f, ...a) => {
+		if (WARN) note("WARN", cur, `[${o}] ${text(f, a)}`.slice(0, 200));
 	},
+	error: (o, f, ...a) => note("ERROR", cur, `[${o}] ${text(f, a)}`.slice(0, 200)),
 	fatal: (o, f) => note("FATAL", cur, `[${o}] ${f}`),
-	once() {},
+	once: (o, f, ...a) => {
+		if (WARN) note("ONCE", cur, `[${o}] ${text(f, a)}`.slice(0, 200));
+	},
 	debug() {},
 	message() {},
 	combat() {},

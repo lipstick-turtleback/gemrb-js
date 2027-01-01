@@ -15,6 +15,7 @@ import {
 	AF_SLEEP,
 	TF_CONDITION,
 	TF_HAS_OBJECT,
+	TF_NEXT_OBJECT,
 	TF_SAVED,
 } from "../src/core/GameScript/ScriptFlags.js";
 import { printFunction } from "../src/core/GameScript/ScriptTables.js";
@@ -159,7 +160,7 @@ EXTRA_PARAMETERS_COUNT 1`),
 });
 
 test("override tables replace handlers, append symbols only for empty slots and discover the first trigger override", () => {
-	const { runtime, symbols, parser, nextTriggerObjectID } = initialize({
+	const { runtime, symbols } = initialize({
 		gemact: "IDS\n9 SetInterrupt(I:Interrupt*)\n10 SmallWait(I:Ticks*)",
 		gemtrig:
 			"IDS\n0x40e0 NextTriggerObject(O:Object*)\n0x4100 NextTriggerObject(O:Object*)\n0x4011 False()\n0x4013 True(O:Target*)",
@@ -175,8 +176,8 @@ test("override tables replace handlers, append symbols only for empty slots and 
 	assert.equal(runtime.evaluateTrigger({ triggerID: 17 }, null), 0);
 	assert.equal(runtime.actionFlags[9], AF_INSTANT);
 	assert.equal(runtime.triggerFlags[19], TF_CONDITION | TF_HAS_OBJECT);
-	assert.equal(nextTriggerObjectID, 224);
-	assert.equal(parser.nextTriggerObjectID, 224);
+	for (const id of [224, 256])
+		assert.equal(runtime.triggerFlags[id], TF_NEXT_OBJECT | TF_CONDITION | TF_HAS_OBJECT);
 });
 
 test("instant, sleep, chase and saved-trigger metadata are loaded only for registered opcodes", () => {
@@ -303,11 +304,11 @@ test("initializes against BG2 demo IDS and GemRB's shared override table", {
 DATA 1 2 3 4 5 6 7
 OBJECT_IDS_COUNT 7 ea general race class specific gender alignmen
 MAX_OBJECT_NESTING 5`);
-	const { runtime, nextTriggerObjectID } = initializeIEScript({
+	const { runtime } = initializeIEScript({
 		loadSymbol: (name) => tables[name],
 		loadTable: () => bg2Layout,
 	});
-	assert.equal(nextTriggerObjectID, 224);
+	assert.ok(runtime.triggerFlags[224] & TF_NEXT_OBJECT);
 	// IDSImporter::GetValue is an exact case-insensitive scan over the stored symbol
 	// (IDSImporter.cpp:36–43) — the demo stores "True()", so the bare name misses.
 	assert.equal(tables.trigger.valueOf("True"), undefined);

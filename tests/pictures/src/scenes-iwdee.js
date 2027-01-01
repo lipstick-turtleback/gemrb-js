@@ -14,6 +14,7 @@ import {
 	clicks,
 	explore,
 	key,
+	look,
 	play,
 	STAND_STILL,
 	scene,
@@ -23,11 +24,33 @@ import {
 } from "./scene-steps.js";
 
 /** From the main menu to the single-player submenu: both opening films are escaped (see `menu` below). */
-const MENU = [key("Escape"), play(2000), key("Escape"), play(500)];
+const CHOOSER = [key("Escape"), play(2000)];
+/** START window 11: control 1 is Icewind Dale and 2 Heart of Winter. */
+const MENU = [...CHOOSER, click(11, 1), play(2000), key("Escape"), play(500)];
 /** The submenu's own door: `Start2.py:78–110` promotes the same five controls to it. */
 const SINGLE = [...MENU, click("single player"), play(500)];
-/** A new character: `NewSingle` prepares the campaign's party and hands over to CharGen (Start2.py:124-131). */
-const NEWCOMER = [...SINGLE, click("new game"), play(2500)];
+/** The party the game comes with (GUIPARTY window 0). */
+const PARTY = [...SINGLE, click("new game"), play(2500)];
+/** A new character in the place of the first one: the name asks whether to remove him, the free place leads to CharGen. */
+const NEWCOMER = [
+	...PARTY,
+	click("Gorris"),
+	click("delete"),
+	click("Create Character"),
+	play(2500),
+];
+/** The same for Heart of Winter. */
+const WINTER = [
+	...CHOOSER,
+	click(11, 2),
+	play(2000),
+	key("Escape"),
+	play(500),
+	click("single player"),
+	play(500),
+	click("new game"),
+	play(2500),
+];
 /** A girl, chosen on the gender page and accepted (GUICG1: female is control 3, done control 0). */
 const GIRL = [...NEWCOMER, click("GENDER"), click(1, 3), click(1, 0), play(400)];
 /**
@@ -87,6 +110,41 @@ const place = (id, title, save, ...steps) =>
 
 const WINDOWS = [
 	// The menu before any game, drawn as `menu-*` draws BG2:EE's.
+	one("chooser", "Icewind Dale or Heart of Winter", null, [...CHOOSER, ...settle()]),
+	one("menu-winter", "The main menu of Heart of Winter", null, [
+		...WINTER.slice(0, -4),
+		...settle(),
+	]),
+	one("party", "The party the game comes with", null, [...PARTY, ...settle()]),
+	one("party-winter", "The party of Heart of Winter", null, [...WINTER, ...settle()]),
+	one("party-character", "A character of the party", null, [...PARTY, click(0, 8), ...settle()]),
+	one("party-remove", "The question before a character leaves", null, [
+		...PARTY,
+		click("Gorris"),
+		...settle(),
+	]),
+	one("party-vacant", "A free place in the party", null, [
+		...PARTY,
+		click("Gorris"),
+		click("delete"),
+		...settle(),
+	]),
+	one("begin", "The party of six begins in Easthaven", null, [
+		...PARTY,
+		click("done"),
+		play(12000),
+		click("done"),
+		play(9000),
+		...settle(),
+	]),
+	one("begin-winter", "The party of Heart of Winter begins in Lonelywood", null, [
+		...WINTER,
+		click("done"),
+		play(12000),
+		key("Escape"),
+		play(12000),
+		...settle(),
+	]),
 	one("menu", "The main menu of Icewind Dale", null, [...MENU, ...settle()]),
 	one("menu-single", "New game, load game, tutorial", null, [...SINGLE, ...settle()]),
 	one("menu-quit", "The question before leaving", null, [...MENU, key("Escape"), ...settle()]),
@@ -119,6 +177,25 @@ const WINDOWS = [
 		...settle(),
 	]),
 
+	smithy("item", "What an item is", "GUIINV 5", key("i"), play(300), { right: { win: 2, id: 11 } }),
+	// a story with a name over it, lists with details, rows of numbers, and more of them than the page holds (DESCTEXT-1)
+	smithy(
+		"item-magic",
+		"What a magic sword is",
+		"GUIINV 5",
+		{
+			run: (g) => {
+				const { inventory } = g.pcs[0];
+				const slot = inventory.constructor.getArmorSlot();
+				inventory.Slots[slot] = null;
+				inventory.addSlotItemRes("TURODAH", slot, 1, 0, 0);
+				inventory.Slots[slot].Flags |= 1; // identified
+			},
+		},
+		key("i"),
+		play(300),
+		{ right: { win: 2, id: 11 } },
+	),
 	smithy("inventory", "A fighter's equipment in Kuldahar", "GUIINV 2", key("i")),
 	smithy(
 		"shop",
@@ -201,6 +278,7 @@ const WINDOWS = [
 	panel("load-game", "Load game", ...options("LOAD GAME")),
 
 	panel("gameplay", "Gameplay settings", ...options("GAMEPLAY")),
+	panel("help", "What the buttons do", { click: [39, 592] }, play(300)),
 	panel("options", "Options in Easthaven", ...options()),
 	panel("feedback", "Feedback settings", ...options("GAMEPLAY", "FEEDBACK")),
 	panel("autopause", "Auto-pause settings", ...options("GAMEPLAY", "AUTO-PAUSE")),
@@ -210,6 +288,9 @@ const WINDOWS = [
 
 	// IWD:EE keeps the book, the portrait and the journal of its own art (IWDPORT-1, IWDINV-1).
 	panel("mage-book", "Mage spells", select(2), key("w")),
+	panel("spell", "What a spell does", select(2), key("w"), play(300), {
+		right: { win: 2, id: 27 },
+	}),
 	panel("priest-book", "Priest spells", select(1), key("p")),
 	panel(
 		"portrait",
@@ -219,6 +300,13 @@ const WINDOWS = [
 		...clicks("CUSTOMIZE", "APPEARANCE"),
 	),
 	panel("journal", "Journal in Easthaven", key("j")),
+	one("world-map", "The world map of the North", "iwdee-kuldahar", [
+		...arrive,
+		key("m"),
+		play(300),
+		click(2, 1),
+		...settle(),
+	]),
 	one("area-map", "The area map of Easthaven", "iwdee-easthaven", [
 		explore,
 		key("m"),
@@ -252,6 +340,37 @@ const PLACES = [
 	place("severed-hand", "The Severed Hand, crowded and dark", "iwdee-severed-hand"),
 	place("dorns-deep", "Dorn's Deep: Neo-Orogs halt the party at the pass", "iwdee-dorns-deep"),
 	place("wyrm", "Wyrm's Tooth, the glacier above Dorn's Deep", "iwdee-wyrm"),
+	// The far ends of the campaign, Heart of Winter and Trials of the Luremaster.
+	place(
+		"frozen-easthaven",
+		"Easthaven under the ice of the last chapter",
+		"iwdee-frozen-easthaven",
+	),
+	place("crystal-tower", "The crystal tower over Easthaven", "iwdee-crystal-tower"),
+	place("hand-garden", "A tower of the Severed Hand", "iwdee-hand-garden"),
+	place("ice-palace", "The ice halls of Wyrm's Tooth", "iwdee-ice-palace"),
+	place("lava", "Lower Dorn's Deep and its rivers of fire", "iwdee-lava"),
+	// The expansion opens with the film of the seer: skip it.
+	place(
+		"lonelywood",
+		"Lonelywood, where Heart of Winter begins",
+		"iwdee-lonelywood",
+		...arrive,
+		explore,
+	),
+	place("barbarians", "The camp of the barbarians", "iwdee-barbarians"),
+	place("burial-isle", "The Burial Isle", "iwdee-burial-isle"),
+	place("glacier", "The caves inside the glacier", "iwdee-glacier"),
+	place("castle", "The castle of Trials of the Luremaster", "iwdee-castle"),
+	place("jungle-caves", "The green caves under the castle", "iwdee-jungle-caves"),
+	// Every creature that only IWD:EE has, each in its own body (IWDCREATURE-1).
+	place(
+		"people",
+		"The people, spirits and suits of armour of the north",
+		"iwdee-people",
+		STAND_STILL,
+	),
+	place("monsters", "The great monsters of the north", "iwdee-monsters", STAND_STILL),
 	// The same tiles at another hour: IWD:EE has no night art, so only the light changes.
 	place("easthaven-night", "Easthaven after dark", "iwdee-easthaven-night"),
 ];
@@ -552,4 +671,45 @@ const SPELLS = [
 	},
 ];
 
-export const IWDEE = [...WINDOWS, ...PLACES, ...GAMEPLAY, ...DIALOG, ...SPELLS];
+/** The spells IWD:EE adds to those of BG2:EE, or draws in another way, as strips of their own. */
+const strip = (id, title, member, text) => ({
+	...cast(`iwdee-cast-${id}`, `IWD:EE: ${title}`, "iwdee-high-magic", member, text, STAND_STILL),
+	set: "iwdee",
+	game: "iwdee",
+});
+const MAGE = 3;
+const PRIEST = 2;
+const OWN_SPELLS = [
+	strip("seven-eyes", "seven eyes circle the mage", MAGE, "ForceSpell(Myself,WIZARD_SEVEN_EYES)"),
+	strip("fireball", "a fireball among trolls", MAGE, "ForceSpell([EVILCUTOFF],WIZARD_FIREBALL)"),
+	strip("ice-storm", "an ice storm", MAGE, "ForceSpell([EVILCUTOFF],WIZARD_ICE_STORM)"),
+	strip("great-shout", "a great shout", MAGE, "ForceSpell([EVILCUTOFF],WIZARD_GREAT_SHOUT)"),
+	strip("shades", "shades rise", MAGE, "ForceSpell([EVILCUTOFF],WIZARD_SHADES)"),
+	strip("lightning", "a lightning bolt", MAGE, "ForceSpell([EVILCUTOFF],WIZARD_LIGHTNING_BOLT)"),
+	strip(
+		"scorcher",
+		"Agannazar's scorcher",
+		MAGE,
+		"ForceSpell([EVILCUTOFF],WIZARD_AGANNAZAR_SCORCHER)",
+	),
+	strip(
+		"alicorn-lance",
+		"an alicorn lance",
+		PRIEST,
+		"ForceSpell([EVILCUTOFF],CLERIC_ALICORN_LANCE)",
+	),
+	strip(
+		"moonlight",
+		"a wall of moonlight",
+		PRIEST,
+		"ForceSpell([EVILCUTOFF],CLERIC_WALL_OF_MOONLIGHT)",
+	),
+	strip(
+		"smashing-wave",
+		"a smashing wave",
+		PRIEST,
+		"ForceSpell([EVILCUTOFF],CLERIC_SMASHING_WAVE)",
+	),
+];
+
+export const IWDEE = [...WINDOWS, ...PLACES, ...GAMEPLAY, ...DIALOG, ...SPELLS, ...OWN_SPELLS];

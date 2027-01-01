@@ -160,7 +160,7 @@ test("r1754 S3-07: FindPath reuses one generation-stamped searchState (PathFinde
 
 test("r1754 S4-06: every active EffectDesc row of the three opcode plugins is registered", () => {
 	const tables = [
-		["FXOpcodes", buildFxOpcodes(), 375],
+		["FXOpcodes", buildFxOpcodes(), 376] /* upstream's 375 and SEQUENCER-1 */,
 		["IWDOpcodes", buildIwdOpcodes(), 113],
 		["PSTOpcodes", buildPstOpcodes(), 25],
 	];

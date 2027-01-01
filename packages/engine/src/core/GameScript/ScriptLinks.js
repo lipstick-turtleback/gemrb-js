@@ -25,6 +25,7 @@ import {
 	AF_INSTANT,
 	AF_INVALID,
 	TF_MERGESTRINGS,
+	TF_NEXT_OBJECT,
 } from "./ScriptFlags.js";
 import { idAlignment, idAllegiance, idClass, idClassMask } from "./StatTriggerLinks.js";
 
@@ -100,10 +101,7 @@ export const triggerLinks = [
 	["oncreation", (sender) => Number(sender.matchTrigger(TRIGGER.oncreation)), 0], // Triggers.cpp:858
 	["or", (_sender, trigger) => trigger.int0Parameter, 0], // Triggers.cpp:1699
 	["true", () => 1, 0], // Triggers.cpp:1351
-	// GemRB binds NextTriggerObject to NULL and handles it inline via
-	// NextTriggerObjectID (GameScript.cpp:1595, 1604); the entry exists so the IDS
-	// row resolves without a "couldn't assign" warning.
-	["nexttriggerobject", null, 0],
+	["nexttriggerobject", null, TF_NEXT_OBJECT], // GameScript.cpp:309: handled in addTrigger
 	// Bit-family triggers (Triggers.cpp:534–608; registered GameScript.cpp:84,
 	// 161–163). Unlike the actions, they never SetVariable — HandleBitMod works
 	// on the local copy and the trigger tests the result against zero. An

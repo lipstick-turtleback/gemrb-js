@@ -1192,9 +1192,9 @@ export function moveItemCore(
 		item = new CREItem();
 		if (!getItemContainer(item, myinv, resref, count <= 0 ? 1 : count, gameData, itemTypeChecker)) {
 			(runtime.log ?? defaultRuntimeLog)(
-				"warning",
+				"debug",
 				`MoveItemCore: no ${resref} found in inventory or carried bags`,
-			); // port addition: upstream returns MIC.NoItem silently
+			); // port addition: upstream returns MIC.NoItem silently; scripts take what the party may have (IWD:EE 76 items)
 			return 0; // MIC.NoItem
 		}
 	}

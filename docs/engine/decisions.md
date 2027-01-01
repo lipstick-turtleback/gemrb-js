@@ -64,135 +64,8 @@ The entries of 2026-12-27 to 2026-12-29 (IWD2's display and windows, the indepen
 sessions in all three Enhanced Editions, the 0.9.6 rebase and the shops) are archived verbatim: see
 [2026-12-27 to 2026-12-29](archive/decisions/2026-12-27-to-2026-12-29.md).
 
-## 2026-12-30 · A save's empty preview is upstream's, and now it says so
-
-`DoSaveGame` writes one `PORTRT<i>.bmp` per PC and one preview BMP. The portraits are guarded by
-`if (portrait)` (`SaveGameIterator.cpp:426–435`), but the preview is **not**: `outfile.Create(...)`
-runs and then `im->PutImage(&outfile, std::move(preview))` returns before the header when there is no
-sprite (`:444–447`, `BMPWriter/BMPWriter.cpp:17`). A save with no screenshot therefore leaves a
-zero-byte `<GameName>.bmp` — and `IsSaveGame` _requires_ that file before it will list the slot
-(`SaveGameIterator.cpp:236`), so removing it would hide the save from the load screen. A first attempt
-at "write no picture it does not have" did exactly that and turned `r2136`'s "the slot is listed"
-red; the create stays.
-
-What the port adds is the log rule 12 asks for: a null sprite now says
-`no sprite for <file>: an empty preview is written, as upstream's null PutImage leaves it`, a failed
-create or `putImage` names its reason, and `packages/engine/test/save-preview-write.test.js` pins the
-empty file, the slot it keeps listed, and that a real sprite's bytes reach the disk. This is also why
-`npm run saves -- build <id>` writes `BALDUR.bmp` at 0 bytes: the debug-save builder has no video
-driver, so `Actor.copyPortrait(true)` and the driver screenshot both answer null (r2136). The one
-question left is what a _harness_ save contains, kept in the [ledger](found-issues.md).
-
-## 2026-12-30 · IWD:EE's saves carry portraits again (IWDPORT-1)
-
-The save/load window of the IWD:EE picture set drew six empty frames where BG2:EE's show the
-party. Measured cause, not a layout fault: `DoSaveGame` writes `CopyPortrait(true)`, i.e. the
-**small** portrait (`Actor.cpp:6518–6525`, `SaveGameIterator.cpp:431`), and IWD:EE ships none —
-its `chitin.key` holds `HMF_L` (420 × 660) and `HMF_M` (169 × 266) for every portrait, never
-`HMF_S`. Upstream therefore writes no `PORTRT<i>.bmp` for that game and the load window has nothing
-to draw. The party bar already solves exactly this with the profile correction `IWDPORT-1`
-(`PortraitWindow.py:374–375`, `partyPortrait`), so the save writer takes the same correction
-through a boot seam (`savePortraitFallback`): with the profile's `IWDPORT-1` the writer falls back
-to the large portrait, saved at its **true size** as upstream asks of whatever it writes
-(`:437–440`); without the seam the result is upstream's, byte for byte — which `r2136` keeps pinned
-for BG2:EE. The engine core learns nothing about IWD:EE (rule 15): it asks for a fallback and the
-profile, in `boot.js`, decides whether there is one.
-
-The empty preview file is a separate, faithful result and is documented in the entry above. `_M`
-would make the slot smaller (169 × 266 ≈ 135 KB against 830 KB) and stays open with IWE-7's owner
-decision. Pinned by `packages/engine/test/iwdee-save-portraits.test.js`; drawn as
-`iwdee-save-game` / `iwdee-load-game`.
-
-## 2026-12-30 · IWD:EE's load screen is authored from its own art (IWDEE-LOAD-1, GTRBPCAP-1)
-
-The loading screen of IWD:EE was drawn on that game's **save/load list** art. Measured, not
-guessed: IWD:EE's `chitin.key` carries no `GUILS.CHU` at all (it has `GUILOAD.CHU`, the save/load
-list, and the EE engine paints its loading screen from `LOADBAR`/`LOADCNTR`/`LOADHINT` in `.menu`
-code), and `GUISRSVB` — the MOS the BG1:EE window uses as the loading backdrop, because in BG1:EE
-it _is_ one — is, in IWD:EE, the four-row save/load list. So `IWDEE-LOAD-1`'s borrow of BG1:EE's
-window put the wrong screen behind the bar and asked for `GTRBPCAP`, an end cap only BG1:EE ships
-(`GTRBPCAP-1`). Upstream has nothing to borrow either: `unhardcoded/iwdee/` holds only
-`gametime.2da`, so GemRB's `LoadScreen.py` finds no pack for the game and paints no loading screen.
-
-The port now authors the window (`unhardcoded/iwdee.js` → `guils.chu`, rules 11 and 25: the port
-addition is marked and its reason is here) from art IWD:EE does ship — a black 1024×768 field, the
-game's own `GTRBPBAR` (341 × 22) as the filling bar at 341,600, the hint label in `STONEBIG` at
-192,700, and an empty `GUICTRL` slot as the picture control (`CHUImporter.cpp:84–86`), which the
-profile's `staticLoadArt` leaves alone because IWD:EE ships no `GTRSK` load picture. The control
-ids stay 0/1/4, so `loadScreenControls` is unchanged. IWD:EE's own `LOADBAR`/`LOADCNTR` are not
-used: upstream's animated progressbar blits every knob at the screen origin
-(`Progressbar.cpp:62`), so a CHU cannot place those pieces, and the game's `.menu` code that can is
-outside a CHU engine.
-
-A cap-less linear bar is legal data here but upstream would dereference the null cap
-(`Progressbar.cpp:49`), so `Progressbar::DrawSelf` keeps its rule-12 warning and fires it **once per
-control** instead of once per frame — the diagnostic stays, a loading screen no longer floods the
-log (rule 21's bound on repeated logging). Pinned by
-`packages/engine/test/iwdee-load-screen.test.js` (the window's shape, its three resource names, the
-profile's control ids) and `packages/engine/test/gui-progressbar.test.js` (one line for three
-draws).
-
-## 2026-12-30 · BG2:EE's load screen gets its bar back (BG2EE-LOADBAR-1)
-
-Same family as the IWD:EE entry above, found while measuring the three EE games' loading
-screens side by side. GemRB's vendored `unhardcoded/bg2ee/guils.chu` is the classic 640×480 BG2
-window and draws its bar from BAM `COADBAR` with 200 knob steps. BG2:EE does not ship that name:
-its `chitin.key` holds `COADBAR_`, a **single 70 × 61 frame** (BG1:EE, not BG2:EE, has the
-200-frame 327 × 35 `COADBAR`). `Progressbar::DrawSelf`'s knob loop therefore had no animation and
-painted nothing, so the flagship game's loading screen showed its backdrop and its two labels and
-**no bar at all**, with `Couldn't create animationfactory for knob: COADBAR` logged on every
-window load.
-
-BG2:EE does ship the same EE kit IWD:EE has — its own `GPROGBAR` backdrop (640 × 480, the skull
-screen with a black band at rows 369–459, measured from the MOS), `GTRBPBAR` (341 × 22),
-`STONEBIG` and an empty `GUICTRL` slot. The authored window
-(`packages/engine/src/data/unhardcoded/bg2ee-load.js`, merged in `unhardcoded/index.js` the way the
-port's other corrections are) keeps the classic 640 × 480 size, backdrop and control ids
-(0 progress, 1 the caption, 2 the hint, 3 the empty picture slot) and puts a **linear** bar of
-`GTRBPBAR` in the band at 150,430. BG2:EE has no `GTRBPCAP` end cap, so the bar is cap-less and
-`Progressbar::DrawSelf` warns once per control, as in the IWD:EE entry. The vendored
-`bg2ee.js` stays byte-for-byte upstream's (`GENERATED … do not edit`); the correction lives in the
-composition, next to CREATUREART-1/DOLLART-1/HITPUFF-1/STEPCOUNT-1. Pinned by
-`packages/engine/test/bg2ee-load-screen.test.js`.
-
-## 2026-12-30 · Dialog replies picked before are dimmed (SPOKENCHOICE-1)
-
-GemRB's `GUIEnhancements` bit 128 (`GE_DIM_SPOKEN_CHOICES`, `GUIDefines.py:332`) makes a dialog
-show the replies a player already picked in a dimmed colour when the same dialog offers them again.
-The port had none of it: `GUIColors` stopped at `EMPTYCONTAINER` (26 entries), `DialogHandler` kept
-no history, and the options page had upstream's seven enhancement rows but not the eighth that
-turns the bit on — so even the option could not be reached.
-
-Ported as upstream has it: `DisplayMessage.js` gains `TA_LB_SPOKEN` at index 27 (after
-`EMPTYCONTAINER`, `count` 28 — the index is the `colors.2da` row, so the order matters and
-`DisplayMessage.h:57–58` fixes it); `DialogHandler` records each displayed reply against its
-dialog's resref when it is picked (`DialogHandler.cpp:275`), answers `SpokenChoices()` only while
-`GUIEnhancements & 128` is set (`:382–389`), and passes the tint with the option
-(`DialogOptionTint`, `:195–202`) into `TextArea::SetSelectOptions`, whose tint path already
-existed. The options page gains the eighth row and, with it, upstream's two removal branches
-(`GUIOPTExtra.py:369–377`, `:382–386`): the EE windows keep 26/27 for that row and the sweep starts at 28,
-while IWD's non-consecutive ids remove exactly 26, 33 and 36. PST's window ships only seven rows,
-so its eighth checkbox and caption (18/19) are created as upstream creates them (`GUIOPTExtra.py:323–331`); a
-row that still has no control is refused with a rule-12 log instead of throwing on the null.
-
-Pinned by `packages/engine/test/dialog-handler.test.js` (a picked reply is tinted on the next
-presentation with `GetColor(TA_LB_SPOKEN)` = index 27, and nothing is dimmed with the bit clear)
-and `packages/engine/test/r1460-guioptextra.test.js` (the eighth row owns bit 128, its caption is
-titled, and the sweep starts at 28).
-
-## 2026-12-30 · The missing-button-image line says what upstream says (IWE-4)
-
-`CHUImporter::GetButton` logs `Cannot Load Button Images, skipping control` when a CHU's button
-names a BAM the installation does not have (`CHUImporter.cpp:88–93`), and the port logged its own
-`missing BAM '<ref>'; retaining button` instead. Read again, upstream's wording overstates what it
-does: `ctrl = btn` is set before the lookup (`:44`), so the button survives and only its images are
-skipped — the port's behaviour was already identical. Only the text changes, so a diagnostic read off
-a GemRB log and one read off the port's now say the same thing, with the control's location and the
-missing ref appended as context (rule 12). The 64 IWD:EE gallery diagnostics this line accounts for
-stay: measured 2026-12-30, its `chitin.key` holds no `GUILSOP*` resource of any type while BG2:EE
-ships `GUILSOP`, so the game's own windows name art it does not have. Pinned by
-`packages/engine/test/chu-createwindow.test.js` and `packages/engine/test/gui-loadwindow.test.js`;
-the accepted-live-line list in `docs/engine/verification/known-issues.md` carries the new text.
+The entries of 2026-12-30 (the saves and load screens of IWD:EE, the load bar of BG2:EE and the dimmed replies) are archived verbatim: see
+[2026-12-30, the second half](archive/decisions/2026-12-30-second-half.md), moved out on 2027-01-01.
 
 ## 2026-12-31 · The window measure works in screen pixels, and the pictures judge only new notes (MEASURE-1)
 
@@ -407,3 +280,119 @@ found an upstream spelling mismatch and a second unbounded roller. Use
 per-table aliases from the profiles and keep the bounded arithmetic in
 one place. [Character creation](../../packages/engine-docs/mechanics/characters/character-creation.md)
 records the sources and the deviations (ORCRACE-1, ROLLBOUND-1).
+
+## 2027-01-01 — A game is an entry, a folder and a profile
+
+Owner directive: everything hard-coded for BG2:EE and BG1:EE moves to files of its own, the engine is universal,
+IWD:EE comes first and later games (IWD2 next) must be easy to add.
+
+- `boot.js` held the script lists of every game, their lookup, the calls into them and the detection: 580 lines. The
+  lists are in `GUIScripts/modules.js`, `GUIScripts/iwd2/modules.js` and `GUIScripts/pst/modules.js` now, and the code in
+  `plugins/GUIScript/ScriptModules.js`, which names no game.
+- The fonts of the message log, the title size and the smooth letters of IWD2 were questions about the game in `boot.js`.
+  They are data of the profiles (`extraFonts`, `faceSizes`, `smoothLetters`). The turning of paladins (PALTURN-1) and the
+  open log of a new game (LOGOPEN-1) are corrections with their ids. PST:EE got a small profile, since it had all of these.
+- `bg2TimeStruct` is `defaultTimeStruct` and reads the fallback of the installation registry.
+- `npm run check:games` counts the checks for a family of games outside the scripts too, and refuses an import of the
+  scripts or tables of one game. What remains in `boot.js` fills the facade that upstream's scripts read, and two checks of
+  upstream's own (the race table of BG2, `CanLevelUp`).
+- No behavior changed for any game. How to add one: [per-game corrections](../../packages/engine-docs/mechanics/runtime/per-game-corrections.md#to-add-a-game).
+
+## 2027-01-01 — Count what a game asks for, then close the gaps
+
+An opcode without a handler says so only when a player meets it, and a handler that does nothing never does. `npm run
+zones:coverage -- --game "<install>"` now reads every file of an install that can name an effect, an action, a trigger or
+an object filter, and compares them with the engine. IWD:EE lacks nothing now, BG1:EE neither; BG2:EE lacks only
+`DeathmatchPositionGlobal`, which belongs to multiplayer.
+
+- `NextTriggerObject` follows `Condition::AddTrigger` for every game, in scripts and in dialogues. Our own rule for the
+  Enhanced Editions is gone.
+- Three effects of the Enhanced Editions that upstream leaves open or reads wrongly follow IESDP and the games' tables (rule
+  25): Seven Eyes with `7EYES.2DA`, the sequencer at a place, and the unselectable creature.
+- Kept effects of `IWDOpcodes` no longer write the base, as decided for `FXOpcodes` (DRAIN-SAVES-1).
+
+## 2027-01-01 — IWD:EE speaks for itself
+
+- **Every question "is this BG2?" was read again for IWD:EE**, with the game's own texts as the judge: where its
+  dialog.tlk has the sentence, the rule that says it belongs to the game. That gave it the lock on armour in a fight, the
+  answer for a full spell book, the words of the shaman's dance and the wild mage, and the stories of its classes.
+- **The stories are a flag of the profile, not a rule for all.** CLASTEXT.2DA has the same column in BG2:EE, but its one
+  number there is a line of dialogue. BG1:EE has good ones too; it keeps what it had until someone compares it with the game.
+
+## 2027-01-01 — Pictures of the whole campaign of IWD:EE
+
+- **Twenty-two more moments of IWD:EE are drawn by the release check**: the world map, eleven places up to the last chapter,
+  Heart of Winter and Trials of the Luremaster, and ten spells as strips. The first run found a spell that stopped the
+  drawing (IWDPRO-1), which no headless test had seen.
+- **A game's own projectile wins over GemRB's stand-in in IWD:EE**, as decided for PST:EE (PSTEE-14) and for two rows of
+  BG1:EE (PRORAYS-1). BG1:EE and BG2:EE keep upstream's scorcher, whose look is approved.
+- Every text number of `strings.2da` and `wildmag.2da` was read in the three games (DMGTEXT-1, SURGETEXT-1).
+
+**What IWD:EE still lacked of BG1:EE's corrections.** The two lists were compared. IWD:EE now takes RECORDROWS-1 and FIRSTHP-1, whose texts
+and rules its files back up. It does not take IMPORT-SPARE-1: its import page has no spare button. The spells of a book page are sorted
+in every Enhanced Edition (SPELLSORT-1), so the two book scripts no longer ask for BG1:EE. The numbers of the wild surges come from the
+profile of whichever game has them; `data/installations.js` names no game for it.
+
+**The creatures of IWD:EE (IWDCREATURE-1).** Two of the new pictures showed a talking beetle. `findAvatarRow` takes the nearest row
+below a number, as upstream does, so a missing row is never an error, only another creature. The rows are now in the profile. The number and
+the art are from the animation INI files of the game, the kind of the art and the size from GemRB's table of Heart of Winter, which has the
+same bodies under other numbers. The corrections shared by the Enhanced Editions are one function, `correctArt`, and IWD:EE takes it too. The
+rows are written down and not made at the start of the game, because the INI files do not tell the kind of the art.
+
+**A pose without art (POSEART-1).** Upstream draws nothing. Its type 16 already uses the attack for spells, so the plain attack now stands
+in for the other attacks, shots and spells of every type. Other poses without art are as before.
+
+**Weapons in the hands of creatures (WEAPONART-1).** The art was in all three games, and upstream's `+` in the table was a plan that was never
+carried out. The rule is from IESDP and NearInfinity. It asks the game for the picture, so no row needs the mark.
+
+**No green first letter in the log (LOGCAP-1, owner request).** The Enhanced Editions draw their log without the window files, which still name one.
+
+**Advice in the log of IWD:EE (LOADHINT-2, owner request).** The load screen already leaves its hint in the log, so the fix is the list of hints in the
+profile, not a second writer. "Game loaded." stays for games and moments without a hint.
+
+**One line for each hit of a spell (DMGTWICE-1).** The engine ignores a damage row of `efftext.2da` in every game: the message with the amount says it.
+
+**IWD:EE begins with a party (PARTYSTART-1).** It is the first Enhanced Edition with a scripts folder of its own, `GUIScripts/iwdee/`,
+over the shared scripts. Only the two windows that no other game has are in it. What the shared scripts need to know (the script after New Game,
+the experience of the expansion, the variables) is in the profile. IWD2's `SPPartyFormation` was not reused: its windows, tables and order differ.
+
+**Two variables of the executable (EXPDOOR-1)** are set on entering any game, not only a new one, because saves of the last two days lack them.
+A value that a script has changed stays.
+
+**One place for all questions (QUITBOX-1, owner request).** A list of window numbers would be long and wrong for the next game, so the shape
+decides. It is asked where the window is built, because the host opens some windows without the scripts' service.
+
+**An item that a script takes and nobody has is no warning.** The first script of IWD:EE takes 76 items from each of six heroes, in case they were imported.
+The line is now at the debug level.
+
+## 2027-01-01 — The windows of IWD:EE, one by one
+
+**Titles in the middle of their planks (PLANK-1, owner request).** The places are data that a tool measures in the art
+(`tools/chu-planks.mjs`), not rules for a font or a page: the file is wrong by another amount in each window. The measure of a letter is asked of
+the font, because the middle of a line is not the middle of its letters. Small boxes without wood keep the place of the file.
+
+**Creation pages under the title (CGPOS-2).** In both directions the middle is that of the room a page has. Above it is the title of the overview,
+so the lower pages stand in the middle of what is left under it, and the others fill that.
+
+**Plain art behind the weapon text (SKILLROOM-1).** The frames of the skills are painted into the background. They are covered with a piece of
+the same picture, in a copy. A dark rectangle would have shown as a patch.
+
+**Chapter 0 is the prologue (PROLOGUE-1)** in BG1:EE and IWD:EE, in the words of each game. BG2:EE begins with chapter 1.
+
+**The corners in an empty slot of the priest scroll stay.** `SPELFRAM` is drawn that way in all three games.
+
+**The first settings were read again for the three Enhanced Editions (owner request).** They stay one list for all games, since the browser keeps one
+text of settings: Normal difficulty, four pauses, voices above all other sounds, no cheats and the six standard enhancements. The table of the option pages and
+`defaults.ini` agree. One thing changed: Heart of Fury Mode is a switch on its own page in IWD:EE (FURYSWITCH-1).
+
+**Hidden options have room between the gems (owner request).** Rows grew from 28 to 34 pixels, and three columns keep every list on one screen (HIDDENCOL-1).
+
+**Every picture of the check says its game first (owner request):** `bg1-`, `bg2-` or `iwdee-`. The pictures of BG2:EE had bare names, such as `dungeon`, from
+the time when there was only one game. A test holds the rule, so the next game brings its own prefix. BG2:EE's engine options got two pictures, 278 in all.
+
+**The windows of BG1:EE and BG2:EE were looked at one by one (owner request).** Their titles stand in the middle of their panels already, so only IWD:EE needs
+`planks`. BG1:EE mixed two kinds of capitals (CAPSMIX-1). Sixteen of its windows had no picture: creation, stores, level-up, maps, help. They have one now, 294 in all. The
+text of the first chapter stood behind seven older ones and is closed first.
+
+**The page of an item (owner request).** The drawing is centred by what is painted in it (ITEMART-1), and no text begins with a painted letter any more (PLAINSTART-1). In
+a shop the page covers the shop, and IWD:EE writes the name of an item in the same letters in both places.

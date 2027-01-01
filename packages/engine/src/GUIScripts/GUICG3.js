@@ -17,6 +17,7 @@ import { GEM_KEY } from "../core/GUI/EventMgr.js";
 import { getGuiDictionary } from "../core/GUI/GUIScriptInterface.js";
 import { positionCharGenWin, setPlayerStat, showChoice, slotActor } from "./CharGenCommon.js";
 import { getCommonTables } from "./CommonTables.js";
+import { showHint } from "./Descriptions.js";
 import { getKitRowName } from "./GUICommon.js";
 
 /** OnLoad (GUICG3.py:20–56) — the class/kit's permitted alignments from ALIGNMNT. */
@@ -53,7 +54,7 @@ export function onLoad(svc) {
 	// AlignmentPress (GUICG3.py:62–67) — the dictionary index becomes the IDS value.
 	const alignmentPress = () => {
 		const alignment = vars.get("Alignment");
-		textAreaControl.setText(svc.getString(aligns.queryFieldAsStrRef(alignment, 1)));
+		showHint(textAreaControl, svc.getString(aligns.queryFieldAsStrRef(alignment, 1)), svc);
 		doneButton.setDisabled(false);
 		vars.set("Alignment", aligns.queryFieldSigned(alignment, 3));
 	};
@@ -78,7 +79,7 @@ export function onLoad(svc) {
 	backButton.setHotKey(GEM_KEY.ESCAPE, 0, false); // MakeEscape
 	doneButton.setText(svc.getString(11973));
 	doneButton.setHotKey(GEM_KEY.RETURN, 0, false); // MakeDefault
-	textAreaControl.setText(svc.getString(9602));
+	showHint(textAreaControl, svc.getString(9602), svc);
 
 	// NextPress (GUICG3.py:72–81).
 	doneButton.setAction(ControlAction.Click, () => {

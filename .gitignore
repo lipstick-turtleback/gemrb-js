@@ -3,6 +3,8 @@
 /_refs_/*
 !/_refs_/gemrb-master.zip
 /_screenshots_/
+# The publisher's manuals, and the package of tests from them until it is finished
+/_manual-tests_/
 # Reference screenshots are committed under descriptive names only (AGENTS.md rule 2)
 /tests/pictures/originals/**/ss_*
 /games/

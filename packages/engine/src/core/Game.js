@@ -25,7 +25,7 @@ import { GA, IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
 import { HCStrings } from "../includes/strrefs.js";
 import { AREA_TYPE } from "./../plugins/AREImporter/AREFormat.js";
-import { bg2TimeStruct, distance, ScriptableType } from "./Core.js";
+import { defaultTimeStruct, distance, ScriptableType } from "./Core.js";
 import { FT, GUIColors, isInvalidStrRef } from "./DisplayMessage.js";
 import { moveBetweenAreasCore } from "./GameScript/GSUtils.js";
 import { DF_FREEZE_SCRIPTS, DF_IN_CONTAINER, DF_IN_DIALOG } from "./GUI/GameControlDefs.js";
@@ -257,7 +257,7 @@ export class Game extends Scriptable {
 		this.npclevels = []; // Game.h:222 — vector<vector<ResRef>> npclevels
 		this.zoomLevel = 100; // Game.h:264 — ee-style zoom (100 = default)
 		this.hofMode = false; // Game.h:286 — HOFMode (read by Actor/Map spawn logic)
-		this.time = services.time ?? bg2TimeStruct();
+		this.time = services.time ?? defaultTimeStruct();
 		this.journal = new Journal(this, {
 			...services.journalOptions,
 			hasFeature: this.svc().hasFeature,

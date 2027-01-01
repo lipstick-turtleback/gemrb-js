@@ -10,19 +10,19 @@ export const SETS = ["windows", "gameplay", "spells", "bg1", "iwdee"];
 
 /** A few that touch every part of the drawing, for a look before a commit (`npm run release:check -- --short`). */
 export const SHORT = [
-	"menu-soa", // the start menu
-	"record", // letters, and a paperdoll in its colors
-	"inventory",
-	"mage-book",
-	"customize-script", // a list with a scroll bar
-	"area-map",
-	"promenade-day",
-	"zoomed-in",
-	"docks-night", // water, and the colors of the night
-	"umar-hills", // creatures behind trees and roofs, and fog
-	"dialog-red-dragon",
-	"cast-fireball", // projectiles, light, and what blends
-	"fight-7",
+	"bg2-menu-soa", // the start menu
+	"bg2-record", // letters, and a paperdoll in its colors
+	"bg2-inventory",
+	"bg2-mage-book",
+	"bg2-customize-script", // a list with a scroll bar
+	"bg2-area-map",
+	"bg2-promenade-day",
+	"bg2-zoomed-in",
+	"bg2-docks-night", // water, and the colors of the night
+	"bg2-umar-hills", // creatures behind trees and roofs, and fog
+	"bg2-dialog-red-dragon",
+	"bg2-cast-fireball", // projectiles, light, and what blends
+	"bg2-fight-7",
 ];
 
 export const SCENES = [...BG2EE, ...BG1EE, ...IWDEE];

@@ -1,0 +1,92 @@
+{
+	"id": "bg1-sod-clearing",
+	"set": "bg1",
+	"title": "Siege of Dragonspear: a clearing, trees and a ruin",
+	"game": "bg1",
+	"save": "sod-clearing",
+	"recipe": {
+		"id": "sod-clearing",
+		"about": "Siege of Dragonspear: a clearing, trees and a ruin",
+		"area": "BD1000",
+		"at": [1500, 2500],
+		"quiet": true,
+		"party": ["Brogan", "Aelis", "Selune", "Pip", "Fenwick"],
+		"campaign": "sod"
+	},
+	"frame": [1366, 768],
+	"steps": [
+		{
+			"run": "(g) => g.explore()"
+		},
+		{
+			"mouse": [1272, 745]
+		},
+		{
+			"play": 3000
+		}
+	],
+	"windows": [1, 0, 3, 12],
+	"issues": [
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 8,
+			"type": "Button",
+			"frame": {
+				"x": 1295,
+				"y": 0,
+				"w": 67,
+				"h": 16
+			},
+			"art": {
+				"w": 64,
+				"h": 14
+			}
+		},
+		{
+			"window": "GUIW10 0",
+			"kind": "picture and frame differ",
+			"id": 10,
+			"type": "Button",
+			"frame": {
+				"x": 5,
+				"y": 0,
+				"w": 67,
+				"h": 16
+			},
+			"art": {
+				"w": 64,
+				"h": 14
+			}
+		}
+	],
+	"log": [
+		"warning: [resource:ResourceManager] Couldn't find PRO 'STRMVENG'.",
+		"warning: [resource:ResourceManager] Couldn't find PRO 'TRAPSPIK'.",
+		"warning: [resource:ResourceManager] Couldn't find PRO 'TRAPBOOM'.",
+		"warning: [resource:ResourceManager] Couldn't find PRO 'SPENBLD'.",
+		"warning: [resource:ResourceManager] Couldn't find PRO '_UNUSED_'.",
+		"warning: [resource:ResourceManager] Couldn't find MOS 'BD1000'.",
+		"error: [resource:WEDImporter] Found door without WED entry! (×2)",
+		"warning: [resource:ResourceManager] Couldn't find BCS 'BDTHAIRD.BCS'.",
+		"warning: [script:GameScript] Script file \"BDTHAIRD\" not found",
+		"warning: [resource:ResourceManager] Couldn't find BCS 'BDRAYPHU.BCS'.",
+		"warning: [script:GameScript] Script file \"BDRAYPHU\" not found",
+		"warning: [resource:ResourceManager] Couldn't find BCS 'BDALLY1.BCS'.",
+		"warning: [script:GameScript] Script file \"BDALLY1\" not found",
+		"warning: [gui:GUI] OrderRelativeTo refused: 0 or 0 not an open window",
+		"warning: [resource:ResourceManager] Couldn't find BCS 'D_SDD117.BCS'.",
+		"warning: [script:GameScript] Script file \"d_sdd117\" not found (×5)",
+		"error: [script:Script] Cutscene d_sdd117 is not loaded (×5)",
+		"warning: [resource:ResourceManager] Couldn't find MOS 'BD0103'.",
+		"warning: [resource:ResourceManager] Couldn't find 'ARM_04G'... Tried ARM_04G.acm ARM_04G.wav ARM_04G.ogg (×2)",
+		"warning: [resource:ResourceManager] Couldn't find 'ARM_04H'... Tried ARM_04H.acm ARM_04H.wav ARM_04H.ogg (×2)",
+		"warning: [script:GameScript] spawnptdeactivate(o:object*): target Object: Wolves01",
+		"warning: [script:GameScript] spawnptdeactivate(o:object*): target Object: Worgs",
+		"warning: [script:GameScript] spawnptdeactivate(o:object*): target Object: Spiders01",
+		"warning: [script:GameScript] spawnptdeactivate(o:object*): target Object: Spiders02",
+		"warning: [script:GameScript] spawnptdeactivate(o:object*): target Object: Wolves02",
+		"warning: [script:GameScript] spawnptdeactivate(o:object*): target Object: Bears01",
+		"warning: [script:GameScript] spawnptdeactivate(o:object*): target Object: Bears02"
+	]
+}

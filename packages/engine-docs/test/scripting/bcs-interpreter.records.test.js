@@ -75,20 +75,8 @@ test("a trigger id is masked with 0x3fff, and 300+ is dropped before the flags t
 	assert.equal(condition.triggers[0].flags & 0x10, 0x10, "TF_PRECOMPILED");
 });
 
-test("NextTriggerObject applies to the next trigger; a second one in a row becomes a trigger", () => {
-	const [single] = read(
-		bcs({
-			triggers: [
-				trigger('16608 0 0 0 0 "" "" OB', object("first")),
-				trigger('16419 0 0 0 0 "" "" OB'),
-			],
-		}),
-		{ nextTriggerObjectID: 224 },
-	).responseBlocks;
-	assert.equal(single.condition.triggers.length, 1, "the override line is not a trigger itself");
-	assert.equal(single.condition.triggers[0].objectParameter.objectName, "first");
-
-	const [double] = read(
+test("NextTriggerObject names who evaluates the next trigger; the last of several wins", () => {
+	const [block] = read(
 		bcs({
 			triggers: [
 				trigger('16608 0 0 0 0 "" "" OB', object("first")),
@@ -96,17 +84,18 @@ test("NextTriggerObject applies to the next trigger; a second one in a row becom
 				trigger('16419 0 0 0 0 "" "" OB'),
 			],
 		}),
-		{ nextTriggerObjectID: 224 },
+		// 16608 & 0x3fff = 224 (NextTriggerObject), 16419 & 0x3fff = 35
+		{ triggerFlags: { 224: 32 } },
 	).responseBlocks;
-	// 16608 & 0x3fff = 224 (NextTriggerObject), 16419 & 0x3fff = 35
 	assert.deepEqual(
-		double.condition.triggers.map((t) => t.triggerID),
-		[224, 35],
-		"the second override became a real trigger and swallowed the pending selector",
+		block.condition.triggers.map((t) => [
+			t.triggerID,
+			t.senderObject?.objectName,
+			t.objectParameter,
+		]),
+		[[35, "second", null]],
+		"the marker is no trigger itself, and the next one keeps its own object",
 	);
-	assert.equal(double.condition.triggers[0].objectParameter.objectName, "first");
-	// ... so the ordinary trigger behind it does NOT inherit the second selector
-	assert.equal(double.condition.triggers[1].objectParameter, null);
 });
 
 test("weights saturate at 8 bits and actions need `AC` right after the weight", () => {

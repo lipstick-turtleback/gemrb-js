@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Point } from "@gemrb-js/formats/core/Region.js";
-import { bg2TimeStruct } from "../src/core/Core.js";
+import { defaultTimeStruct } from "../src/core/Core.js";
 import { CF, IniSpawn, SpawnEntry } from "../src/core/IniSpawn.js";
 
 function makeSpawn(services = {}) {
@@ -81,7 +81,7 @@ test("gameTime 0 never trips the interval gate (IniSpawn.cpp:794–796)", () => 
 });
 
 test("the TimeOfDay mask gates each critter (Core.cpp:255–262 Schedule)", () => {
-	const timeStruct = bg2TimeStruct();
+	const timeStruct = defaultTimeStruct();
 	const { spawn, spawned } = makeSpawn({ timeStruct });
 	// Schedule reads event.lastSpawndate, not the current gameTime (:802): the mask
 	// asks "did the last spawn fall in one of the allowed hours?".

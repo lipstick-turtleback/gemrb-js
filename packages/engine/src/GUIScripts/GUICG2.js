@@ -12,13 +12,15 @@ import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { Point } from "@gemrb-js/formats/core/Region.js";
 import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
-import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
+import { ButtonFlags, ButtonImage, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { GEM_KEY } from "../core/GUI/EventMgr.js";
 import { getGuiDictionary } from "../core/GUI/GUIScriptInterface.js";
+import { gameProfile } from "../games/index.js";
 import { setSprites } from "../plugins/GUIScript/GUIScript.js";
 import { positionCharGenWin, setPlayerStat, showChoice, slotActor } from "./CharGenCommon.js";
 import { getCommonTables } from "./CommonTables.js";
+import { showHint } from "./Descriptions.js";
 import { hasCA, isAnyEE, isBGT, isBlackPits, isTOB } from "./GameCheck.js";
 import { createButton } from "./GUIClasses.js";
 import { getClassRowName, getRaceRowName, isMultiClassed } from "./GUICommon.js";
@@ -81,12 +83,19 @@ export function onLoad(svc) {
 				// Shaman under Barbarian. Deriving the slot from the previous (already shifted)
 				// button gives upstream's exact numbers on BG2:EE and the free slot on IWD:EE;
 				// without a previous button the literal stays.
-				const prev = classWindow.getControl(classControlId(j - 1))?.frame;
+				const above = classWindow.getControl(classControlId(j - 1));
+				const prev = above?.frame;
 				const [x, y, w, h] = prev
 					? [prev.x, prev.y + prev.h + 1, prev.w, prev.h]
 					: [22, 416, 340, 32];
 				button = createButton(classWindow, j + 7, x, y, w, h, svc);
-				setSprites(svc, button, "guichlng", 0, 0, 1, 2, 3);
+				// Port deviation (rule 25; SHAMANPLATE-1): upstream gives it GUICHLNG (GUICG2.py:47), which is
+				// the plate of this page in BG2:EE only. The button above has the right one in every game.
+				const plate = above?.buttonImages;
+				if (plate?.[ButtonImage.Unpressed])
+					for (const type of ["Unpressed", "Pressed", "Selected", "Disabled"])
+						button.setImage(ButtonImage[type], plate[ButtonImage[type]]);
+				else setSprites(svc, button, "guichlng", 0, 0, 1, 2, 3);
 				// Port deviation (rule 25; SHAMAN-1): the window file gives its buttons capitals
 				// (CHUImporter.cpp:76); upstream forgets them on the button it adds.
 				button.setFlags(ButtonFlags.PICTURE | ButtonFlags.CAPS, BitOp.OR);
@@ -152,10 +161,14 @@ export function onLoad(svc) {
 
 	const className = getClassRowName((vars.get("Class") ?? 0) - 1, "index", tables);
 	if (className === "") {
-		textAreaControl.setText(svc.getString(17242));
+		showHint(textAreaControl, svc.getString(17242), svc);
 		doneButton.setDisabled(true);
 	} else {
-		textAreaControl.setText(svc.getString(ClassText.queryFieldAsStrRef(className, "DESCSTR")));
+		showHint(
+			textAreaControl,
+			svc.getString(ClassText.queryFieldAsStrRef(className, "DESCSTR")),
+			svc,
+		);
 		doneButton.setDisabled(false);
 	}
 
@@ -226,6 +239,13 @@ export function setClass(pc, svc) {
 		const start = svc.loadTable?.("startare") ?? svc.gameData?.loadTable?.("startare", true);
 		if (start) setPlayerStat(svc, pc, IE.IE_XP, start.queryFieldSigned("START_XP", "VALUE"));
 		else Log(LogLevel.ERROR, "GUICG2", "SetClass: the campaign's start table is missing");
+	} else if (gameProfile(svc).expansionXP && svc.getVar?.("PlayMode") === 2) {
+		// Port addition (PARTYSTART-1): a party of the expansion begins with the experience of STARTARE.2DA.
+		const start = svc.loadTable?.("startare") ?? svc.gameData?.loadTable?.("startare", true);
+		const xp = start?.queryFieldSigned(gameProfile(svc).expansionXP, "VALUE");
+		if (xp > 0) setPlayerStat(svc, pc, IE.IE_XP, xp);
+		else
+			Log(LogLevel.ERROR, "GUICG2", "SetClass: startare has no {}", gameProfile(svc).expansionXP);
 	} else if (isBGT(gameCheck, "bg1")) {
 		// not tutorial (=soa->bg1, tob would be caught before)
 		setPlayerStat(svc, pc, IE.IE_XP, 0);

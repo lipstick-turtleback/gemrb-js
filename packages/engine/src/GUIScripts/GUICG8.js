@@ -17,6 +17,7 @@ import { GEM_KEY } from "../core/GUI/EventMgr.js";
 import { getWindow } from "../core/GUI/GUIScriptInterface.js";
 import { positionCharGenWin, setPlayerStat, showChoice, slotActor } from "./CharGenCommon.js";
 import { getCommonTables } from "./CommonTables.js";
+import { showHint } from "./Descriptions.js";
 
 /** OnLoad (GUICG8.py:18–59) — populate the authored race choices and wire navigation. */
 export function openRaceWindow(pc, services) {
@@ -73,7 +74,7 @@ export function openRaceWindow(pc, services) {
 		// the Done enable are left for the handler.
 		button.setAction(ControlAction.Click, () => {
 			const desc = races.queryFieldAsStrRef(i, "DESCSTR");
-			window.getControl(12)?.setText(getString(desc));
+			showHint(window.getControl(12), getString(desc), services);
 			window.getControl(0)?.setState(ButtonState.UNPRESSED);
 		});
 		// SetVarAssoc("Race", i-2) (:41–43) → Control::BindDictVariable
@@ -116,7 +117,7 @@ export function openRaceWindow(pc, services) {
 		setPlayerStat(services, pc, IE.IE_RACE, raceId); // SetPlayerStat (GUICG8.py:81)
 		setNextScript("CharGen3");
 	});
-	textArea.setText(getString(17237));
+	showHint(textArea, getString(17237), services);
 	window.focus();
 	return { window, selection: { raceCount, buttons } };
 }

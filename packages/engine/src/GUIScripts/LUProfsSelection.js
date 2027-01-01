@@ -20,6 +20,7 @@ import { applyNamedEffect, setSprites } from "../plugins/GUIScript/GUIScript.js"
 import { positionCharGenWin, setPlayerStat } from "./CharGenCommon.js";
 import { getCommonTables } from "./CommonTables.js";
 import { addScrollbarProxy, alignPointRows } from "./CommonWindow.js";
+import { showHint } from "./Descriptions.js";
 import { isAnyEE, isBG1, isBG2, isIWD1, usesBG2GUI } from "./GameCheck.js";
 import {
 	getClassRowName,
@@ -329,7 +330,11 @@ export function setupProfsWindow(
 			title: 0x10000000 + TITLES[proftype],
 			sum: 0x10000000 + offsets.sum,
 			scrollbar: offsets.scrollbar,
-			shift: proftype === LUPROFS_TYPE_LEVELUP ? gameProfile(svc).levelUpShift : 0,
+			shift:
+				{
+					[LUPROFS_TYPE_LEVELUP]: gameProfile(svc).levelUpShift,
+					[LUPROFS_TYPE_DUALCLASS]: gameProfile(svc).dualClassShift,
+				}[proftype] ?? null,
 			barMiddle:
 				{
 					[LUPROFS_TYPE_LEVELUP]: gameProfile(svc).barMiddles?.levelUp,
@@ -340,7 +345,7 @@ export function setupProfsWindow(
 	// Every chargen and dual-class arm opens with 9588 (LUProfsSelection.py:125–161); the port
 	// gave it to the classic dual-class pages only, so BG2's had an empty text box (DUALHINT-1).
 	if (proftype === LUPROFS_TYPE_CHARGEN || proftype === LUPROFS_TYPE_DUALCLASS) {
-		window.getControl(offsets.textarea)?.setText(getString(textRef(svc, 9588)));
+		showHint(window.getControl(offsets.textarea), getString(textRef(svc, 9588)), svc);
 	}
 	// LUProfsSelection.py:176–188,228–241 — a pending class switch
 	// supplies classid. Once switched, use the active class for rate and caps.
@@ -450,7 +455,7 @@ export function setupProfsWindow(
 		if (offsets.press !== -1) {
 			window.getControl(offsets.press + i)?.setAction(ControlAction.Click, () => {
 				const r = rows[topIndex + i];
-				if (r?.valid) area?.setText(getString(r.desc));
+				if (r?.valid) showHint(area, getString(r.desc), svc);
 			});
 		}
 		const controls = rowControls(offsets, i);
@@ -459,7 +464,7 @@ export function setupProfsWindow(
 		plus?.setAction(ControlAction.Click, () => {
 			// ProfsLeftPress (:399–427): description first, then spend.
 			const r = rows[topIndex + i];
-			if (r?.valid) area?.setText(getString(r.desc));
+			if (r?.valid) showHint(area, getString(r.desc), svc);
 			if (pointsLeft === 0) return;
 			if (!r || !r.valid || r.current >= r.max) return;
 			r.current++;
@@ -471,7 +476,7 @@ export function setupProfsWindow(
 		minus?.setAction(ControlAction.Click, () => {
 			// ProfsRightPress (:381–397): description first, then refund to base.
 			const r = rows[topIndex + i];
-			if (r?.valid) area?.setText(getString(r.desc));
+			if (r?.valid) showHint(area, getString(r.desc), svc);
 			if (!r || r.current <= 0 || r.current <= r.base) return;
 			r.current--;
 			pointsLeft++;
@@ -543,7 +548,7 @@ export function setupProfsWindow(
 		describeIn(other) {
 			area = other;
 			const start = rows.slice(topIndex).find((r) => r.valid && r.max > 0);
-			if (start) area.setText(getString(start.desc));
+			if (start) showHint(area, getString(start.desc), svc);
 		},
 	};
 }

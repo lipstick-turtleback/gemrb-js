@@ -791,7 +791,13 @@ test("BG2:EE stock GUIINV opens behind the top-window law and pauses the game", 
 		swordInfo.getControl(0x10000000).text,
 		eng.getString(swordResource.getItemName(true)),
 	);
-	assert.equal(swordInfo.getControl(5).queryText(), eng.getString(swordResource.getItemDesc(true)));
+	// DESCTEXT-1: a requirement stands on the line of its heading, and nothing else of the text changes
+	const words = (text) => text.split(/\s+/).join(" ");
+	assert.match(swordInfo.getControl(5).queryText(), /^Requires: 11 Strength$/m);
+	assert.equal(
+		words(swordInfo.getControl(5).queryText()),
+		words(eng.getString(swordResource.getItemDesc(true))),
+	);
 	assert.equal(swordInfo.getControl(0x1000000b).text, "");
 	assert.equal(swordInfo.getControl(8).supportsAction(ControlAction.Click), false);
 	pressKey(GEM_KEY.RETURN);

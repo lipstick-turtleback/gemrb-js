@@ -80,7 +80,7 @@ import {
 	STAT_SET_PCF,
 	STAT_SUB,
 } from "../../core/EffectQueue.js";
-import { SevenEyes } from "../../core/GameData.js";
+import { SELECT_QUIET } from "../../core/Game.js";
 import {
 	ENEMY_SEES_ORIGIN,
 	getNearestEnemyOf,
@@ -108,8 +108,10 @@ import {
 	TEF_PROCESSED_EFFECTS,
 	TRIGGER,
 	TriggerEntry,
+	UNSELECTABLE,
 } from "../../core/Scriptable/Scriptable.js";
 import { IE_VVC, P_HOLD } from "../../core/ScriptedAnimation.js";
+import { eyesLeft, spendEye } from "../../core/SevenEyes.js";
 import {
 	HS_DEPLETE,
 	IE_IWD2_SPELL_BARD,
@@ -508,9 +510,7 @@ function fxPoisonResistance(_owner, target, fx, ctx) {
  */
 function eyeOfFortitude(target, ctx) {
 	if (!target.extstateGet(IE.EXTSTATE_EYE_FORT)) return false;
-	target.fxqueue.removeAllEffects(ctx.resolveEffect("EyeOfFortitude"));
-	target.spellbook.removeSpell(SevenEyes[OpcodeParams.EYE_FORT]);
-	target.setBaseBit(IE.IE_EXTSTATE_ID, IE.EXTSTATE_EYE_FORT, false);
+	spendEye(target, OpcodeParams.EYE_FORT);
 	return true;
 }
 
@@ -973,9 +973,7 @@ function fxSetDiseased(owner, target, fx, ctx) {
 // eyeOfFortitude. Returns true → the caller ABORTs.
 function eyeOfVenom(target, ctx) {
 	if (!target.extstateGet(IE.EXTSTATE_EYE_VENOM)) return false;
-	target.fxqueue.removeAllEffects(ctx.resolveEffect("EyeOfVenom"));
-	target.spellbook.removeSpell(SevenEyes[OpcodeParams.EYE_VENOM]);
-	target.setBaseBit(IE.IE_EXTSTATE_ID, IE.EXTSTATE_EYE_VENOM, false);
+	spendEye(target, OpcodeParams.EYE_VENOM);
 	return true;
 }
 
@@ -1679,9 +1677,7 @@ function fxCureDead(owner, target, fx, ctx) {
 // damage-type switch, eye-of-the-spirit / death-ward guards, then Damage + Die.
 function fxDeath(_o, target, fx, ctx) {
 	if (target.extstateGet(IE.EXTSTATE_EYE_SPIRIT)) {
-		target.fxqueue.removeAllEffects(ctx.resolveEffect("EyeOfTheSpirit"));
-		target.spellbook.removeSpell(SevenEyes[OpcodeParams.EYE_SPIRIT]);
-		target.setBaseBit(IE.IE_EXTSTATE_ID, IE.EXTSTATE_EYE_SPIRIT, false);
+		spendEye(target, OpcodeParams.EYE_SPIRIT);
 		return FX_RESULT.ABORT;
 	}
 	// iwd2 death magic (Death2) is blocked by an active death ward
@@ -1750,9 +1746,7 @@ function fxDeath(_o, target, fx, ctx) {
 function fxPowerWordKill(owner, target, fx, ctx) {
 	let limit = 60;
 	if (target.extstateGet(IE.EXTSTATE_EYE_SPIRIT)) {
-		target.fxqueue.removeAllEffects(ctx.resolveEffect("EyeOfTheSpirit"));
-		target.spellbook.removeSpell(SevenEyes[OpcodeParams.EYE_SPIRIT]);
-		target.setBaseBit(IE.IE_EXTSTATE_ID, IE.EXTSTATE_EYE_SPIRIT, false);
+		spendEye(target, OpcodeParams.EYE_SPIRIT);
 		return FX_RESULT.ABORT;
 	}
 	if (fx.Parameter1) limit = fx.Parameter1;
@@ -1856,9 +1850,7 @@ function fxSetCharmed(owner, target, fx, ctx) {
 	if (fx.Parameter1 && target.getStat(IE.IE_GENERAL) !== fx.Parameter1)
 		return FX_RESULT.NOT_APPLIED;
 	if (target.extstateGet(IE.EXTSTATE_EYE_MIND)) {
-		target.fxqueue.removeAllEffects(ctx.resolveEffect("EyeOfTheMind"));
-		target.spellbook.removeSpell(SevenEyes[OpcodeParams.EYE_MIND]);
-		target.setBaseBit(IE.IE_EXTSTATE_ID, IE.EXTSTATE_EYE_MIND, false);
+		spendEye(target, OpcodeParams.EYE_MIND);
 		return FX_RESULT.ABORT;
 	}
 	// suppress all but the newest charm effect on the queue
@@ -3339,10 +3331,7 @@ function fxSetBerserk(_o, target, fx, ctx) {
 // petrification leaves the party and can end the game.
 function fxSetPetrified(_o, target, _fx, ctx) {
 	if (target.extstateGet(IE.EXTSTATE_EYE_STONE)) {
-		// fx_eye_stone_ref = { "EyeOfStone", -1 } (FXOpcodes.cpp:839); "EyeOfTheStone" never resolved
-		target.fxqueue.removeAllEffects(ctx.resolveEffect("EyeOfStone"));
-		target.spellbook.removeSpell(SevenEyes[OpcodeParams.EYE_STONE]);
-		target.setBaseBit(IE.IE_EXTSTATE_ID, IE.EXTSTATE_EYE_STONE, false);
+		spendEye(target, OpcodeParams.EYE_STONE);
 		return FX_RESULT.ABORT;
 	}
 	target.baseStateSet(IE.STATE_PETRIFIED);
@@ -3477,9 +3466,7 @@ function fxMagicalRest(_o, target, _fx, ctx) {
 function fxSetPanic(owner, target, fx, ctx) {
 	if (target.hasSpellState(OpcodeParams.SS_BLOODRAGE)) return FX_RESULT.NOT_APPLIED;
 	if (target.extstateGet(IE.EXTSTATE_EYE_MIND)) {
-		target.fxqueue.removeAllEffects(ctx.resolveEffect("EyeOfTheMind"));
-		target.spellbook.removeSpell(SevenEyes[OpcodeParams.EYE_MIND]);
-		target.setBaseBit(IE.IE_EXTSTATE_ID, IE.EXTSTATE_EYE_MIND, false);
+		spendEye(target, OpcodeParams.EYE_MIND);
 		return FX_RESULT.ABORT;
 	}
 	if (fx.TimingMode === FX_DURATION.INSTANT_PERMANENT) target.baseStateSet(IE.STATE_PANIC);
@@ -4026,22 +4013,59 @@ function fxAddEffectsList(owner, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_activate_spell_sequencer (op 0x102, FXOpcodes.cpp:7231) — cast the 1-4
-// stored spells then expire the sequencer store effect.
-function fxActivateSpellSequencer(owner, target, fx) {
+// The stored spells of a sequencer, cast by its owner, which then is used up (FXOpcodes.cpp:7231–7257).
+// Port deviation (rule 25; SEQUENCER-1): upstream takes the first sequencer of the queue. The effect names the one it
+// belongs to (IESDP op 258: "with a matching resource"), so a Minor Sequencer no longer fires the Spell Sequencer.
+function releaseSequencer(owner, fx, cast) {
 	if (owner?.Type !== ScriptableType.ST_ACTOR) return FX_RESULT.NOT_APPLIED;
-	const sequencer = owner.fxqueue.hasEffect("Sequencer:Store");
-	if (!sequencer) return FX_RESULT.NOT_APPLIED;
+	const sequencer = fx.Resource
+		? owner.fxqueue.hasEffectWithSource("Sequencer:Store", fx.Resource)
+		: owner.fxqueue.hasEffect("Sequencer:Store");
+	if (!sequencer) {
+		log(LogLevel.WARNING, "FXOpcodes", "{}: no sequencer {} to release", fx.SourceRef, fx.Resource);
+		return FX_RESULT.NOT_APPLIED;
+	}
 	for (const res of [
 		sequencer.Resource,
 		sequencer.Resource2,
 		sequencer.Resource3,
 		sequencer.Resource4,
 	]) {
-		owner.directlyCastSpell(target, res, fx.CasterLevel, false, false);
+		if (res) cast(res);
 	}
 	sequencer.TimingMode = FX_DURATION.JUST_EXPIRED;
 	return FX_RESULT.NOT_APPLIED;
+}
+
+// Port addition (rule 25; UNSELECT-1): op 0x16d of the Enhanced Editions, which upstream leaves open. It holds the timer
+// of the action MakeUnselectable (Actions.cpp:3805–3821) up for as long as the effect lasts. Parameter2: the creature
+// keeps its scripts. Special: its circle keeps its usual color. Parameter1 (dialogue) is not done: BG1:EE and BG2:EE
+// read it in opposite ways (IESDP op 365).
+function fxMakeUnselectable(_o, target, fx, ctx) {
+	target.UnselectableTimer = Math.max(target.UnselectableTimer, 2);
+	target.UnselectableType =
+		(fx.Parameter2 ? UNSELECTABLE.WITH_SCRIPTS : 0) |
+		(fx.IsVariable ? UNSELECTABLE.PLAIN_CIRCLE : 0);
+	if (fx.FirstApply) {
+		(ctx.game ?? target.services.game)?.selectActor?.(target, false, SELECT_QUIET);
+		target.setCircleSize();
+	}
+	return FX_RESULT.APPLIED;
+}
+
+// fx_activate_spell_sequencer (op 0x102, FXOpcodes.cpp:7231): at a creature.
+function fxActivateSpellSequencer(owner, target, fx) {
+	return releaseSequencer(owner, fx, (res) =>
+		owner.directlyCastSpell(target, res, fx.CasterLevel, false, false),
+	);
+}
+
+// Port addition (rule 25; SEQUENCER-1): op 0x104 of the Enhanced Editions releases a sequencer at a place. Upstream
+// keeps the crash of BG2 under this number.
+function fxActivateSpellSequencerPoint(owner, _target, fx) {
+	return releaseSequencer(owner, fx, (res) =>
+		owner.directlyCastSpellPoint(fx.Pos, res, fx.CasterLevel, false, false),
+	);
 }
 
 // fx_remove_projectile (op 0x111, FXOpcodes.cpp:7500) — clean up projectiles in
@@ -4289,13 +4313,41 @@ function fxDimensionDoor(owner, target, fx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_seven_eyes (op 0x14f, FXOpcodes.cpp:8554) — the eye spell state + extstate
-// bit; learns the eye spell on first apply.
+// fx_seven_eyes (op 0x14f, FXOpcodes.cpp:8554): one eye of the Enhanced Editions. Parameter1 is its spell
+// state, Parameter2 its row of 7EYES.2DA, the resource the spell it grants.
+// Port deviation (rule 25; SEVENEYES-1): upstream shifts the bit by `special`, which is the group of the picture
+// and always 0, and writes it into the base, where it outlives the effect. See core/SevenEyes.js.
 function fxSevenEyes(_o, target, fx) {
 	if (target.setSpellState(fx.Parameter1)) return FX_RESULT.APPLIED;
-	// ees may not set the extstate bits, but our drawing is tied to it
-	target.setBaseBit(IE.IE_EXTSTATE_ID, IE.EXTSTATE_EYE_MIND << fx.IsVariable, true);
-	if (fx.FirstApply) target.learnSpell(fx.Resource, LS_MEMO);
+	if (fx.Parameter2 <= OpcodeParams.EYE_STONE)
+		target.extstateSet(IE.EXTSTATE_EYE_MIND << fx.Parameter2);
+	if (fx.FirstApply && fx.Resource) {
+		target.learnSpell(fx.Resource, LS_MEMO);
+		fx.Parameter3 = 1; // EffectQueue.cleanup takes it back with the eye
+	}
+	return FX_RESULT.APPLIED;
+}
+
+// Port addition (rule 25; SEVENEYES-1): op 0x150, which upstream leaves open. The ring of eyes around the head is two
+// pictures, behind and in front, with a letter for how many eyes are left: #7EYES1G and #7EYES2G show all seven.
+// Parameter1 is the number to begin with, Parameter2 the group of eyes that it counts.
+function fxDisplayEyesOverlay(_o, target, fx, ctx) {
+	const left = Math.min(fx.Parameter1, eyesLeft(target, fx.Parameter2, ctx));
+	if (left < 1) return FX_RESULT.NOT_APPLIED;
+	const letter = String.fromCharCode(64 + left);
+	for (const side of ["1", "2"]) {
+		const name = `${fx.Resource}${side}${letter}`;
+		const cells = target.getVVCCells?.(name) ?? [];
+		for (const cell of cells) cell.active = true;
+		if (cells.length) continue;
+		const picture = ctx.gameData?.getScriptedAnimation(name, false);
+		if (!picture) {
+			log(LogLevel.WARNING, "FXOpcodes", "DisplayEyesOverlay: no picture {}", name);
+			continue;
+		}
+		picture.setEffectOwned(true);
+		target.addVVCell(picture);
+	}
 	return FX_RESULT.APPLIED;
 }
 
@@ -6405,6 +6457,7 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("ApplyEffectCurse", wrap(fxApplyEffectCurse), 0),
 		makeEffectDesc("ApplyEffectRepeat", wrap(fxApplyEffectRepeat), 0),
 		makeEffectDesc("ApplyEffectsList", wrap(fxAddEffectsList), 0),
+		makeEffectDesc("Sequencer:ActivatePoint", wrap(fxActivateSpellSequencerPoint), 0),
 		makeEffectDesc(
 			"Sequencer:Activate",
 			wrap(fxActivateSpellSequencer),
@@ -6464,11 +6517,11 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc("Usability:ItemUsability", wrap(fxItemUsability), EFFECT_FLAGS.NO_LEVEL_CHECK),
 		makeEffectDesc("ModalStateCheck", wrap(fxModalStateCheck), 0),
 		makeEffectDesc("FindTraps", wrap(fxFindTraps), 0),
-		makeEffectDesc("*Crash*", wrap(fxCrash), EFFECT_FLAGS.NO_ACTOR),
-		makeEffectDesc("MakeUnselectable", wrap(fxCrash), 0),
-		makeEffectDesc("Spell:ApplySpellOnMove", wrap(fxCrash), 0),
-		makeEffectDesc("DisplayEyesOverlay", wrap(fxCrash), 0),
-		makeEffectDesc("Unknown", wrap(fxUnknown), EFFECT_FLAGS.NO_ACTOR),
+		makeEffectDesc("*Crash*", fxCrash, EFFECT_FLAGS.NO_ACTOR),
+		makeEffectDesc("MakeUnselectable", wrap(fxMakeUnselectable), 0),
+		makeEffectDesc("Spell:ApplySpellOnMove", fxCrash, 0),
+		makeEffectDesc("DisplayEyesOverlay", wrap(fxDisplayEyesOverlay), 0),
+		makeEffectDesc("Unknown", fxUnknown, EFFECT_FLAGS.NO_ACTOR),
 		makeEffectDesc("Item:CreateDays", wrap(fxCreateItemDays), 0),
 		makeEffectDesc("Item:CreateMagic", wrap(fxCreateMagicItem), 0),
 		makeEffectDesc("Item:CreateInSlot", wrap(fxCreateItemInSlot), 0),

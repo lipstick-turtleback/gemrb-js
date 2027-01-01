@@ -12,7 +12,7 @@ import {
 	readNetwork,
 	writeWhole,
 } from "../learning/network-file.js";
-import { minutesOf } from "../learning/pace.js";
+import { minutesOf, resumeRounds } from "../learning/pace.js";
 import { duration, endLines, fact, scoreLine, startLines, title } from "../learning/progress.js";
 import { runLesson } from "../learning/run-lesson.js";
 import { stayAwake } from "../learning/stay-awake.js";
@@ -28,6 +28,7 @@ await run(async (argv) => {
 		only: undefined,
 		new: false,
 	});
+
 	const minutes = minutesOf(args);
 	const { network } = filesOf(args);
 	const widths = SIZES[args.size ?? "normal"];
@@ -43,13 +44,26 @@ await run(async (argv) => {
 		only === "generated"
 			? { icons: [], plain: [] }
 			: collectIcons(await readIcons(), (line) => console.log(fact("games", line)));
-	const { train, held } = plain.length ? splitPlain(plain) : { train: [], held: [] };
-	console.log(fact("loss", "80% binary cross-entropy + 20% soft Dice"));
+	const { train, held, distinct = 0 } = plain.length ? splitPlain(plain) : { train: [], held: [] };
+	console.log(fact("loss", "80% edge-weighted binary cross-entropy + 20% soft Dice"));
 	stayAwake();
 
+	const restarts = start ? resumeRounds(minutes) : undefined;
 	let [best, isSaved] = [0, false];
 	await runLesson(
-		{ icons, plain: train, held, widths, start, minutes, only },
+		{
+			icons,
+			plain: train,
+			held,
+			widths,
+			start,
+			minutes,
+			only,
+			restarts,
+			emoji: only !== "real",
+			edges: true,
+			augmentReal: true,
+		},
 		{
 			async save(learned) {
 				await writeWhole(network, packNetwork(learned));
@@ -61,8 +75,22 @@ await run(async (argv) => {
 					// now its score is known, and nothing is saved before this is done
 					const copy = await backUp(network, news.best);
 					if (copy) console.log(fact("backup", shown(copy)));
-					console.log(startLines(news, minutes));
+					if (news.noto)
+						console.log(
+							fact(
+								"emoji",
+								`${news.glyphs} local + ${news.noto} Noto + ${news.twitter} Twitter + ${news.fluent} Fluent renders`,
+							),
+						);
+					console.log(startLines({ ...news, distinct }, minutes, restarts));
 				}
+				if (news.what === "restart")
+					console.log(
+						fact(
+							"restart",
+							`cycle ${news.cycle}/${restarts} from best ${news.best.toFixed(5)}, fresh Adam`,
+						),
+					);
 				if (news.what === "score") console.log(scoreLine(news));
 			},
 			log: (line) => console.log(line),

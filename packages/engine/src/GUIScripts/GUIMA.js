@@ -25,8 +25,9 @@ import { GEM_KEY, GEM_MB } from "../core/GUI/EventMgr.js";
 import { MapNoteState } from "../core/GUI/MapControl.js";
 import { COLOR_TYPE, TextAreaFlags } from "../core/GUI/TextArea.js";
 import { ModalShadow, WindowAction, WindowFlags } from "../core/GUI/Window.js";
-import { hasBG2Pages } from "../games/index.js";
+import { gameProfile, hasBG2Pages } from "../games/index.js";
 import { setSprites } from "../plugins/GUIScript/GUIScript.js";
+import { placePage } from "./ChuMeasures.js";
 import { createView, replaceSubview, ViewType } from "./GUIClasses.js";
 import { createTopWinLoader, openWindowOnce, toggleWindow } from "./GUICommonWindows.js";
 import { getWorldMapControl, moveToNewArea, setWorldMapControl } from "./GUIMACommon.js";
@@ -173,6 +174,13 @@ export function initWorldMapWindow(window, svc) {
 	if (!control) {
 		Log(LogLevel.ERROR, "GUIMA", "InitWorldMapWindow: no control 4 to replace with the world map");
 		return null;
+	}
+
+	// Port deviation (owner request, rule 25; WMAPROOM-1): BG1:EE and BG2:EE begin the map under the compass and leave a
+	// sixth of the page empty above it. The map goes up to the heading there, behind the buttons.
+	if (gameProfile(svc).places?.worldMap) {
+		placePage(window, svc, "worldMap");
+		window.addSubviewInFrontOfView(control, null);
 	}
 
 	control.setAction(ControlAction.Click, () => moveToNewArea(svc));

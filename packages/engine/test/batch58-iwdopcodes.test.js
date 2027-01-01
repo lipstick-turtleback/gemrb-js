@@ -227,8 +227,10 @@ test("fx_recitation_bad applies -2 (IWDOpcodes.cpp:780–789)", () => {
 	const res = getDesc("RecitationBad").fn(null, t, { TimingMode: FX_DURATION.INSTANT_PERMANENT });
 	assert.equal(res, FX_RESULT.APPLIED);
 	assert.ok(t.extstate & IE.EXTSTATE_REC_BAD);
-	assert.deepEqual(t.ToHit.args, [-2, true]);
-	assert.equal(t.getBase(IE.IE_SAVEFORTITUDE), 8, "permanent → base -2");
+	// HELD-IWD-1: the record stays, so even a permanent one leaves the base alone
+	assert.deepEqual(t.ToHit.args, [-2, false]);
+	assert.equal(t.getStat(IE.IE_SAVEFORTITUDE), 8);
+	assert.equal(t.getBase(IE.IE_SAVEFORTITUDE), 10);
 });
 
 // ── stage 4: remove_effects / fade_rgb ──────────────────────────────────────
@@ -511,7 +513,7 @@ test("fx_zombielord_aura eye-of-mind dispel (IWDOpcodes.cpp:961–1009)", () => 
 	t.setBaseBit = () => {};
 	const descs = buildIwdOpcodes({});
 	assert.equal(descs.find((d) => d.name === "ZombieLordAura").fn({}, t, {}), FX_RESULT.ABORT);
-	assert.ok(removed.includes("EyeOfTheMind"));
+	assert.ok(removed.some((what) => what.name === "EyeOfTheMind"));
 	assert.ok(removed.includes("spin126"), "EYE_MIND spell removed");
 });
 

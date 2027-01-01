@@ -30,7 +30,6 @@ import {
 	createResourceCache,
 	createTlkStringCache,
 	guiHasResource,
-	resolveGUIScriptFunction,
 } from "../src/boot.js";
 import { GUIColors } from "../src/core/DisplayMessage.js";
 import { EffectQueue } from "../src/core/EffectQueue.js";
@@ -68,6 +67,7 @@ import {
 	parseGam,
 	serializeGam,
 } from "../src/plugins/GAMImporter/GAMImporter.js";
+import { resolveGUIScriptFunction } from "../src/plugins/GUIScript/ScriptModules.js";
 
 const quiet = { warning() {}, debug() {}, message() {}, error() {}, getLevel: () => 0 };
 

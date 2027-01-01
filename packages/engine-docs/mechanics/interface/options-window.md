@@ -14,7 +14,12 @@ different page set).
 IWDOPT-1 uses the [game profile](../runtime/per-game-corrections.md) for the extra switches (GUIOPT.py:144–168,315–323,365).
 Zoom, hit points, maximum hit points, sneak attacks and extra difficulty damage use the same dictionary as Hidden options.
 Bonus experience follows the damage setting (Actor.cpp:1598–1608 for difficulty, Actor.js handles the linked reward).
-The separate XP and cosmetic attack switches are disabled. The irreversible nightmare switch stays under Hidden options.
+The separate XP and cosmetic attack switches are disabled.
+
+**Heart of Fury Mode (FURYSWITCH-1)** is the game's own name for upstream's Nightmare Mode, on the gameplay page. It ends Story Mode, as its help
+says, and locks the difficulty. Turned off, it gives back the difficulty from before. Upstream keeps the mode in the running game
+(`Actor.cpp:1595–1599`), so the switch ends it there too. Creatures that are already in the area keep their strength. In the other games the switch
+is under Hidden options.
 
 The gem, its caption and the help target share a row on both versions of GUIOPT 10. In all three Enhanced Editions a caption also
 toggles its editable gem. Cancel restores the opening GUIEnhancements mask and Done saves it (ENHCANCEL-1,
@@ -163,7 +168,9 @@ of Gameplay and Feedback. The version text of the menu stands above the ring, no
 
 A test looks through the engine for a reader of every option that can be changed.
 
-Rows are 28 pixels high, the height of the gems' art, so no gem covers the tip of the one above (HIDDENOPT-4).
+Rows are 34 pixels high, so that the gems of two rows stand clear of each other (HIDDENOPT-4; owner request, GEMTIP-1). The picture of a gem is 32
+pixels high, with an empty edge, and so is its control, or the lower tip is cut off. Columns are as many as fit, up to three (HIDDENCOL-1): upstream
+stops at two, and the longest list then ran off a screen of 768 lines with Done and Cancel.
 
 Two more deviations (rule 25):
 
@@ -335,14 +342,32 @@ against the shipped CHU. The oracle-side measurements are in
 
 GUIOPT.py lines 483–484 suppress duplicate live prompts. The JS object survives removal from the window manager. WindowAction.Closed releases that reference and resets AskAndExit, just as Cancel does. A subsequent request opens a fresh window (r2102-round12-pins.test.js).
 
-## The main menu's quit box (QUITBOX-1)
+## Questions and messages (QUITBOX-1)
 
-`Start2`'s quit confirmation (`bg2/Start2.py:164–179`) is `START` window 3: a 657×234 stone plate
-whose question is the **text area** of control 0 (580×126 at 29,21, font `NORMAL`), so upstream draws
-one small line in the box's top-left corner and leaves four empty lines under it. **Port deviation
-(owner directive 2026-12-31):** the page draws the same strref (19532) as a centred label in that
-frame, in the stone font the game's headings use (`fonts.2da` row `STONEBIG`), which the profile asks
-for with `QUITBOX-1`. The text area itself stays where the CHU put it.
+Some 30 windows of each Enhanced Edition only ask or tell something: quit, save first, delete, remove a character. The
+window files give them a text area for five lines in `NORMAL`, and upstream draws one small line in its top left corner.
+
+**Port deviation (owner request, rule 25).** The text stands in the middle of its box, in letters of 20 px (`QUESTION` in the
+profile's extra fonts). A text that is too long for them keeps the letters of the file, and one that is too long for the box
+looks as the file says. [`QuestionBox.js`](../../../engine/src/GUIScripts/QuestionBox.js) knows such a window by its shape,
+so it names none: up to 240 px high, one text up to 620 px wide, and one to four buttons below it. The CHU importer
+calls it for every window as it is built (`dressWindow`), so scripts and the host's own windows get the same.
+
+## The start of Icewind Dale: Enhanced Edition (PARTYSTART-1)
+
+The game has two campaigns and a party of six from the beginning. Its scripts are in `GUIScripts/iwdee/`.
+
+- `START` window 11 chooses Icewind Dale or Heart of Winter. Back in the main menu returns to it.
+- New Game loads the campaign and opens `GUIPARTY`, filled from `IWDPARTY.2DA` or `HOWPARTY.2DA`. Those of Icewind Dale are of
+  level 1 and get their starting gold by the dice; those of Heart of Winter bring levels and equipment.
+- A portrait opens the story and the record of the hero. A name asks whether to remove the hero, an empty place opens character
+  creation, which comes back to the party when it is done or cancelled.
+- A hero created for Heart of Winter has the experience of `STARTARE.2DA`, row `START_MP_XP`.
+- The party takes the reputation of its first member. Heart of Winter starts at chapter 1.
+
+The executable also sets two variables for a game with the expansion, `EXPANSION_DOOR` and `9101_SPAWN_HOBART`. No script
+sets them, and without them the way from Kuldahar to Lonelywood never opens (EXPDOOR-1). The port sets them whenever a game is entered,
+so older saves get them too; the second only while Hobart has not come.
 
 ## Assign Keys
 

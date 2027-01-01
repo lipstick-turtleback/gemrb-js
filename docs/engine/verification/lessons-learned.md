@@ -1881,3 +1881,9 @@ Prevention: before a picture becomes a finding, get one number from the engine (
 frame, a field of the record) or from the picture's pixels, and write that number into the row. If the number
 agrees with the picture, the row is `disproven` — a wrong finding in the ledger costs a later round the same
 digging as a wrong fix.
+
+**2027-01-01: a lookup that always answers.** 43 kinds of creatures of IWD:EE were drawn as one beetle (IWDCREATURE-1). The table takes the
+nearest row below a number, so nothing was missing and nothing was logged, and every earlier picture happened to show other creatures.
+
+Prevention: when a table is lent to another game, compare it with that game's own files for every number in use, not for a sample. For a lookup
+that falls back, count the numbers that fell.

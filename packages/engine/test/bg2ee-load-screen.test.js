@@ -24,16 +24,18 @@ test("BG2:EE's load screen replaces the vendored window and nothing unexpected",
 		"the vendored COADBAR window is replaced",
 	);
 	// Every other deviation from upstream's set is one of the port's own corrections
-	// (CREATUREART-1, DOLLART-1, HITPUFF-1, STEPCOUNT-1, BGEE-EQUIP-1).
+	// (CREATUREART-1, DOLLART-1, HITPUFF-1, STEPCOUNT-1, BGEE-EQUIP-1, SEQUENCER-1, DMGTEXT-1).
 	const changed = Object.keys(VENDORED).filter(
 		(name) => UNHARDCODED_BG2EE[name] !== VENDORED[name],
 	);
 	assert.deepEqual(changed.sort(), [
 		"avatars.2da",
+		"effects.ids",
 		"gemact.ids",
 		"guils.chu",
 		"pdolls.2da",
 		"shtable.2da",
+		"strings.2da",
 		"walksnd.2da",
 	]);
 });

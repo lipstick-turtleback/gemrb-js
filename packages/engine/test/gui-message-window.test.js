@@ -231,7 +231,12 @@ function styledArea(fonts = { LOGTEXT: { id: "text" }, LOGNAME: { id: "name" } }
 		fonts: [],
 		colors: new Map(),
 		margins: { top: 0, right: 20, bottom: 0, left: 3 },
-		textContainer: { contents: [] },
+		textContainer: {
+			contents: [],
+			setFont(font) {
+				this.font = font;
+			},
+		},
 		frame: new Region(13, 4, 790, 30),
 		setFrame(frame) {
 			this.frame = frame;
@@ -272,6 +277,8 @@ test("the styled log prints names in capitals and breaks lines between messages,
 	assert.equal(area.style.markup("Paused"), "Paused");
 	assert.equal(area.style.markup(line), `\n${shown}`, "plain text leaves the pen on its line");
 	assert.equal(area.style.optionPrefix(3), "3. ");
+	assert.equal(area.capital, false, "no green first letter (LOGCAP-1)");
+	assert.equal(area.textContainer.font.id, "text", "and plain lines are as large as the others");
 	assert.equal(area.style.color(new Color(0x4b4b4bff), COLOR_TYPE.SELECTED).r, 170);
 });
 

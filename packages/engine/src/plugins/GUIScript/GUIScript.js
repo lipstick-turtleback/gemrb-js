@@ -412,7 +412,7 @@ function collectEffects(gs, globalID, name, stored) {
 				// GUIMG.py:662–666 also taught the release innate on creation.
 				const source = fx.SourceRef;
 				if (source && !actor.fxqueue.hasEffectWithSource(name, source)) {
-					actor.spellbook.removeSpell(`${source}d`);
+					for (const release of ["d", "p"]) actor.spellbook.removeSpell(source + release);
 				}
 				return true;
 			};

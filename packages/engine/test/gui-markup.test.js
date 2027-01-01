@@ -189,6 +189,22 @@ test("a first letter one pixel above the line height leaves the lines below it a
 	);
 });
 
+test("a log in its own style starts a plain line with a plain letter (LOGCAP-1)", () => {
+	const font = new Font(null, 13, 10);
+	const initials = new Font(null, 20, 16);
+	for (const chr of "Game loaded.")
+		for (const each of [font, initials])
+			each.createGlyphForCharSprite(chr.charCodeAt(0), { Frame: { w: 5, h: 11, y: 10 } });
+	const fonts = (capital) => {
+		const area = new TextArea(new Region(0, 0, 200, 90), font, initials);
+		area.capital = capital;
+		area.appendText("Game loaded.");
+		return new Set(area.textContainer.layout.map(({ content }) => content.layoutFont()));
+	};
+	assert.ok(fonts(true).has(initials), "the window file's own look");
+	assert.deepEqual([...fonts(false)], [font], "the same font to the end");
+});
+
 test("markup keeps the text background and swaps font and color inside cap tags", () => {
 	const font = new Font(null, 10, 8);
 	const initials = new Font(null, 14, 10);
