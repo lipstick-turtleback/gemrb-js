@@ -34,6 +34,18 @@ test("the same damage without an attacker is said once, until something else is 
 	assert.equal(lines.length, 4);
 });
 
+test("three sick heroes take turns, and each is named once", () => {
+	const { lines, displaymsg, hero } = sick();
+	const names = ["Gorris", "Baern", "Felicia"];
+	for (let i = 0; i < 9; i++) {
+		hero.getDefaultName = () => names[i % 3];
+		hero.displayCombatFeedback(1, 0, DAMAGE.DAMAGE_POISON, null);
+	}
+	assert.equal(lines.length, 3);
+	for (let i = 1; i < 500; i++) hero.displayCombatFeedback(i, 0, DAMAGE.DAMAGE_POISON, null);
+	assert.ok(displaymsg.toldLately.size <= 64, "it does not remember for ever");
+});
+
 test("poison has an attacker and is said once too, each blow every time", () => {
 	const { lines, hero } = sick();
 	const foe = new Actor({});

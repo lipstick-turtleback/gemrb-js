@@ -149,7 +149,7 @@ folder handle or browser-storage copy.
 - **Combat.** The upstream `Log(COMBAT, "Actor"/"Attack", …)` lines in
   PerformAttack (`Actor.cpp:7422–7704`) and DisplayCombatFeedback (`:4642`,
   `:4696`, `:4709`) carry roll/damage data. Death is a COMBAT line (port addition).
-- **The game's own log.** Damage without an attacker, and poison, is said once as long as nothing else is said
+- **The game's own log.** Damage without an attacker, and poison, is said once for each creature and amount as long as nothing else is said
   (`DisplayMessage.displayNews`, TICKLOG-1). Each blow still has its line.
 - **Spells and effects.** The cast start is MESSAGE (port addition). The upstream
   `Scriptable` cast errors are kept. A targetless opcode is MESSAGE
@@ -240,3 +240,6 @@ so the numbers move with the code; the closure is the contract, not the count.
 ## Bounded diagnostics
 
 The logging boundary copies plain diagnostic fields and summarizes live objects before forwarding or retaining an event. It limits traversal depth, field count and text size, marks cycles, and skips accessors. Use explicit actor IDs, names and resource references for searchable diagnostics. The per-logger once-key cache evicts old keys when full. When testing engine graphs, compare identities in a scalar expression so Node's assertion formatter does not inspect the whole graph on failure.
+
+An order to somebody who is not there is told once for each script, and again only at the debug level. It is a note when a creature of that
+name was in the area and is gone or dead (`AreaMap.hadActor`), and a warning or error when nobody ever had the name (QUIETLOG-1).

@@ -208,6 +208,8 @@ export class DisplayMessage {
 
 	constructor(services = {}) {
 		this.services = services;
+		/** The last other line and the ticks printed since (displayNews), 64 at most. */
+		this.toldLately = new Set();
 		this.SRefs = new StrRefs();
 		this.loadStringRefs(); // DisplayMessage.cpp:133–137
 		this.GUIColorNames = this.getAllColors(); // DisplayMessage.cpp:136
@@ -311,8 +313,9 @@ export class DisplayMessage {
 	}
 
 	/**
-	 * Port addition (rule 25; TICKLOG-1): what `show` prints stays away when it is the line that was printed last. A disease
-	 * takes a hit point every few seconds, and its lines pushed everything else out of the log.
+	 * Port addition (rule 25; TICKLOG-1): what `show` prints stays away when it was printed already and only such lines came
+	 * after it. A disease takes a hit point every few seconds, and the lines of three sick heroes pushed everything else out of
+	 * the log.
 	 * @param {() => void} show
 	 */
 	displayNews(show) {
@@ -326,8 +329,9 @@ export class DisplayMessage {
 
 	/** DisplayMarkupString (DisplayMessage.cpp:139–144) — append to the sink. */
 	displayMarkupString(text) {
-		if (this.onlyNews && text === this.lastMarkup) return;
-		this.lastMarkup = text;
+		if (this.onlyNews && this.toldLately.has(text)) return;
+		if (!this.onlyNews || this.toldLately.size >= 64) this.toldLately.clear();
+		this.toldLately.add(text);
 		this.services.displayMarkup?.(text);
 	}
 

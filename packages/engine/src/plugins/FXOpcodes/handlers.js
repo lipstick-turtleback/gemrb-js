@@ -2495,25 +2495,28 @@ function fxSetStat(owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-// FXOpcodes.cpp:860–881 — the plugin's own gradients (distinct from Actor.cpp's petrify
-// STONE_GRADIENT 93) and SetGradient. r1708: the handlers passed the strings
-// "fullstone"/"fullwhite" to setLockedPalette, and stoneskin skipped SetGradient's
-// IE_COLORS writes, so neither the stat colours nor the locked palette ever changed.
-const FX_STONE_GRADIENT = 14; // for stoneskin, not petrification
+// FXOpcodes.cpp:860–881 — the gradients of stone and ice, and SetGradient.
+const FX_STONE_GRADIENT = 72; // also used for petrification
+const FX_IWD_STONE_GRADIENT = 14; // for stoneskin, not petrification
 const FX_ICE_GRADIENT = 71;
 const fxFullstone = Object.freeze(new Array(7).fill(FX_STONE_GRADIENT));
+const fxIwdFullstone = Object.freeze(new Array(7).fill(FX_IWD_STONE_GRADIENT));
 const fxFullwhite = Object.freeze(new Array(7).fill(FX_ICE_GRADIENT));
 
-/** SetGradient (FXOpcodes.cpp:867–881): replicate each gradient into all four colour
- * bytes of IE_COLORS+i, then lock the animation palette to the gradients. */
-function setGradient(target, gradients) {
+/** SetGradient (FXOpcodes.cpp:867–881): each gradient goes into the body's byte of IE_COLORS+i, or
+ * into all four (weapon, shield and helmet too); then the animation keeps these colours. */
+function setGradient(target, gradients, equipment) {
 	for (let i = 0; i < 7; i++) {
 		let gradient = gradients[i];
-		gradient |= gradient << 16;
-		gradient |= gradient << 8;
+		if (equipment) {
+			gradient |= gradient << 16;
+			gradient |= gradient << 8;
+		} else {
+			gradient |= target.getStat(IE.IE_COLORS + i) & ~0xff;
+		}
 		STAT_SET(target, IE.IE_COLORS + i, gradient >>> 0);
 	}
-	target.setLockedPalette(gradients);
+	target.setLockedPalette(gradients, equipment);
 }
 
 // fx_set_sanctuary_state (op 0x99, FXOpcodes.cpp:5018) — the sanctuary overlay;
@@ -2596,15 +2599,18 @@ function fxStoneskin(_o, target, fx, ctx) {
 	if (target.stateGet(IE.STATE_DEAD)) return FX_RESULT.NOT_APPLIED;
 	// bg2 style stoneskin; EE supports hybrid games via spell states
 	if (ctx.hasFeature(GFFlags.HAS_EE_EFFECTS)) {
-		if (fx.Parameter2) fx.Parameter1 = ctx.roll(fx.DiceThrown, fx.DiceSides, fx.Parameter1);
+		// Port deviation (rule 25; STONEDICE-1): the dice fall once. Upstream rolls them at every
+		// refresh of the creature and adds them to the amount, so the skins never run out.
+		if (fx.Parameter2 && fx.FirstApply)
+			fx.Parameter1 = ctx.roll(fx.DiceThrown, fx.DiceSides, fx.Parameter1);
 		target.setSpellState(OpcodeParams.SS_STONESKIN);
-		setGradient(target, fxFullstone); // SetGradient(target, fullstone)
 	} else if (fx.Parameter2) {
 		target.setSpellState(OpcodeParams.SS_IRONSKIN); // iwds differentiate iron skins
 	} else {
 		target.setSpellState(OpcodeParams.SS_STONESKIN);
-		setGradient(target, fxFullstone); // SetGradient(target, fullstone)
 	}
+	if (ctx.hasFeature(GFFlags.IWD_REST_SPAWNS)) setGradient(target, fxIwdFullstone, true);
+	else setGradient(target, fxFullstone, false);
 	STAT_SET(target, IE.IE_STONESKINS, fx.Parameter1);
 	target.addPortraitIcon(PI.STONESKIN);
 	return FX_RESULT.APPLIED;
@@ -3604,7 +3610,7 @@ function fxGolemStoneskin(_o, target, fx, ctx) {
 	}
 	if (target.stateGet(IE.STATE_DEAD)) return FX_RESULT.NOT_APPLIED;
 	STAT_SET(target, IE.IE_STONESKINSGOLEM, fx.Parameter1);
-	setGradient(target, fxFullstone); // SetGradient(target, fullstone)
+	setGradient(target, fxFullstone, false);
 	return FX_RESULT.APPLIED;
 }
 

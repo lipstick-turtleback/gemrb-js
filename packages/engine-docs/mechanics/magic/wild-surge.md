@@ -121,7 +121,7 @@ Consequences worth knowing before reading a `wildmag` row:
 
 Port: `fxForceSurge` writes through the same macro
 (`packages/engine/src/plugins/FXOpcodes/handlers.js:2291–2296`) and `spellCast`
-performs the same removal (`core/Scriptable/Scriptable.js:1374–1379`). Pinned by
+performs the same removal (`core/Scriptable/Scriptable.js:1375–1380`). Pinned by
 [`wild-surge.forcesurge.test.js`](../../test/magic/wild-surge.forcesurge.test.js):
 the constant value, the additive and percent arms, the Parameter2-vs-Parameter1
 matchers, and the cast-time spend with its `0` / `7` controls.

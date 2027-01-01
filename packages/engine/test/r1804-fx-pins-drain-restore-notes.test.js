@@ -33,7 +33,7 @@ const resolveEffect = (name) => {
 	return -1;
 };
 
-// `wrap()` closes over the ctx buildFxOpcodes creates (handlers.js:5923), so a
+// `wrap()` closes over the ctx buildFxOpcodes creates (handlers.js:5929), so a
 // test that needs a seam builds its own registry.
 function setup(ctx = {}) {
 	const reg = new OpcodeRegistry();

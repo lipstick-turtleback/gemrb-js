@@ -42,7 +42,7 @@ test("pcf_state locks stone/ice palettes, else re-runs infravision and unlocks (
 	a.setLockedPalette = (g) => locked.push([...g]);
 	a.unlockPalette = () => unlocked++;
 	pcf_state(a, 0, IE.STATE_PETRIFIED);
-	assert.deepEqual(locked[0], new Array(7).fill(93), "STONE_GRADIENT");
+	assert.deepEqual(locked[0], new Array(7).fill(72), "STONE_GRADIENT");
 	pcf_state(a, 0, IE.STATE_FROZEN);
 	assert.deepEqual(locked[1], new Array(7).fill(71), "ICE_GRADIENT");
 	assert.equal(infra + unlocked, 0);

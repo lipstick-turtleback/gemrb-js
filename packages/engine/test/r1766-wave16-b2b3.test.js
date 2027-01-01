@@ -215,7 +215,7 @@ test("W16-S6-05 a nullptr-bound name warns once, then runs NoAction (GameScript.
 	rt.executeAction(sender, { actionID: 0, objects: [] });
 	assert.equal(released, 1);
 	// GameScript.cpp:2318–2323 prints the id *then* the symbol (`Unknown Action: %d %s`),
-	// and GameScript.js:660 was fixed in wave 14 to match: the lookup result is gone.
+	// and GameScript.js:676 was fixed in wave 14 to match: the lookup result is gone.
 	assert.ok(
 		logs.some(([, m]) => /Unknown Action: 0 Reserved/.test(m)),
 		JSON.stringify(logs),

@@ -899,7 +899,7 @@ export class Scriptable {
 	 * limb is resolved here: the GUI passes upstream's literal command strings
 	 * (GameControl.cpp:997 `LeaveParty()`, :1040 `JoinParty()`, :2126 `Dialogue([PC])`,
 	 * :2483 `NIDSpecial2()`), and a string that reached the queue as if it were a record
-	 * made the next ProcessActions throw on `action.objects[0]` (GameScript.js:570) — the
+	 * made the next ProcessActions throw on `action.objects[0]` (GameScript.js:572) — the
 	 * travel-region click crash, repeating every tick once the poisoned entry was popped. */
 	addAction(aC, runtime = this.services.scriptRuntime) {
 		if (typeof aC === "string") {
@@ -1221,7 +1221,8 @@ export class Scriptable {
 		// check for silence — only a handful of spells lack a verbal component
 		if (this.checkSilenced()) {
 			if (!(getSpecialSpell(name) & SpecialSpell.Silence) && !(flags & SPL_FLAGS.IGNORES_SILENCE)) {
-				log(LogLevel.WARNING, "Scriptable", "Tried to cast while silenced!");
+				// Scriptable.cpp:1135 warns; it is an everyday event of a fight (QUIETLOG-1)
+				log(LogLevel.MESSAGE, "Scriptable", "Tried to cast while silenced!");
 				return 0;
 			}
 		}
@@ -1935,6 +1936,15 @@ export class Scriptable {
 	}
 
 	/**
+	 * Port deviation (QUIETLOG-1): upstream's line is an error (Scriptable.cpp:1273, :1310). The games' scripts order spells
+	 * without asking whether they are left, as the High Ritualist of Dragon's Eye does: that is a note. In the party it is not.
+	 */
+	#spellIsGone() {
+		const level = this.InParty ? LogLevel.ERROR : LogLevel.MESSAGE;
+		log(level, "Scriptable", `Spell ${this.SpellResRef} not known or memorized, aborting cast!`);
+	}
+
+	/**
 	 * CastSpellPoint (Scriptable.cpp:1267–1299) — set a ground target and
 	 * cast: stance/deplete gate, aura cooldown, CanCast, wild surge, then
 	 * SpellCast; non-instant successful casts trigger spellcraft + break
@@ -1945,11 +1955,7 @@ export class Scriptable {
 		this.objects.LastTargetPos.invalidate();
 		const actor = this.Type === ScriptableType.ST_ACTOR ? this : null;
 		if (actor?.handleCastingStance(this.SpellResRef, deplete, instant)) {
-			log(
-				LogLevel.ERROR,
-				"Scriptable",
-				`Spell ${this.SpellResRef} not known or memorized, aborting cast!`,
-			);
+			this.#spellIsGone();
 			return -1;
 		}
 		if (!instant && !noInterrupt) {
@@ -2001,11 +2007,7 @@ export class Scriptable {
 		this.objects.LastTargetPos.invalidate();
 		const actor = this.Type === ScriptableType.ST_ACTOR ? this : null;
 		if (actor?.handleCastingStance(this.SpellResRef, deplete, instant)) {
-			log(
-				LogLevel.ERROR,
-				"Scriptable",
-				`Spell ${this.SpellResRef} not known or memorized, aborting cast!`,
-			);
+			this.#spellIsGone();
 			return -1;
 		}
 		if (!instant && !noInterrupt) {

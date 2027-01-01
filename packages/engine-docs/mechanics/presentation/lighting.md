@@ -71,7 +71,7 @@ the night one (`AREImporter.cpp:187–196`): `MakeTileProps` throws `No lightmap
 the loader catches it into a null map, so "no lightmap" is a load error, not a black area.
 
 **Port deviation, recorded.** A map with no tile grid _at all_ — a harness map, which upstream
-never has — falls back to white at full alpha in `Map.getLighting` (`Map.js:800–805`), i.e. "no
+never has — falls back to white at full alpha in `Map.getLighting` (`Map.js:803–808`), i.e. "no
 tint", where upstream's nearest equivalent (a `TileProps` without its source image) is black.
 The fallback is deliberate (a harness map must not render every actor black) and is pinned
 alongside the black case.
@@ -106,7 +106,7 @@ return           ( c.r        *114 +  c.g        *587 +  c.b        *299) / 2550
 - The tint is subtracted **before** weighting, so the result is "how bright will this look after
   the night tint", not "how bright is the asset".
 - The return type is `unsigned int`; with a strong tint a cell can go negative, and C++ then
-  wraps. The port reproduces the wrap (`Map.js:809–819`, `Math.trunc(...) >>> 0`), because a
+  wraps. The port reproduces the wrap (`Map.js:812–822`, `Math.trunc(...) >>> 0`), because a
   caller comparing `lightness` against a threshold would otherwise see a different game.
 - **The comment promises interpolation that does not happen.** `Map.cpp:3428` says "since the
   lightmap is much smaller than the area, we need to interpolate", but the body samples one
@@ -230,8 +230,8 @@ lightning in 39, snow in 8, fog in 8. The extremes and the instructive cases:
 
 ## 5. The port's mapping
 
-`packages/engine/src/core/Map.js` — `getLighting` (`:800–805`), `getLightLevel` (`:809–819`),
-`getWeather` (`:3090–3100`), `hasWeather` (`:3144–3154`);
+`packages/engine/src/core/Map.js` — `getLighting` (`:803–808`), `getLightLevel` (`:812–822`),
+`getWeather` (`:3106–3116`), `hasWeather` (`:3160–3170`);
 `packages/engine/src/core/Game.js` — the three tint constants (`:87–89`), the weather bits
 (`:61–63,92–93`), `isDay` (`:843–846`), `getGlobalTint` (`:1485–1511`), `applyGlobalTint`
 (`:1745–1758`), `startRainOrSnow` (`:1610–1653`), `drawWeather`

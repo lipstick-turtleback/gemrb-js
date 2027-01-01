@@ -518,7 +518,7 @@ unbound id warns **once**: the next dispatch finds `NoAction`, which does
 nothing, and the ordinary non-blocking release still runs (`:2311–2315`;
 [pinned here](../../test/scripting/bcs-interpreter.dispatch.test.js)).
 The port's `executeAction` logs `Unknown Action: <id> <name>`
-(`GameScript.js:669`) with the same two fields: `getActionName` is the linked
+(`GameScript.js:685`) with the same two fields: `getActionName` is the linked
 table's `symbolOf` (`ScriptTables.js:427`, `IDSImporter.js:66–68`), and an id
 ACTION.ids does not carry leaves the name slot empty instead of printing
 `undefined` (ledger BCS-WARN-1, fixed wave 14). **The arm is only reachable if nothing binds

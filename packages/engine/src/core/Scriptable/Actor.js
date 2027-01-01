@@ -6719,11 +6719,8 @@ export class Actor extends Movable {
 	drawActorSprite(p, flags, animParts, tint) {
 		if (tint.a === 0) return;
 		let f = flags;
-		const anims = this.getAnims?.();
-		if (!anims?.paletteLocked) {
-			f |= BlitFlags.COLOR_MOD;
-			if (tint.a < 255) f |= BlitFlags.ALPHA_MOD;
-		}
+		f |= BlitFlags.COLOR_MOD;
+		if (tint.a < 255) f |= BlitFlags.ALPHA_MOD;
 		for (const part of animParts ?? []) {
 			const anim = part.first;
 			const palette = part.second ?? part.palette;
@@ -10049,10 +10046,10 @@ export class Actor extends Movable {
 		let index = idx & 15;
 		let shift = Math.floor(idx / 16);
 		// invalid value, would crash original IE
-		if (index > 6) return;
+		if (index > 6 && shift !== 15) return;
 		// don't modify the modified stats if the colors were locked (for this ai cycle)
 		const anims = this.getAnims?.();
-		if (anims && anims.paletteLocked) return;
+		if (anims?.paletteLocked && (anims.lockEquipment || shift === 0 || shift === 15)) return;
 		let value;
 		if (shift === 15) {
 			// put gradient in all four bytes of value
@@ -10197,12 +10194,12 @@ export class Actor extends Movable {
 	}
 
 	/** SetLockedPalette (Actor.cpp:2310–2314) — verified, unit-tested (fxopcodes.test.js). */
-	setLockedPalette(gradients) {
+	setLockedPalette(gradients, equipment = false) {
 		const anims = this.getAnims?.();
 		if (!anims) return; // cannot apply it (yet)
 		// Actor.cpp:2310–2314 — r1708: this called `anims.LockPalette?.()`, a method that does
 		// not exist (CharAnimations.lockPalette), so no palette ever locked.
-		anims.lockPalette(gradients);
+		anims.lockPalette(gradients, equipment);
 	}
 
 	/** SetMCFlag (Actor.cpp:4131–4136) — verified, unit-tested (r1863-actor-tail.test.js). */
@@ -11866,7 +11863,7 @@ export const pcf_bounce = overlayPCF(OV.OV_BOUNCE, true);
 
 // Locked palettes for petrified/frozen actors (Actor.cpp:198–199, 1099–1101)
 const ICE_GRADIENT = 71;
-const STONE_GRADIENT = 93;
+const STONE_GRADIENT = 72;
 const fullwhite = Object.freeze(new Array(7).fill(ICE_GRADIENT));
 const fullstone = Object.freeze(new Array(7).fill(STONE_GRADIENT));
 

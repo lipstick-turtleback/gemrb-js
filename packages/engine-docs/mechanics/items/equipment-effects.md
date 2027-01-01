@@ -190,7 +190,7 @@ removed. The tombstone does not survive the frame: `Map::UpdateScripts`
 (`Map.cpp:424`) runs `actor->fxqueue.Cleanup()` at the head of the actor pass
 (`:502`, and again for the display queue at `:548`), and `EffectQueue::Cleanup`
 (`EffectQueue.cpp:446–455`) erases every `FX_DURATION_JUST_EXPIRED` record. The
-port keeps the same two sweeps (`core/Map.js:912,931`).
+port keeps the same two sweeps (`core/Map.js:915,934`).
 
 JUST_EXPIRED's own delayType is "permanent", so a tombstone **re-runs its
 handler** until `EffectQueue::Cleanup` sweeps it — which is why the sweep sits
@@ -432,7 +432,7 @@ Port answers:
   `SetBaseHP(Actor*, ieDword)` stores `0xFFFFFFF6`. Because the array is a plain JS array the value
   stays negative, so **every consumer whose C++ line compares or adds an `ieDword` must fold it**:
   `Actor::Heal`'s `stat_t newHp = BaseStats + hp` and `GetHpAdjustment`'s `<= 0` guard
-  (`Actor.js:1698, 7037`), `MaximumHpModifier`'s `BASE_GET(...) <= 0` (`FXOpcodes/handlers.js:5842`)
+  (`Actor.js:1698, 7034`), `MaximumHpModifier`'s `BASE_GET(...) <= 0` (`FXOpcodes/handlers.js:5848`)
   and `GemRB.LeaveParty`'s `GetBase(IE_HITPOINTS) > 0` (`GUIScript.js:2067`) each take `>>> 0` first.
   The HP paths that already folded (`Actor.js:4446–4788`, `Rest.js:18`, `ScriptLinks.js:394–396`)
   were verified in the same pass. Making the storage itself unsigned is the cleaner law and would
@@ -446,7 +446,7 @@ Port answers:
   longer exists.
 - Unequip's recompute is unconditional (the map tick _is_ the `RefreshEffects`
   upstream only calls on `true`); the tombstone is swept by the per-tick
-  `fxqueue.cleanup()` in `Map.js:912`, the port of `Map.cpp:502`.
+  `fxqueue.cleanup()` in `Map.js:915`, the port of `Map.cpp:502`.
 
 ## 10. Weapon dice and bonuses — the ITM extended header
 

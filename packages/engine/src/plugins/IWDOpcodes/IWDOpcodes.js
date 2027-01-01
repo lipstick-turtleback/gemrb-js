@@ -123,6 +123,13 @@ function fx_draw_upon_holy_might(_owner, target, fx) {
 	return FX_RESULT.APPLIED;
 }
 
+// both skins of iwd2 colour everything, including weapon, shield and helmet (IWDOpcodes.cpp:427–433)
+const SKIN_STONE = Object.freeze(new Array(7).fill(14));
+function setSkinGradient(target) {
+	target.setGradient?.(SKIN_STONE[0]);
+	target.setLockedPalette?.(SKIN_STONE, true);
+}
+
 /** fx_ironskins (IWDOpcodes.cpp:438–468) — ironskins / stoneskins (iwd2). */
 function fx_ironskins(_owner, target, fx) {
 	if (fx.Parameter2) {
@@ -130,6 +137,7 @@ function fx_ironskins(_owner, target, fx) {
 		const tmp = STAT_GET(target, IE.IE_STONESKINS);
 		if (fx.Parameter1 > tmp) STAT_SET(target, IE.IE_STONESKINS, fx.Parameter1);
 		target.setSpellState(OpcodeParams.SS_IRONSKIN);
+		setSkinGradient(target);
 		target.addPortraitIcon(PI.IRONSKIN);
 		return FX_RESULT.APPLIED;
 	}
@@ -141,7 +149,7 @@ function fx_ironskins(_owner, target, fx) {
 	}
 	if (!fx.Parameter3) return FX_RESULT.NOT_APPLIED;
 	if (target.setSpellState(OpcodeParams.SS_STONESKIN)) return FX_RESULT.NOT_APPLIED;
-	target.setGradient?.(14);
+	setSkinGradient(target);
 	target.addPortraitIcon(PI.STONESKIN_IWD);
 	return FX_RESULT.APPLIED;
 }

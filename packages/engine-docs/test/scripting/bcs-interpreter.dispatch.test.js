@@ -5,7 +5,7 @@
 // the empty `NoAction` in that dispatch slot (GameScript.cpp:2208–2210 `PrintAction`,
 // :2283–2290 the `Unknown ` warning, Actions.cpp:98–101 the empty body), so one
 // unbound id warns once and its next dispatch runs the no-op and releases.
-// Port anchors: GameScript.js:658–662 (slot write + warning), :647 (the release
+// Port anchors: GameScript.js:674–678 (slot write + warning), :647 (the release
 // the installed no-op reaches), ScriptTables.js:413 (`getActionName` is
 // `IDSImporter symbolOf`, IDSImporter.js:66–68). The line carries the numeric id
 // *and* the linked table's name, as upstream's `Action: <id> <symbol>` does

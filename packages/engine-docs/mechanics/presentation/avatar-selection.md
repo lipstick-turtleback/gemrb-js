@@ -91,7 +91,7 @@ first row every time (AVT-1).
   or `rmax > 0xffff`. Ported (`mergeBloodColors`).
 - **walksnd.2da**: walk sound resref only — not animation geometry. The merge is
   ported (`mergeWalkSounds`, `Avatars.js:292`, called at `:183`); it fills
-  `walkSound`/`walkSoundCount`, which `playWalkSound` reads (`Actor.js:9281–9325`,
+  `walkSound`/`walkSoundCount`, which `playWalkSound` reads (`Actor.js:9278–9322`,
   `Actor.cpp:4720–4753`); [the walk-sound test](../../test/presentation/avatar-selection.walksnd.test.js)
   pins the merge's span, `*`, ieByte and refusal laws.
 - **stances.2da** (`:157–181`): row name = animID (exact match only), col0
@@ -181,7 +181,7 @@ switch statement for statement in `core/CharAnimations.js:addVHRSuffix`
 arms are live: `ATTACK*` indexes `Slash/Back/JabPrefix[WeaponType]`
 (`:2265–2277`, `CharAnimations.cpp:1925–1939`) and `SHOOT` indexes
 `RangedPrefix[RangedType]` (`:2331–2334`, `CharAnimations.cpp:2005–2008`), fed
-by the weapon `SetUsedWeapon`/`SetUsedShield` installed (`Actor.js:10382–10412`,
+by the weapon `SetUsedWeapon`/`SetUsedShield` installed (`Actor.js:10379–10409`,
 `Actor.cpp:10113–10169`). `READY` takes the two-handed `g13`:27 branch when
 `WeaponType` is `IE_ANI_WEAPON_2H` (`:2183–2192`,
 `CharAnimations.cpp:1994–2004`), and `HEAD_TURN` tosses upstream's coin
@@ -306,7 +306,7 @@ mismatches (`CD2/data/AREA060A.bif`, `AREA070C.bif`) are also demo trims;
 KEY sizes there are harmless (BIF entry lookup uses the internal locator,
 not the KEY size). The full-retail install resolves all of these. The engine logs each affected
 actor — `Couldn't create animationfactory: <resref> (0x<animID>)` at ERROR,
-once per part (`core/CharAnimations.js:910–925` ≡ `CharAnimations.cpp:1063`,
+once per part (`core/CharAnimations.js:915–930` ≡ `CharAnimations.cpp:1063`,
 verbatim upstream) — and
 returns no animation for that part instead of failing silently (rule 12).
 
@@ -487,11 +487,13 @@ palette from `Actor::Colors`:
   0xB0←0x29 skin, tail 0xB8–0xF8←0x35.
 - `buffer[1] = Color(0,0,0,255)` — shadow, half-trans'ed downstream (:3088).
 
-**LockPalette (CharAnimations.cpp:479–492)** — locks the color palette once
-usable: already-locked → no-op (:481); `GetAnimType() >= IE_ANI_PST_ANIMATION_1`
-(=56, CharAnimations.h:79) → PST animations never lock (:483–485). Upstream then keeps the
-gradients and marks every palette as changed (:486–491). The port's `lockPalette` initializes at once
-instead, with `setColors(gradients)` and `getAnimation(stanceID, S)`, and locks only if the main palette is there.
+**LockPalette (CharAnimations.cpp:479–492)** — stone or ice over the creature's own
+colours: already-locked → no-op (:481); `GetAnimType() >= IE_ANI_PST_ANIMATION_1`
+(=56, CharAnimations.h:79) → PST animations never lock (:483–485). It keeps the
+gradients and marks every palette as changed (:486–491). `SetupColors` then takes them for the body, and with
+`equipment` for weapon, shield and helmet too (:645–646). The next refresh takes the lock away (:552–557), and
+the effect, if it is still there, sets it again. Stone is gradient 72, for stoneskin and petrification; Icewind
+Dale's stoneskins are gradient 14 and cover the weapons (FXOpcodes.cpp:860–881, IWDOpcodes.cpp:427–433).
 
 Pinned in `packages/engine/test/charanimations-palette-verify.test.js`.
 

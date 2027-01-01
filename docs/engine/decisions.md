@@ -436,3 +436,10 @@ Three faults stood in one chain, each hidden by the one before. A copy of an eff
 have woken. The first is a difference of the languages (a union in C++), the other two are upstream's own. For the last one the
 choice was to let the creature's script see its death, and not just to drop the order that held it back: many scripts set
 variables of a quest in `Die()`. The whole chain is a test with the real files, since no part shows the fault alone.
+
+## 2027-01-02 · Stoneskin wears away, and stone looks like stone (STONEDICE-1, STONECOLOR-1)
+
+The Enhanced Editions roll dice for the number of skins. Upstream rolls them in the handler, which runs at every refresh, so the
+number only grows. The port rolls when the effect is first applied, as other effects with dice do. The amount without the dice was
+not an option: IESDP says that they are added. The colours of stone and ice follow upstream's present code in full, where the
+animation keeps the gradients and the body and the equipment are locked apart from each other.

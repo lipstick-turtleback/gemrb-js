@@ -115,11 +115,11 @@ export const FOLDED = {
 	"core/GameScript/GameScript.cpp:CheckSynonym":
 		"the function-identity lookup at ScriptTables.js:148 (GameScript.cpp:1377–1385)",
 	"core/GameScript/GameScript.cpp:CheckDeadException":
-		"inlined in GameScript.executeAction, GameScript.js:559 (GameScript.cpp:2256–2265)",
+		"inlined in GameScript.executeAction, GameScript.js:561 (GameScript.cpp:2256–2265)",
 	"core/GameScript/GameScript.cpp:CleanupIEScript":
 		"no process-global table exists: initializeIEScript returns them and GC owns them (GameScript.cpp:1318–1325,1738)",
 	"core/GameScript/GameScript.cpp:PrintAction":
-		"no buffer to append to: the trace passes PrintAction's own format string to logData, `Action: {} {}\\nSender: {}` — GameScript.js:620–629 (calls at GameScript.cpp:2311,2320) — and the unknown-action path renders the same text inline, GameScript.js:652",
+		"no buffer to append to: the trace passes PrintAction's own format string to logData, `Action: {} {}\\nSender: {}` — GameScript.js:634–644 (calls at GameScript.cpp:2311,2320) — and the unknown-action path renders the same text inline, GameScript.js:668",
 	// The GUI dispatch/motion helpers are folded into the Window/WindowManager
 	// event pass rather than kept as separate functions: the port's dispatch is one
 	// method that does the same steps in upstream's order, so a JS twin per C++

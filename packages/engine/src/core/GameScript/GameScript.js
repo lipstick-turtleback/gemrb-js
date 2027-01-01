@@ -327,6 +327,8 @@ export class ScriptRuntime {
 		this.rand = rand;
 		this.roll = roll;
 		this.log = log;
+		/** What #logMissing told already. */
+		this.missingTold = new Set();
 		this.getTriggerName = getTriggerName;
 		this.getActionName = getActionName;
 		this.matching = matching;
@@ -580,6 +582,18 @@ export class ScriptRuntime {
 		);
 	}
 
+	/**
+	 * Port addition (QUIETLOG-1): an order whose target is not here. It is told once for each script: that of Yxunomei sends
+	 * her first form away at every turn, long after it went. Who was here and is gone is a note, a name that nobody had is not.
+	 */
+	#logMissing(sender, level, name, text) {
+		if (this.missingTold.has(text)) return this.log("debug", text);
+		if (this.missingTold.size >= 500) this.missingTold.clear();
+		this.missingTold.add(text);
+		const gone = name && sender.getCurrentArea?.()?.hadActor?.(name);
+		this.log(gone ? "message" : level, text);
+	}
+
 	/** ExecuteAction (GameScript.cpp:2267–2349). */
 	executeAction(sender, action) {
 		const id = action.actionID;
@@ -625,9 +639,11 @@ export class ScriptRuntime {
 			} else {
 				const filter = overrider.objectFilters[0];
 				if (!(filter >= 21 && filter < 27))
-					this.log(
+					this.#logMissing(
+						sender,
 						"error",
-						`ActionOverride failed: target ${dumpObject(overrider, false)}, action ${this.getActionName(id)} (${id}), sender ${sender.scriptName || sender.Type}`,
+						overrider.objectName,
+						`ActionOverride failed: target ${dumpObject(overrider, false).trim()}, action ${this.getActionName(id)} (${id}), sender ${sender.scriptName || sender.Type}`,
 					);
 			}
 			return;
@@ -675,9 +691,11 @@ export class ScriptRuntime {
 				!namesAreaPart(sender, targetObject.objectName)
 			) {
 				// A name says that somebody is missed; "the nearest enemy" may just be dead by now (QUIETLOG-1).
-				this.log(
+				this.#logMissing(
+					sender,
 					targetObject.objectName ? "warning" : "message",
-					`${actionName}: target ${dumpObject(targetObject, false)} not found (sender ${sender.getScriptName?.() || sender.Type})`,
+					targetObject.objectName,
+					`${actionName}: target ${dumpObject(targetObject, false).trim()} not found (sender ${sender.getScriptName?.() || sender.Type})`,
 				);
 			}
 		}

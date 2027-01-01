@@ -122,7 +122,7 @@ test("setupPaperdollColours: gradients at shifted bytes, copy chains, shadow (:2
 	assert.equal(shifts[6], 0x1 >>> 24);
 });
 
-test("lockPalette: guards, forced init, MAIN palette lock (:439–452)", () => {
+test("lockPalette: guards, and the kept gradients (:479–492)", () => {
 	const mk = (animType, mainPalette) => {
 		const ca = Object.create(CharAnimations.prototype);
 		ca.paletteLocked = false;
@@ -149,15 +149,15 @@ test("lockPalette: guards, forced init, MAIN palette lock (:439–452)", () => {
 	assert.deepEqual(pst.calls, [], "ANIMATION_1=56 gate (:443)");
 	assert.equal(pst.paletteLocked, false);
 
-	// forced init + lock only when MAIN palette exists
-	const normal = mk(14, { tag: "pal" });
-	normal.lockPalette([1, 2, 3]);
-	assert.deepEqual(normal.calls, ["setColors:3", `getAnimation:7:${Orient.S}`], ":448–450");
-	assert.equal(normal.paletteLocked, true, ":451–452");
-
-	// no MAIN palette → init runs but stays unlocked
-	const bare = mk(14, null);
-	bare.lockPalette([1]);
-	assert.deepEqual(bare.calls, ["setColors:1", `getAnimation:7:${Orient.S}`]);
-	assert.equal(bare.paletteLocked, false);
+	// the gradients are kept and every palette is due, also before the first picture is there
+	for (const main of [{ tag: "pal" }, null]) {
+		const normal = mk(14, main);
+		normal.change = [false, false];
+		normal.lockPalette([1, 2, 3], true);
+		assert.deepEqual(normal.calls, [], ":486–491");
+		assert.equal(normal.paletteLocked, true);
+		assert.equal(normal.lockEquipment, true);
+		assert.deepEqual(normal.lockedColors, [1, 2, 3]);
+		assert.ok(normal.change.every(Boolean));
+	}
 });

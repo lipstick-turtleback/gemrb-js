@@ -44,7 +44,7 @@ const HANDLERS = [
 /**
  * The three names the opcode builders supply themselves rather than boot:
  * `makeEffectQueue` is the deprecated alias of `makeQueue` (both default to null in the IWD
- * builder's own bag, IWDOpcodes.js:2591–2592, so `ctx.makeQueue ?? ctx.makeEffectQueue` can
+ * builder's own bag, IWDOpcodes.js:2599–2600, so `ctx.makeQueue ?? ctx.makeEffectQueue` can
  * only ever take the first arm once boot supplies `makeQueue`).
  */
 const BUILDER_LOCAL = new Set(["makeEffectQueue"]);
@@ -123,7 +123,7 @@ test("the CharAnimations services bag supplies every name CharAnimations.js read
 	assert.ok(supplied.size >= 5, `bag parse found ${supplied.size} keys — the literal moved`);
 	// `getAvatarStruct`/`getAvatarsCount` are instance-bag seams: boot hands them to the actor,
 	// projectile and map bags (boot.js:3555–3556), and the factory installs its own copies on
-	// itself (CharAnimations.js:2266–2267). They are not part of this bag upstream either.
+	// itself (CharAnimations.js:2273–2274). They are not part of this bag upstream either.
 	const INSTANCE_BAG = new Set(["getAvatarStruct", "getAvatarsCount"]);
 	const missing = [...reads].filter((n) => !supplied.has(n) && !INSTANCE_BAG.has(n));
 	assert.deepEqual(

@@ -401,6 +401,8 @@ export class AreaMap extends Scriptable {
 		// the only representation (TileProps.h:42–127).
 		this.tileProps = services.tileProps ?? null;
 		this.actors = [];
+		/** Port addition (QUIETLOG-1): who was here and is not any more, by script name; 500 names at most. */
+		this.goneNames = new Set();
 		this.traversabilityCache = new TraversabilityCache(this); // Map.cpp:195
 		this.projectiles = []; // Map.h — active projectiles
 		this.mapnotes = []; // Map.h — map notes
@@ -504,6 +506,7 @@ export class AreaMap extends Scriptable {
 	deleteActor(idx) {
 		const actor = this.actors[idx];
 		if (actor) {
+			this.#noteGone(actor);
 			const game = this.game ?? this.services.game;
 			actor.stop(); // Map.cpp:1759 just in case
 			// game->LeaveParty(actor): a PC is demoted to NPC (Map.cpp:1760–1762)
@@ -1332,11 +1335,24 @@ export class AreaMap extends Scriptable {
 			log(LogLevel.WARNING, "Map", "RemoveActor: actor not found?"); // Map.cpp:2595
 			return;
 		}
+		this.#noteGone(actor);
 		actor.clearPath(true);
 		this.clearSearchMapFor(actor);
 		actor.setMap(null);
 		actor.AreaName = "";
 		this.actors.splice(index, 1);
+	}
+
+	/** Port addition (QUIETLOG-1): a script that still calls somebody who was here has lost nobody. */
+	#noteGone(actor) {
+		const name = actor.getScriptName?.();
+		if (name && this.goneNames.size < 500) this.goneNames.add(name);
+	}
+
+	/** Port addition (QUIETLOG-1): was somebody of this scripting name here, and is gone or lies dead? */
+	hadActor(name) {
+		for (const gone of this.goneNames) if (scriptNameEquals(gone, name)) return true;
+		return this.actors.some((actor) => scriptNameEquals(actor.getScriptName?.(), name));
 	}
 
 	/**

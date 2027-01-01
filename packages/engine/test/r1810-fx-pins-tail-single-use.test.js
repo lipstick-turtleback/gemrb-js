@@ -326,10 +326,8 @@ test("op 314 StoneSkin2Modifier: expiry sound, dead veto, golem stoneskin stat (
 		Array.isArray(locked),
 		"setGradient applies the seven colour slots through SetLockedPalette",
 	);
-	// setGradient does `g |= g << 16; g |= g << 8;` — two *sequential* ORs, stored unsigned
-	let g = locked[0];
-	g = (g | (g << 16)) >>> 0;
-	g = (g | (g << 8)) >>> 0;
+	// the body's byte only: weapon, shield and helmet keep their colours
+	const g = locked[0];
 	assert.equal(live.getStat(IE.IE_COLORS), g);
 	assert.equal(live.getStat(IE.IE_COLORS + 6), g, "seven colour slots, all set");
 });

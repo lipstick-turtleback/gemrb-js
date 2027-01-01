@@ -550,6 +550,8 @@ export class CharAnimations {
 		this.stanceID = 0;
 		this.previousStanceID = 0;
 		this.nextStanceID = 0;
+		this.lockEquipment = false;
+		this.lockedColors = null;
 		this.paletteLocked = false; // CharAnimations.h — distinct from the lockPalette method
 		this.GlobalColorMod = { locked: false, type: RGBModifier.NONE, speed: 0 }; // CharAnimations.h
 		// CharAnimations.cpp:717–720 — initial phase = 5*i ("less even" pulse)
@@ -766,7 +768,10 @@ export class CharAnimations {
 			}
 		}
 		// set by sanctuary and stoneskin (override global colors).
-		this.paletteLocked = false;
+		if (this.paletteLocked) {
+			this.paletteLocked = false;
+			this.change.fill(true);
+		}
 	}
 
 	/** GetAnimation (CharAnimations.cpp:911–1006) — stance substitution + cycle
@@ -1133,14 +1138,16 @@ export class CharAnimations {
 		} else {
 			const getPalette16 = this.services.getPalette16;
 			if (getPalette16) {
+				const location = colorLocation(type);
+				const locked =
+					this.paletteLocked && this.lockedColors && (location === 0 || this.lockEquipment);
 				const colors = setupPaperdollColours(
-					this.Colors,
-					colorLocation(type),
+					locked ? this.lockedColors : this.Colors,
+					locked ? 0 : location,
 					(i) => getPalette16(i)?.colors ?? [],
 				);
 				pal.copyColors(colors.colorData());
 			}
-			if (this.paletteLocked) return;
 		}
 
 		// handle color mods
@@ -2598,18 +2605,17 @@ export class CharAnimations {
 		}
 	}
 
-	/** LockPalette (CharAnimations.cpp:479–492) — PST anims never lock; forces
-	 * color+animation init; locks only once a MAIN palette exists. —
+	/** LockPalette (CharAnimations.cpp:479–492) — the body has these colours, no matter
+	 * what the stats say, and with `equipment` so have weapon, shield and helmet. PST anims never lock. —
 	 * verified, unit-tested (charanimations-palette-verify.test.js). */
-	lockPalette(gradients) {
+	lockPalette(gradients, equipment = false) {
 		if (this.paletteLocked) return;
 		// cannot lock colors for PST animations
 		if (this.getAnimType() >= PSTCode.ANIMATION_1) return;
-		// force initialisation of animation
-		this.setColors(gradients);
-		this.getAnimation(this.stanceID, Orient.S);
-		this.PartPalettes ??= new Array(PaletteType.MAX).fill(null);
-		if (this.PartPalettes[PaletteType.MAIN]) this.paletteLocked = true;
+		this.paletteLocked = true;
+		this.lockEquipment = equipment;
+		this.lockedColors = gradients;
+		this.change.fill(true);
 	}
 
 	/** MaybeUpdateMainPalette (CharAnimations.cpp:293–321) — verified, unit-tested (charanimations-lrsuffix.test.js). */
