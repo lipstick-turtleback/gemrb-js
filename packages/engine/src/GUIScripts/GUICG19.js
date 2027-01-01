@@ -43,13 +43,17 @@ export function onLoad(svc) {
 	}
 	const voices =
 		textAreaListResources(svc.gs ?? svc, voiceList, RESOURCE_DIRECTORY.CHR_SOUNDS) ?? [];
-	addDefaultVoiceSet(voiceList, voices, svc);
+	const standard = addDefaultVoiceSet(voiceList, voices, svc);
 	// ChangeVoice (GUICG19.py:85–89): play from the start of the sequence again.
 	voiceList.setAction(ControlAction.CustomAction, () => {
 		SoundIndex = 0;
 	});
 	// preselect the default entry to avoid an infinite loop if Play is pressed immediately
-	voiceList.setValue(0);
+	// Port deviation (rule 25; VOICESEX-1): a game without one begins with a voice of the hero's gender ("male1", "ffight1"),
+	// not with the first of the list, which gave a man "female1".
+	const letter = pc.getStat(IE.IE_SEX) === IE.SEX_FEMALE ? "f" : "m";
+	const own = standard ? 0 : voices.findIndex((voice) => voice.toLowerCase().startsWith(letter));
+	voiceList.setValue(Math.max(own, 0));
 
 	const charSound = () =>
 		overrideDefaultVoiceSet(svc, pc.getStat(IE.IE_SEX), voiceList.queryText());

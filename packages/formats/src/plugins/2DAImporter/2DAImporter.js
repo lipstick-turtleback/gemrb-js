@@ -295,9 +295,10 @@ export function parse2da(text, name = "<memory>") {
 	while (sigBeg < sigLine.length && WS_CHAR(sigLine[sigBeg])) sigBeg++;
 	const version = sigLine.slice(sigBeg);
 	// Port deviation (rule 25; QUIETLOG-1): the Enhanced Editions put more spaces into it, and that is no fault.
+	// Nor is the name of the creature that stands there in the tables of its sounds ("Achk/chicken"): a note.
 	if (!/^2DA\s+V1\.0/.test(version)) {
 		Log(
-			LogLevel.WARNING,
+			LogLevel.MESSAGE,
 			"2DAImporter",
 			"Bad signature ({})! Complaining, but not ignoring...",
 			name,

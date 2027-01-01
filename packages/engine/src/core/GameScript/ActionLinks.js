@@ -6120,7 +6120,7 @@ export const actionLinksBatch = [
 				// Actions.cpp:5845 — only Interface::SetCurrentContainer (Interface.cpp:3492–3499)
 				// arms this for the first selected PC, so a command from an unselected actor
 				// (or one superseded by a new selection) lands here and must say so.
-				Log(LogLevel.WARNING, "GameScript", "No container selected!"); // Actions.cpp:5845
+				Log(LogLevel.MESSAGE, "GameScript", "No container selected!"); // Actions.cpp:5845, a warning there (QUIETLOG-1)
 				sender.releaseCurrentAction();
 				return;
 			}
@@ -7255,7 +7255,6 @@ export const actionLinksBatch = [
 	["displaystringpoint", (s, a, r) => lookupActionHandler("floatmessagefixed")?.(s, a, r), 0],
 	["displaystringpointlog", (s, a, r) => lookupActionHandler("floatmessagefixed")?.(s, a, r), 0],
 	["endgame", (s, a, r) => lookupActionHandler("quitgame")?.(s, a, r), 0],
-	["gameover", (s, a, r) => lookupActionHandler("quitgame")?.(s, a, r), 0],
 	["gotostartscreen", (s, a, r) => lookupActionHandler("quitgame")?.(s, a, r), 0],
 	["losegame", (s, a, r) => lookupActionHandler("quitgame")?.(s, a, r), 0],
 	[
@@ -7410,8 +7409,9 @@ export const actionLinksBatch = [
 		0,
 	],
 	["finalsave", (s, a, r) => lookupActionHandler("savegame")?.(s, a, r), 0],
-	// Port addition (BG2:EE action 366, GameOver(I:STRREF)); upstream has no entry for it. The Black Pits'
-	// OHBDEF01.BCS is the only shipped caller: it ends an arena fight the party has lost.
+	// Port deviation (rule 25; GAMEOVER-1): action 366 of the Enhanced Editions, GameOver(I:STRREF), opens the window that
+	// says why the game is over, with Load and Quit. Upstream takes it for QuitGame (GameScript.cpp:718), which goes
+	// straight to the main menu. BALDUR.BCS calls it when nobody of the party lives, with -1: no text of its own.
 	[
 		"gameover",
 		(_sender, action, runtime) => {
@@ -7420,7 +7420,8 @@ export const actionLinksBatch = [
 				(runtime.log ?? defaultRuntimeLog)("error", "GameOver: no game is running");
 				return;
 			}
-			game.gameOver(action.int0Parameter);
+			const reason = action.int0Parameter | 0;
+			game.gameOver(reason === -1 ? undefined : reason);
 		},
 		0,
 	],

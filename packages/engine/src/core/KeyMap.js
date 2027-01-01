@@ -108,7 +108,8 @@ export class KeyMap {
 			if (RESERVED_KEY_NAMES.has(val)) continue; // KeyMap.cpp:55
 			// KeyMap.cpp:56–59 — "win1", "win2", "menu": multi-char or already set.
 			if (val.length > 1 || this.keymap.get(val) !== null) {
-				Log(LogLevel.WARNING, "KeyMap", "Ignoring key {}", val); // KeyMap.cpp:69–70
+				// KeyMap.cpp:69–70. A key given twice is a note: GemRB's own file names A twice for the same command (QUIETLOG-1).
+				Log(val.length > 1 ? LogLevel.WARNING : LogLevel.MESSAGE, "KeyMap", "Ignoring key {}", val);
 				continue;
 			}
 

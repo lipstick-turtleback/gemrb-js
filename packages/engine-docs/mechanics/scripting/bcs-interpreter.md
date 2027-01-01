@@ -519,7 +519,7 @@ nothing, and the ordinary non-blocking release still runs (`:2311–2315`;
 [pinned here](../../test/scripting/bcs-interpreter.dispatch.test.js)).
 The port's `executeAction` logs `Unknown Action: <id> <name>`
 (`GameScript.js:669`) with the same two fields: `getActionName` is the linked
-table's `symbolOf` (`ScriptTables.js:426`, `IDSImporter.js:66–68`), and an id
+table's `symbolOf` (`ScriptTables.js:427`, `IDSImporter.js:66–68`), and an id
 ACTION.ids does not carry leaves the name slot empty instead of printing
 `undefined` (ledger BCS-WARN-1, fixed wave 14). **The arm is only reachable if nothing binds
 the id.** Three names absent from the oracle's table — `continuegame`, `disableai` and
@@ -713,7 +713,7 @@ under `IsLocked()`** (`:2591–2594`, dispatch + XP law in §13 round-69 /
 `RemoveTraps` (`:2472–2551`) **landed round 74** — the trapped-detected-door
 verb runs the real BCS opcode; disarm is `Highlightable.tryDisarm`
 (`core/Scriptable/Highlightable.js:367`, reached from the door verb at
-`ActionLinks.js:8168`; a fail springs
+`ActionLinks.js:8169`; a fail springs
 the trap), ST_PROXIMITY unported (`mechanics/world/doors.md` §12). Correction (also
 `decisions.md` 2026-11-10): the round-70
 docs called an auto-close `Door::Trigger` timer backlog — **`Door` has no
@@ -1093,7 +1093,7 @@ A browser session (AR0602 new game + early combat) logged ten
 exposed three more the browser cutscene had not reached (`MultiPlayerSync`
 183, `ForceSpellPoint` 114, `ScreenShake` 254 — all fired by the CSJON#1096
 opening cutscene). Every id from that census has a handler in the port's action table
-(`multiplayersync` at `ActionLinks.js:7993`, `forcespellpoint` at `ActionLinks.js:5419`,
+(`multiplayersync` at `ActionLinks.js:7994`, `forcespellpoint` at `ActionLinks.js:5419`,
 and `screenshake` at `ActionLinks.js:2037` for the three the browser had not reached). The AR0602
 boot test reaches Imoen's `IMOEN10` dialog (`boot-scripts.test.js:440`) but filters only
 `ResourceManager` warnings (`:865`), so nothing polices missing action handlers on that route

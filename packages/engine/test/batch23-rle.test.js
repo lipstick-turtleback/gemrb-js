@@ -6,6 +6,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { addLogWriter, removeLogWriter } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { Direction, decodeRLEData, findRLEPos, RLEIterator } from "../src/index.js";
 
 test("DecodeRLEData literal pixels (RLE.h:27–31)", () => {
@@ -29,6 +30,24 @@ test("DecodeRLEData clamps a run to the buffer end (RLE.h:25)", () => {
 	// run claims 10 pixels but only 3 remain.
 	const out = decodeRLEData(Uint8Array.from([0, 9]), { w: 3, h: 1 }, 0);
 	assert.deepEqual([...out], [0, 0, 0]);
+});
+
+test("DecodeRLEData complains of missing pixels only: a last mark without its count is whole", () => {
+	const lines = [];
+	const writer = { writeLogMessage: (message) => lines.push(message.message), flush() {} };
+	addLogWriter(writer);
+	try {
+		// as BOOT01D of IWD:EE ends
+		assert.deepEqual([...decodeRLEData(Uint8Array.from([1, 2, 0]), { w: 3, h: 1 }, 0)], [1, 2, 0]);
+		assert.deepEqual(lines, []);
+		assert.deepEqual(
+			[...decodeRLEData(Uint8Array.from([1, 2, 0]), { w: 4, h: 1 }, 0)],
+			[1, 2, 0, 0],
+		);
+		assert.equal(lines.length, 1, "here a pixel is missing");
+	} finally {
+		removeLogWriter(writer);
+	}
 });
 
 test("DecodeRLEData 2D buffer (RLE.h:14)", () => {

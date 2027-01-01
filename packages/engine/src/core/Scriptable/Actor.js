@@ -8142,7 +8142,7 @@ export class Actor extends Movable {
 	deathVariable(text, name = this.getScriptName(), suffix = "") {
 		if (text.length <= 32) return text;
 		Log(
-			LogLevel.ERROR,
+			LogLevel.MESSAGE, // QUIETLOG-1: upstream's error, but Dead() cuts its name the same way and finds it
 			"Actor",
 			`Scriptname {} (name: {}) is too long for generating death globals${suffix}!`,
 			name,

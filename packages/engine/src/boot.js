@@ -1352,14 +1352,15 @@ export function createResourceCache(
 		});
 	}
 
-	function loadMosSprite(ref) {
+	function loadMosSprite(ref, silent = false) {
 		const key = upper(ref);
 		if (isNone(key)) return null;
-		return memo(parsed, `mos:${key}`, "MOS", () => {
+		const load = () => {
 			const bytes = scheduler.getBytesSync(key, extToType("mos"));
 			if (!bytes) return null;
 			return parseMosSync({ name: key, bytes }, { compression, scheduler }).getSprite2D();
-		});
+		};
+		return memo(parsed, `mos:${key}`, "MOS", load, silent);
 	}
 
 	function loadBamFont(ref, background = false) {
@@ -1670,7 +1671,16 @@ export function createResourceCache(
 				true,
 			),
 		peekBamFont: loadBamFont,
-		peekMosSprite: loadMosSprite,
+		// one argument only: the callers pass it on as a plain function
+		peekMosSprite: (ref) => loadMosSprite(ref),
+		/** A picture of any kind, as ImageMgr finds it: a MOS, else a BMP or PNG. Only a name without any of them is news. */
+		peekPicture(ref) {
+			const key = upper(ref);
+			if (isNone(key)) return null;
+			const found = loadMosSprite(key, true) ?? this.peekImageMgr(key)?.getSprite2D() ?? null;
+			if (!found) memo(parsed, `picture:${key}`, "picture", () => null);
+			return found;
+		},
 		peekPlt: (ref) =>
 			memo(
 				parsed,
@@ -4833,8 +4843,7 @@ export async function bootEngine({
 	 * indices (GetDoorIndices, WEDImporter.cpp:223–257) and the wall polygons.
 	 */
 	// ImageMgr (AREImporter.cpp:396, WMPImporter.cpp:109), through the resource cache.
-	const mapImage = (ref) =>
-		cache.peekMosSprite(ref) ?? cache.peekImageMgr(ref)?.getSprite2D() ?? null;
+	const mapImage = (ref) => cache.peekPicture(ref);
 
 	/**
 	 * ReadAutonoteINI (AREImporter.cpp:50–57): PST's built-in map notes, a loose file in the game
@@ -6306,7 +6315,7 @@ export async function bootEngine({
 		 * (MOSImporter : ImageMgr, so `SetBackground("STARTOLD")` is a mosaic),
 		 * then the static image formats. Same order as this file's `mapImage`.
 		 * It lives here because `SetBackground` reaches it through `svc.gs` (LSB-1). */
-		getImage: (ref) => cache.peekMosSprite(ref) ?? cache.peekImageMgr(ref)?.getSprite2D?.() ?? null,
+		getImage: (ref) => cache.peekPicture(ref),
 	};
 
 	/**

@@ -752,7 +752,7 @@ let boundPortrait = null;
  * no window → silent return (py:319–321). w8 V1: exported so RunFunction resolves.
  */
 export function updatePortraitWindow() {
-	if (!boundPortrait) return;
+	if (!boundPortrait || boundPortrait.win.subViews?.length === 0) return; // none, or gone with its game
 	boundPortrait.refresh();
 }
 

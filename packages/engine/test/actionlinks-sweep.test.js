@@ -687,7 +687,7 @@ test("UseContainer refuses without an armed container or a close approach and sa
 	// die silently (rule 12). r1436: messages are upstream-verbatim via the Log seam.
 	const none = captureLogs(() => handler("usecontainer")(sender, {}, runtime));
 	assert.equal(sender.released, 1, "the blocking action is released");
-	assert.deepEqual(none.lines, ["WARNING [GameScript] No container selected!"]);
+	assert.deepEqual(none.lines, ["MESSAGE [GameScript] No container selected!"]);
 	// 21 retries from the same spot (int2Parameter) is the upstream give-up threshold.
 	runtime.getCurrentContainer = () => ({ getScriptName: () => "Shelf1" });
 	const far = captureLogs(() => handler("usecontainer")(sender, { int2Parameter: 21 }, runtime));

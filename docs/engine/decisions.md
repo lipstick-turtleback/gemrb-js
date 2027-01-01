@@ -415,4 +415,10 @@ What was wrong is small: QUESTDONE-1, ENGINELINES-1, GOTITEM-1, JOURNALWIDE-1. W
 
 **Every area of a game can be visited (owner request).** `npm run areas:tour` lets the party into each area, runs its scripts and keeps a picture and the log. It runs one game at a time and within
 2 GB, by the owner's order: six at once took the whole machine. It found SPACENAME-1, TRUELIGHT-1 and ENDTWICE-1, all three in GemRB too, and our own ONESOUND-1 and ANIMNAME-1. A warning in the log now means that
-something is wrong (QUIETLOG-1): what the games' own files lack is a note.
+something is wrong (QUIETLOG-1): what the games' own files lack is a note. With `--talk` the party, which cannot die then, also talks to everybody it
+meets there, with an answer not given before each time.
+
+**Every script and talk of the three games is read in a test (owner request).** `tests/integration/scripts-of-a-game.test.js` reads them as the engine does, without one complaint, and looks for a function for each
+command they use. The tests with the files of IWD:EE run by default now where that game is, as those of BG2:EE do.
+
+**GameOver is no alias of QuitGame (GAMEOVER-1).** The Enhanced Editions call it when nobody of the party lives, with the text to show or -1. Upstream leaves for the menu, so the window with Load and Quit is never seen there.

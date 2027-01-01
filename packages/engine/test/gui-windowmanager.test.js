@@ -212,6 +212,31 @@ test("WindowManager treats disabled and modal windows as input barriers", () => 
 	assert.ok(top.needsDraw() && game.needsDraw());
 });
 
+test("Escape closes an open window once, and a disabled one too (ESCAPETWICE-1)", () => {
+	const manager = new WindowManager();
+	const closed = [];
+	const closeWindow = manager.closeWindow.bind(manager);
+	manager.closeWindow = (win) => {
+		closed.push(win.windowId);
+		closeWindow(win);
+	};
+	const pressEscape = () =>
+		manager.dispatchEvent({
+			type: EventType.KeyDown,
+			keycode: GEM_KEY.ESCAPE,
+			keyboard: { keycode: GEM_KEY.ESCAPE },
+			mod: 0,
+		});
+	manager.createWindow(1, new Region(0, 0, 50, 50)).focus();
+	assert.ok(pressEscape());
+	assert.deepEqual(closed, [1], "the window did it itself");
+	const disabled = manager.createWindow(2, new Region(0, 0, 50, 50));
+	disabled.focus();
+	disabled.setDisabled(true);
+	assert.ok(pressEscape());
+	assert.deepEqual(closed, [1, 2]);
+});
+
 test("WindowManager orders relative to the named window and hits controls on transparent art", () => {
 	const manager = new WindowManager();
 	const first = manager.createWindow(1);

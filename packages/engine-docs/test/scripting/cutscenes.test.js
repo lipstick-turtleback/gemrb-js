@@ -63,7 +63,7 @@ test("default routing skips unresolved and empty blocks, selects the first respo
 		},
 		setCutSceneRunner: (target) => runners.push(target === a ? "a" : "b"),
 		log: (level, msg) => {
-			if (level === "error") errors.push(msg);
+			if (level !== "debug") errors.push(msg);
 		},
 	});
 	const script = new GameScript(

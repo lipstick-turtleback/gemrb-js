@@ -42,23 +42,14 @@ let proxyID = 1000;
 /** AddScrollbarProxy (CommonWindow.py:20–31) — an invisible view spanning from
  * the column's left control to its scrollbar; it forwards wheel input to the
  * bar (View.cpp:749–770). Upstream adds it in front of control 99 ("just
- * something behind all the buttons and labels"); a missing sibling asserts
- * upstream, so the port logs and lets the attach append (rule 12). */
+ * something behind all the buttons and labels"). */
 export function addScrollbarProxy(win, sbar, leftctl) {
 	const frame = sbar.frame;
 	const ctlFrame = leftctl.frame;
 	const proxy = new View(new Region(ctlFrame.x, frame.y, frame.x - ctlFrame.x, frame.h));
 	proxy.controlId = proxyID++;
-	const back = win.getControl(99);
-	if (!back) {
-		Log(
-			LogLevel.WARNING,
-			"CommonWindow",
-			"AddScrollbarProxy: window {} has no control 99 sibling; attaching in front",
-			win.windowId,
-		);
-	}
-	win.addSubviewInFrontOfView(proxy, back);
+	// A window without that control (the temples of IWD:EE) gets it behind everything, which is the same (View.cpp:394–404).
+	win.addSubviewInFrontOfView(proxy, win.getControl(99));
 	proxy.setEventProxy(sbar);
 	return proxy;
 }

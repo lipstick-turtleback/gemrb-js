@@ -109,7 +109,8 @@ export class WindowManager {
 		this.screen = new Region(0, 0, seed.w ?? 0, seed.h ?? 0);
 		// WindowManager.cpp:57–59 — the real game window exists before any CHU
 		// window, starts hidden and is not part of the ordered windows collection.
-		this.gameWin = new Window(this.screen, this);
+		// Nothing scrolls in it, so it asks for no scroll bars (upstream logs that there are none yet, ScrollView.cpp:117).
+		this.gameWin = new Window(this.screen, this, false);
 		this.gameWin.setFlags(WindowFlags.Borderless | ViewFlags.Invisible, BitOp.SET);
 		this.gameWin.setFrame(this.screen);
 		// FadeColor (WindowManager.h) — a default-constructed Color is transparent;
@@ -608,8 +609,8 @@ export class WindowManager {
 		const im = this.services.getImageMgr?.(ref) ?? null;
 		if (im) frame = im.getSprite2D?.() ?? null;
 		if (!frame) {
-			// Port addition (rule 12): upstream is silent, a missing border pack is loud.
-			Log(LogLevel.WARNING, "GUI", "Window frame edge '{}' unavailable", ref);
+			// Port addition (rule 12): upstream is silent. Most games have frames for some sizes of the screen only.
+			Log(LogLevel.MESSAGE, "GUI", "Window frame edge '{}' unavailable", ref);
 		}
 		this.#winFrames.set(ref, frame);
 		return frame;
@@ -797,7 +798,8 @@ export class WindowManager {
 		// screen — controller button events are flagged screen and carry no pos.
 		const isScreenEvent = event.isScreen ?? Boolean(event.pos);
 		for (const target of this.nextEventWindows(event)) {
-			const handled = target.isDisabled() || this.#dispatchTo(target, event);
+			const disabled = target.isDisabled();
+			const handled = disabled || this.#dispatchTo(target, event);
 			// WindowManager.cpp:458–467 — no modal exception: an unhandled event on any
 			// target ends the loop (falls through to `return false`)
 			if (!handled) continue;
@@ -815,6 +817,7 @@ export class WindowManager {
 			} else if (
 				event.type === EventType.KeyDown &&
 				event.keycode === GEM_KEY.ESCAPE &&
+				disabled && // before the key: a window that closes itself on Escape is disabled by now
 				(target.flags & (ViewFlags.Disabled | ViewFlags.IgnoreEvents)) === ViewFlags.Disabled
 			) {
 				target.close();
@@ -905,9 +908,10 @@ export class WindowManager {
 		if (this.windows.length > 1 && win !== win2) {
 			const idx = this.windows.indexOf(win);
 			if (idx < 0 || !this.isOpenWindow(win2)) {
-				// Port addition (rule 12): upstream returns false silently
+				// Port addition (rule 12): upstream returns false silently. The game window is behind all others and never in
+				// the list, so giving it the focus while one is open changes no order: a note (QUIETLOG-1).
 				Log(
-					LogLevel.WARNING,
+					win === this.gameWin ? LogLevel.MESSAGE : LogLevel.WARNING,
 					"GUI",
 					"OrderRelativeTo refused: {} or {} not an open window",
 					win?.windowId,
@@ -981,8 +985,9 @@ export class WindowManager {
 				// always windows.front() (WindowManager.cpp:132–136), so the search from it
 				// (:166–170) misses only a window that is not open at all (r2301: the old text
 				// said "behind the modal window", which cannot happen).
+				// The game window is never in that list and waits behind the loading screen (QUIETLOG-1).
 				Log(
-					LogLevel.WARNING,
+					win === this.gameWin ? LogLevel.MESSAGE : LogLevel.WARNING,
 					"GUI",
 					"FocusWindow refused: window {} is not open (modal window {} is up)",
 					win?.windowId,

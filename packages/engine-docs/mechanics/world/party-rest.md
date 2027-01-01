@@ -56,7 +56,7 @@ GemRB `core/Game.h:100–107`, `core/Game.cpp:1286–1331,1537–1543,1766–186
   feature, not a port regression — do not "fix" it against the oracle.
 
 The port adds one guard upstream does not have: when the leader has no current area it denies
-MayNotRest (`core/Game.js:851–853`) instead of dereferencing the assert at `Game.cpp:1796–1798`.
+MayNotRest (`core/Game.js:852–854`) instead of dereferencing the assert at `Game.cpp:1796–1798`.
 [`party-rest.area.test.js`](../../test/world/party-rest.area.test.js) pins the three fields,
 both actions, the PST flag reuse and the familiar limb (forest is not a familiar rest type, and
 the outdoor early return skips that scan entirely).
@@ -72,7 +72,7 @@ were consumed, the pass bails before touching anyone (`Game.cpp:1907–1909`): a
 rest restores **nothing** — no `ClearPath`, no `Heal`, no `Rest`, no `PartyRested`, no
 `CastOnRest`, and `RestParty` returns before the dream, movie, healing summary, `PartyRested` and
 the HOUR token. The port's private pass returns `{slept: 0}` before its loop
-(`core/Game.js:884–885`) and the wrapper returns false on `slept !== 8` (`:971`). A **partial**
+(`core/Game.js:885–886`) and the wrapper returns false on `slept !== 8` (`:971`). A **partial**
 rest is the opposite arm: it heals `max(1, trunc(hp × slept / H))` (zero HP keeps its full-heal
 meaning), calls `Rest(slept)` so detox and item recharge follow the partial rules, suppresses the
 repeat, emits no `PartyRested`, and also returns without presentation
@@ -148,7 +148,7 @@ GemRB `core/Game.cpp:86–97,1710–1757,1959–2039,2325–2333`.
 
 1. Read Heal Party on Rest (default zero) and test NoRepeats before the initial pass. A partial pass ends the wrapper. A full pass with HP zero or repetition disabled displays HealingRest. Otherwise repeat only if CastOnRest reported unmet need. When repetition is allowed and the first pass needs no repeat, neither healing summary branch runs. **Both summaries go through the `ieStrRef` overload** — `DisplayString(GetStringReference(idx), WHITE, STRING_FLAGS::NONE)` (`Game.cpp:1976–1977`, `:1991–1992`) — whose INVALID guard (`DisplayMessage.cpp:203`) drops the line. BG2:EE's `strings.2da` stores HEALING_REST and HEALING_REST_FULL (rows 193/194) as `-1`, so **a BG2:EE rest prints no healing summary at all**; classic profiles ship the strings and do print it. Using the HCStrings overload (`DisplayConstantString`) instead prints an empty line _and_ adds the SOUND flag there, which is what this port did until **R-02** (r2099); [the rest-message test](../../../engine/test/r2099-rest-healing-message.test.js) pins the INVALID drop, the absence of the sound flag, and the classic preservation case. The guard itself is **unsigned**: a `strings.2da` cell arrives through `Table.queryFieldAsStrRef` `= queryFieldUnsigned` (`TableMgr.h:72–77`) as `4294967295`, so a `=== -1` test never fires and the blank line returns — that was **REST30-1** (r2121), fixed by `isInvalidStrRef` (`core/DisplayMessage.js`) behind all four guards and pinned against a `-1`-answering table. The repeat passes read a private `#restHealOnly` flag instead of setting the `Heal Party on Rest` dictionary value to 99 as `Game.cpp:1984,1987` does; the only oracle reader of that value is `AdvanceTime`'s `healOnly` (`Game.cpp:1442`), which the flag reproduces, and nothing else reads it mid-rest, so the difference is unobservable and deliberate (**REST30-3**).
 2. For repeats set the preference to 99, run unchecked eight-hour passes and add eight to the displayed duration only when an extra pass requests another pass. Restore the preference, subtract eight hours from the game clock and advance those hours again to present the final transition. Display HealingRestFull. Example with repeat results true then false gives 16 elapsed hours and a displayed count of 8. The port's private guard (`#restHealOnly`) only suppresses the clock and day/night transitions
-   during those extra passes (`core/Game.js:1053–1070`, `:1078–1079`); it is **not** a pass bound. The
+   during those extra passes (`core/Game.js:1054–1071`, `:1078–1079`); it is **not** a pass bound. The
    loop ends when `CastOnRest` answers false. Port addition: it also ends, with a line in the log, after a
    night that leaves the living no better off than before, which would repeat for ever. The
    [interrupt test](../../test/world/party-rest.interrupt.test.js) runs three extra passes and

@@ -409,7 +409,7 @@ function getButton(c, frame, noImage, services, location) {
 		// must still resolve GetControl(id)). The wording is upstream's, although its
 		// "skipping control" means only that the images are skipped (IWE-4).
 		Log(
-			LogLevel.ERROR,
+			c.image ? LogLevel.ERROR : LogLevel.MESSAGE, // a spare button names no picture (QUIETLOG-1)
 			"CHUImporter",
 			"Cannot Load Button Images, skipping control: {} names BAM '{}'",
 			location,
@@ -444,8 +444,11 @@ function getButton(c, frame, noImage, services, location) {
 		["disabled", disabledIndex],
 	].filter(([, index]) => index >= cycleSize);
 	if (unpaintable.length) {
+		// An empty cycle is how the files make a button that cannot be seen, and a button that is never off has no
+		// picture for it: notes, both (QUIETLOG-1). One that loses its usual face is worth a warning.
+		const hurt = cycleSize > 0 && c.frameUnpressed >= cycleSize;
 		Log(
-			LogLevel.WARNING,
+			hurt ? LogLevel.WARNING : LogLevel.MESSAGE,
 			"CHUImporter",
 			"{}: BAM '{}' cycle {} has {} frames; frame index out of range ({}), so those button states paint nothing",
 			location,

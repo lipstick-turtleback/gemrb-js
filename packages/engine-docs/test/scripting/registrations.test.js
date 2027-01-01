@@ -103,7 +103,7 @@ test("the first spelling keeps the slot and a second one cannot add its object f
 	);
 });
 
-test("an unbound name leaves the slot free for a later spelling; only an unbound slot warns", () => {
+test("an unbound name leaves the slot free for a later spelling; only an unbound slot is logged", () => {
 	const hit = () => "hit";
 	const resolved = build({
 		action: "IDS\n10 Miss()\n10 Hit()",
@@ -121,7 +121,7 @@ test("an unbound name leaves the slot free for a later spelling; only an unbound
 	assert.ok(
 		lonely.logs.some(
 			([level, message]) =>
-				level === "warning" && message.includes("Couldn't assign function to action: 11 nope()"),
+				level === "message" && message.includes("Couldn't assign function to action: 11 nope()"),
 		),
 		JSON.stringify(lonely.logs),
 	);
@@ -226,7 +226,7 @@ test("a null registration blocks nothing, warns nothing, and frees the slot", ()
 	assert.ok(
 		lonely.logs.some(
 			([level, message]) =>
-				level === "warning" && message.includes("Couldn't assign function to action: 13 ghost()"),
+				level === "message" && message.includes("Couldn't assign function to action: 13 ghost()"),
 		),
 		JSON.stringify(lonely.logs),
 	);

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Plays a real game as a player does, without a browser: the windows are open, the pointer and the keys go in where a
 // page puts them, and a second of the game takes a few milliseconds.
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { crc32, deflateSync } from "node:zlib";
 import {
@@ -12,6 +12,7 @@ import {
 	PATH_MAP_FLAGS,
 	Point,
 } from "@gemrb-js/engine";
+import { readEngineName } from "@gemrb-js/engine/core/Interface.js";
 import { getContainerWindowState } from "@gemrb-js/engine/GUIScripts/Container.js";
 import { enterGame as enterGameScript } from "@gemrb-js/engine/GUIScripts/Game.js";
 import { getWorldMapControl } from "@gemrb-js/engine/GUIScripts/GUIMACommon.js";
@@ -28,7 +29,7 @@ import {
 	runMenus,
 } from "@gemrb-js/host";
 import { nodeCompression } from "@gemrb-js/platform-node/compression";
-import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
+import { NodeFilesystem, userProfilePathFromEnv } from "@gemrb-js/platform-node/filesystem";
 import { createRandomHero, startArea, trainMember } from "@gemrb-js/scenarios";
 import { linkInstall } from "@gemrb-js/scenarios/node";
 
@@ -135,6 +136,13 @@ export async function startPlayer({
 	linkInstall(root, install);
 	const { HOME } = process.env;
 	process.env.HOME = root; // what the engine keeps beside the game, such as a character it exports
+	const engineLua = join(root, "engine.lua");
+	if (existsSync(engineLua)) {
+		const profile = readEngineName(readFileSync(engineLua, "utf8"));
+		mkdirSync(join(userProfilePathFromEnv({ HOME: root }), profile, "characters"), {
+			recursive: true,
+		});
+	}
 	const browser = fakeBrowser();
 	const life = new AbortController();
 	let now = 1000;

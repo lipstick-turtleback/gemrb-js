@@ -88,7 +88,6 @@
 		}
 	],
 	"log": [
-		"warning: [other:RLE] DecodeRLEData: RLE stream ended early (13x13)",
 		"error: [other:GUIScript] Serious problem in GetCombatDetails: could not find the hitting header!"
 	]
 }

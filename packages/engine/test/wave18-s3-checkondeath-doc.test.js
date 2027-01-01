@@ -91,8 +91,10 @@ test("checkOnDeath truncates an over-long death key and logs it (Actor.cpp:5905â
 	assert.equal(written[0].length, 32, "ieVariable is FixedSizeString<32> (CString.h:156â€“165)");
 	assert.equal(written[0], DEAD_KEY(scriptName).slice(0, 32), "and it is the truncated key");
 	assert.equal(written[1], 1, "always set to 1 (Actor.cpp:5912)");
-	const logged = lines.find(([level]) => level === LogLevel.ERROR);
-	assert.ok(logged, "the over-long name is an ERROR, not a silent different key");
+	const logged = lines.find(
+		([level, text]) => level === LogLevel.MESSAGE && /death globals/.test(text),
+	);
+	assert.ok(logged, "the over-long name is noted, not a silent different key");
 	assert.match(logged[1], /is too long for generating death globals/);
 });
 

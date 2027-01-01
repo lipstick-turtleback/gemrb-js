@@ -122,7 +122,7 @@ Rules are numbered for citation and the numbers never change. By theme:
    npm run test:changed                # the changed projects and all that use them; says what it skips
                                        # (-- --only: without the users, while you work)
    npm test                            # guarded (rule 22): unit + real BG2:EE checks
-                                       # (GRB_TEST_EE=1 by default; npm run test:public needs no game data)
+                                       # (GRB_TEST_EE=1 by default, GRB_TEST_IWDEE=1 where that game is; npm run test:public needs no game data)
    npm run check:fix && npm run check  # biome + prettier + the repo gates (purity, cites,
                                        # spec bare cites, doc commands, pins, ledger,
                                        # catch/refusal logs, loops, doc links…)

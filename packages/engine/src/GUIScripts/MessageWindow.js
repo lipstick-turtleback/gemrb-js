@@ -364,6 +364,8 @@ export function bindMessageWindow(win, svc, bindings = {}) {
 
 	/** UpdateControlStatus (MessageWindow.py:177–245). */
 	function updateControlStatus(init = false) {
+		// The window went with its game: upstream asks for it by name and finds none (MessageWindow.py:178–181).
+		if (win.subViews?.length === 0) return;
 		// MessageWindow.py:184–194 — every call re-arms the expand/contract state:
 		// PGUP/PGDOWN global hotkeys, the resize anchors and contract's visibility.
 		expand.setDisabled(false);

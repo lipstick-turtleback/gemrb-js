@@ -691,7 +691,7 @@ export class ScriptRuntime {
 		if (sender.Type === ST_ACTOR) {
 			sender.activate();
 			if (flags & AF_ALIVE && sender.getInternalFlag() & IF.STOPATTACK) {
-				this.log("warning", "Aborted action due to death!");
+				this.log("message", "Aborted action due to death!"); // QUIETLOG-1: upstream warns
 				sender.releaseCurrentAction();
 				return;
 			}
@@ -792,9 +792,10 @@ export class GameScript {
 				// GemRB logs the bare message + dumps the object in CUTSCENE debug mode
 				// (GameScript.cpp:1978–1981); retain the cutscene and sender as context.
 				const obj = firstAction.objects[1];
+				// "Player5" is nobody in a smaller party; a name says that somebody is missed (QUIETLOG-1).
 				this.runtime.log(
-					"error",
-					`Failed to find CutSceneID target in cutscene "${this.name}" (sender "${sender.getScriptName?.()}")`,
+					obj?.objectName ? "error" : "message",
+					`Failed to find CutSceneID target in cutscene "${this.name}" (sender "${sender.getScriptName?.()}"): ${obj ? dumpObject(obj, false).trim() : "no object"}`,
 				);
 				if (inDebugMode(DebugMode.CUTSCENE) && obj) dumpObject(obj);
 				continue;

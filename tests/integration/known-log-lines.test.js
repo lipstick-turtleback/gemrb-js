@@ -36,16 +36,6 @@ const ACCEPTED = [
 	{ match: /No Audio Driver Available/u, doc: "No Audio Driver Available" },
 	{ match: /No Video Driver Available/u, doc: "No Video Driver Available" },
 	{ match: /Couldn't find PRO '/u, doc: "Couldn't find PRO" },
-	{ match: /Couldn't assign function to action: /u, doc: "Couldn't assign function" },
-	{ match: /Couldn't assign function to override action: /u, doc: "Couldn't assign function" },
-	// r2126 (PARTY-AI-ACTIONS-2): an id the table leaves unbound is answered by the instant-flag and
-	// actsleep passes with one line each; documented in the same known-issues row as the assignment
-	// failures, which is where the unbound name comes from.
-	{
-		match: /(?:instant|actsleep) action \d+ \(.*\) doesn't exist, ignoring/u,
-		doc: "doesn't exist, ignoring",
-	},
-	{ match: /Ignoring key /u, doc: "Ignoring key" },
 ];
 
 /** Rebuild a log line from the logger's arguments, dropping the `"{}"` placeholder. */
@@ -89,7 +79,7 @@ test("every warning and error a real boot prints is a documented family", { skip
 	const seen = await boot();
 	const bad = seen.filter((line) => line.level === "warning" || line.level === "error");
 	// A boot that logged nothing would pass vacuously; a real BG2:EE campaign load prints this many.
-	assert.ok(bad.length >= 20, `the boot printed its warnings (${bad.length})`);
+	assert.ok(bad.length >= 8, `the boot printed its warnings (${bad.length})`);
 	const unknown = bad.filter((line) => !ACCEPTED.some((family) => family.match.test(line.text)));
 	assert.deepEqual(
 		unknown.map((line) => `${line.level}: ${line.text}`),

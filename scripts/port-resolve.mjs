@@ -103,15 +103,15 @@ export const FOLDED = {
 	"core/GameScript/GameScript.cpp:SetupOverrideActions":
 		"applyOverrides, ScriptTables.js:160 (GameScript.cpp:1559–1592)",
 	"core/GameScript/GameScript.cpp:LoadActionFlags":
-		"loadActionFlags closure, ScriptTables.js:321 (GameScript.cpp:1345–1374)",
+		"loadActionFlags closure, ScriptTables.js:322 (GameScript.cpp:1345–1374)",
 	"core/GameScript/GameScript.cpp:SetupSavedTriggers":
-		"applyFlags('svtriobj'), ScriptTables.js:199,345 (GameScript.cpp:1637–1664)",
+		"applyFlags('svtriobj'), ScriptTables.js:200,345 (GameScript.cpp:1637–1664)",
 	"core/GameScript/GameScript.cpp:InitializeObjectIDS":
-		"readObjectLayouts, ScriptTables.js:214 (GameScript.cpp:1666–1696)",
+		"readObjectLayouts, ScriptTables.js:215 (GameScript.cpp:1666–1696)",
 	"core/GameScript/GameScript.cpp:InitializeDialogObjectIDS":
-		"readObjectLayouts dialog block, ScriptTables.js:224 (GameScript.cpp:1701–1734)",
+		"readObjectLayouts dialog block, ScriptTables.js:225 (GameScript.cpp:1701–1734)",
 	"core/GameScript/GameScript.cpp:FindIdentifier":
-		"idTargets lookup with the same warning, ScriptTables.js:237 (GameScript.cpp:1304–1315)",
+		"idTargets lookup with the same warning, ScriptTables.js:238 (GameScript.cpp:1304–1315)",
 	"core/GameScript/GameScript.cpp:CheckSynonym":
 		"the function-identity lookup at ScriptTables.js:148 (GameScript.cpp:1377–1385)",
 	"core/GameScript/GameScript.cpp:CheckDeadException":
@@ -136,7 +136,7 @@ export const FOLDED = {
 	"core/GUI/Window.cpp:SupportsAction":
 		"the `if (!handler) return;` guard at the top of Window.#runEventHandler is Window::SupportsAction (Window.js:360–361; Window.cpp:359–362)",
 	"core/GUI/WindowManager.cpp:ScreenPosFromEvent":
-		"the controller-mask branch of nextEventWindows: controller events hit-test at mousePos(), everything else at event.pos (WindowManager.js:273–283; WindowManager.cpp:351–358)",
+		"the controller-mask branch of nextEventWindows: controller events hit-test at mousePos(), everything else at event.pos (WindowManager.js:274–284; WindowManager.cpp:351–358)",
 	"core/GUI/View.cpp:DragOp":
 		"the DragOp class itself — constructor fields plus the ~DragOp law in dispose(), which every drag clear calls (View.js:81–92; View.cpp:20–28)",
 	"core/GUI/TextArea.cpp:KeyEvent":

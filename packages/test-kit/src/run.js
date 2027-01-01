@@ -75,7 +75,8 @@ export function choose(argv, root, changes) {
 	}
 	let files = positionals.length ? positionals : chosen.flatMap((p) => testsOf(projects, p, root));
 	const env = {};
-	if (options.public) Object.assign(env, { GRB_TEST_EE: "0", GRB_TEST_DATA: "0" });
+	if (options.public)
+		Object.assign(env, { GRB_TEST_EE: "0", GRB_TEST_IWDEE: "0", GRB_TEST_DATA: "0" });
 	if (options.demo) {
 		if (!existsSync(gameFolder(DEMO_FILE)))
 			throw new Refusal(

@@ -316,6 +316,8 @@ the callback moving with the instance).
   disables the next session's `EveryoneDead`) — where upstream has no Game object at all. The flag pump
   now supplies `Game#reset`, the port's in-place analogue of `game = nullptr` / `std::move(newGame)`
   (GO-27-1).
+- **Port deviation (rule 25; GAMEOVER-1):** the script command `GameOver(text)` of the Enhanced Editions opens the death window with that text, or the
+  usual one for -1. Upstream has it as another name of `QuitGame` (`GameScript.cpp:718`), and `BALDUR.BCS` calls it when nobody of the party lives, so the window never showed.
 - The death window asks for a **window pack computed from the screen**: `GUIWORLD.py:125` reads
   `GUICommon.GetWindowPack()`, which picks `GUIW20`/`GUIW19`/`GUIW13`/`GUIW10`/`GUIW08` from
   `SV_HEIGHT`/`SV_WIDTH` + `HasResource` and defaults to `GUIW` (`GUICommon.py:20–71`). The port asks a

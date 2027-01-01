@@ -7,6 +7,7 @@
 //
 //   --seconds N   how long the party stays (4)     --out DIR   another folder for the pictures
 //   --from N      skips the first areas            --count N   stops after so many
+//   --talk        also talks to everybody there, each time with the answers not given before; nobody can die then
 //
 // It writes a picture of each area, report.txt (what was wrong, area by area) and log.txt (the same with the lines that are
 // known to be harmless). Look at the pictures: an area can be wrong without a word in the log. The party has done nothing
@@ -26,8 +27,10 @@ const STEPS_A_SECOND = 15;
 /** Seconds for the prologue and the cutscene a new game may open with. */
 const LONGEST_OPENING = 180;
 const MOST_MEMORY = 1100 * 1024 * 1024;
+const MOST_TALKS = 60;
 /** Lines that say nothing about an area. */
-const KNOWN = /PLT|INVBUT|Bad signature|BALDUR\.bmp|compressing|Skipping empty section/;
+const KNOWN =
+	/did not talk|PLT|INVBUT|Bad signature|BALDUR\.bmp|compressing|Skipping empty section/;
 
 const { values, positionals } = parseArgs({
 	allowPositionals: true,
@@ -36,6 +39,7 @@ const { values, positionals } = parseArgs({
 		out: { type: "string" },
 		from: { type: "string", default: "0" },
 		count: { type: "string", default: "100000" },
+		talk: { type: "boolean", default: false },
 		worker: { type: "boolean", default: false },
 	},
 });
@@ -60,6 +64,7 @@ async function lead() {
 	while (next < Math.min(last, total)) {
 		const before = next;
 		const args = ["--worker", "--seconds", values.seconds, "--out", out, "--from", String(next)];
+		if (values.talk) args.push("--talk");
 		args.push("--count", String(last - next), "--", name, ...asked);
 		const child = fork(fileURLToPath(import.meta.url), args);
 		child.on("message", (message) => {
@@ -91,6 +96,7 @@ async function visit() {
 
 	/** Why the party cannot go on to the next area as it is, or nothing. */
 	const spent = () => {
+		if (!player.map) return "the game is over";
 		const state = game.pcs.reduce((all, pc) => all | pc.getStat(IE.IE_STATE_ID), 0);
 		if (state & IE.STATE_DEAD) return "somebody died";
 		if (state & (IE.STATE_MINDLESS | IE.STATE_CANTMOVE)) return "somebody is out of control";
@@ -105,6 +111,40 @@ async function visit() {
 			await player.pressButton("DONE");
 			if (player.talk) await player.listen([]);
 			if (eng.isPaused()) eng.setPause(false);
+		}
+	};
+
+	/** Talks to everybody of the area who has something to say, until one of them leads the party away. */
+	const talkToAll = async (map, notes) => {
+		const [hero] = game.pcs;
+		const met = new Set();
+		const next = () =>
+			player.map &&
+			player
+				.people()
+				.find(
+					(one) =>
+						!one.InParty &&
+						!met.has(one) &&
+						one.getDialog?.(0) &&
+						one.getStat(IE.IE_EA) < IE.EA_EVILCUTOFF,
+				);
+		// bound: everybody is met once, and an area holds no more than MOST_TALKS of them
+		for (let one = next(); one && met.size < MOST_TALKS; one = next()) {
+			met.add(one);
+			if (player.map !== map || inCutSceneMode(() => eng.control)) return;
+			hero.stop();
+			hero.setPosition(new Point(one.Pos.x + 24, one.Pos.y + 12), true);
+			player.selectAll();
+			try {
+				if (!(await player.talkTo(one, [], 9))) notes.push(`(${one.getScriptName()} did not talk)`);
+			} catch (error) {
+				notes.push(
+					`talk with ${one.getScriptName()}: ${error.stack.split("\n").slice(0, 3).join(" < ")}`,
+				);
+			}
+			await goOn(1);
+			if (!player.map) notes.push(`(the talk with ${one.getScriptName()} ended the game)`);
 		}
 	};
 
@@ -142,6 +182,7 @@ async function visit() {
 			for (const pc of game.pcs) {
 				pc.setBase(IE.IE_MAXHITPOINTS, 250);
 				pc.setBase(IE.IE_HITPOINTS, 250);
+				if (values.talk) pc.setBase(IE.IE_MINHITPOINTS, 50);
 				pc.movementCommand(`LeaveArea("${area}",[${x}.${y}],0)`, runtime);
 			}
 			if (!(await player.until(() => player.map === map, 10)))
@@ -153,6 +194,7 @@ async function visit() {
 			if (player.map !== map) notes.push(`the party is in ${player.map?.getScriptName()} now`);
 			await player.lookAt(game.pcs[0].Pos);
 			await player.picture(join(out, `${area}.png`));
+			if (values.talk) await talkToAll(map, notes);
 		} catch (error) {
 			notes.push(error.stack.split("\n").slice(0, 4).join(" < "));
 		}

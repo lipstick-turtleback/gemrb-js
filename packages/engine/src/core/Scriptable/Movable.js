@@ -242,7 +242,7 @@ export class Movable extends Selectable {
 			arg !== IE_ANI.TWITCH
 		) {
 			if (this.getInternalFlag() & IF.REALLYDIED) {
-				Log(LogLevel.WARNING, "Movable", "Stance overridden by death");
+				Log(LogLevel.MESSAGE, "Movable", "Stance overridden by death"); // QUIETLOG-1: upstream warns
 				return;
 			}
 		}

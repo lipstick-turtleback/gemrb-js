@@ -5,7 +5,12 @@
 // are NOT default: enable them only when EE data is confirmed working and before
 // a final commit (`npm run test:data`).
 //
+// The checks of IWD:EE (GRB_TEST_IWDEE) are default too where the game is installed.
+//
 // The runner (run.js) loads it with `--import`, so the flag is set before any test file is imported.
+
+import { existsSync } from "node:fs";
+import { gameFolder } from "./game-folder.js";
 
 // ── Unguarded-run preflight (AGENTS.md rule 22, owner hard rule) ────────────────
 // The 250 ms RSS watchdog in packages/test-kit/src/mem-guard.js is the only ceiling that covers
@@ -34,3 +39,8 @@ await import("./assert-bounds.js");
 await import("./memory-probe.js");
 
 if (process.env.GRB_TEST_EE === undefined) process.env.GRB_TEST_EE = "1";
+// Icewind Dale is not on every machine that has the other two: its checks run where it is.
+if (process.env.GRB_TEST_IWDEE === undefined)
+	process.env.GRB_TEST_IWDEE = existsSync(gameFolder("Icewind Dale Enhanced Edition/chitin.key"))
+		? "1"
+		: "0";

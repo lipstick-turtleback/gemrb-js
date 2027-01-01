@@ -788,7 +788,8 @@ export class Game extends Scriptable {
 	// Game.cpp:1678–1693
 	setTimedEvent(handler, count, keep = false) {
 		if (this.timedEventKept()) {
-			Log(LogLevel.WARNING, "Game", "A kept timed event is pending, ignoring the new one.");
+			// A note: the end of a lost game is asked for twice, by the script and by the rule that nobody lives.
+			Log(LogLevel.MESSAGE, "Game", "A kept timed event is pending, ignoring the new one.");
 			return;
 		}
 		this.keepTimedEvent = Boolean(keep);
