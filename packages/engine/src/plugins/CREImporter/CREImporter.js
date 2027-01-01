@@ -899,8 +899,9 @@ export function importCreature(
 		const idx = slotIndices[i];
 		if (idx === undefined || idx === 0xffff) continue;
 		if (idx >= items.length) {
+			// A creature without any item loses none: two dead acolytes of IWD:EE have such a leftover (QUIETLOG-1).
 			services.log?.(
-				"ERROR",
+				items.length ? "ERROR" : "MESSAGE",
 				`CREImporter: Invalid item index (${idx}) in ${actor.getScriptName() || "creature"}!`,
 			); // CREImporter.cpp:1123–1126
 			continue;

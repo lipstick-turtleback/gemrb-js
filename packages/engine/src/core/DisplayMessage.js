@@ -310,8 +310,24 @@ export class DisplayMessage {
 		return { name, color: speaker_color };
 	}
 
+	/**
+	 * Port addition (rule 25; TICKLOG-1): what `show` prints stays away when it is the line that was printed last. A disease
+	 * takes a hit point every few seconds, and its lines pushed everything else out of the log.
+	 * @param {() => void} show
+	 */
+	displayNews(show) {
+		this.onlyNews = true;
+		try {
+			show();
+		} finally {
+			this.onlyNews = false;
+		}
+	}
+
 	/** DisplayMarkupString (DisplayMessage.cpp:139–144) — append to the sink. */
 	displayMarkupString(text) {
+		if (this.onlyNews && text === this.lastMarkup) return;
+		this.lastMarkup = text;
 		this.services.displayMarkup?.(text);
 	}
 

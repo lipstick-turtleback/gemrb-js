@@ -53,13 +53,13 @@ test("r1395 ParsePointDef: malformed definition logs ERROR (IniSpawn.cpp:145)", 
 	assert.ok(!ok.lines.some((l) => l.includes("Malformed")));
 });
 
-test("r1395 ReadCreature: missing section and missing cre_file log the upstream ERRORs (IniSpawn.cpp:364/451)", () => {
+test("r1395 ReadCreature: a missing section is a note (QUIETLOG-1), a missing cre_file the upstream ERROR (IniSpawn.cpp:364/451)", () => {
 	const spawn = new IniSpawn();
 	const ini = parseIni("[ghost]\ntime_of_day = 1\n[real]\ncre_file = FOO\nspawn_point = [1,2]\n");
 	const missing = capture(() => spawn.readCreature(ini, "nosuch"));
 	assert.ok(
 		missing.lines.some(
-			(l) => l.startsWith("ERROR [IniSpawn]") && l.includes("Missing spawn entry: nosuch"),
+			(l) => l.startsWith("MESSAGE [IniSpawn]") && l.includes("Missing spawn entry: nosuch"),
 		),
 		`got: ${JSON.stringify(missing.lines)}`,
 	);

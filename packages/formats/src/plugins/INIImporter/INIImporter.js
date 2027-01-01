@@ -142,7 +142,7 @@ export class IniFile {
 				// previous section if it never got a key/value line.
 				if (startedSection) {
 					Log(
-						LogLevel.WARNING,
+						LogLevel.MESSAGE, // upstream warns; nothing is lost with it (QUIETLOG-1)
 						"INIImporter",
 						"Skipping empty section in '{}', entry: '{}'",
 						this.name,

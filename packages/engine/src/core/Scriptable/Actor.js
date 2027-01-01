@@ -6412,6 +6412,16 @@ export class Actor extends Movable {
 	displayCombatFeedback(damage, resisted, damagetype, hitter) {
 		// shortcircuit for disintegration, which wouldn't hit any of the below
 		if (damage === 0 && resisted === 0) return;
+		// TICKLOG-1: poison and disease say it once as long as nothing else is said
+		const log = this.services.displaymsg;
+		const show = () => this.showCombatFeedback(damage, resisted, damagetype, hitter);
+		const ticks = hitter?.Type !== ScriptableType.ST_ACTOR || damagetype === DAMAGE.DAMAGE_POISON;
+		if (ticks && log?.displayNews) log.displayNews(show);
+		else show();
+	}
+
+	/** The lines of displayCombatFeedback. */
+	showCombatFeedback(damage, resisted, damagetype, hitter) {
 		// skip in dialogs to avoid Saradush spam in non-pausing ones
 		if (this.services.gameControl?.inDialog?.()) return;
 		// Scriptable::As<Actor>: only an actor can be a damager (Scriptable.h `Type`).

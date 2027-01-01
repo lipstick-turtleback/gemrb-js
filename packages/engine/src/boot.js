@@ -2833,6 +2833,7 @@ export async function bootEngine({
 		return guiCreateMovement(guiScript, area, entrance, direction);
 	}
 	const fxctx = {
+		gameType, // for the corrections of this game
 		hasFeature: hf,
 		roll: interfaceRoll, // core->Roll(dice,sides,add) — NOT uniform RAND
 		resolveEffect: (ref) => registry.resolveEffect(ref),
@@ -3369,7 +3370,7 @@ export async function bootEngine({
 		hasFeature: hf,
 		// core->config.UseAsLibrary (InterfaceConfig.js:177) is a bool every reader tests
 		// as a value: Inventory's SanitizeCharges early return (Interface.cpp:3264),
-		// readItem's IWD gold roll (:3248), Actor's party regrouping (Actor.js:11320),
+		// readItem's IWD gold roll (:3248), Actor's party regrouping (Actor.js:11330),
 		// Scriptable's "None" script slot (r2060, one-law sweep).
 		useAsLibrary: Boolean(config.UseAsLibrary),
 		// Actor.cpp:284 — projectileImmunity.resize(GetHighestProjectileNumber())
@@ -5327,7 +5328,7 @@ export async function bootEngine({
 	};
 	// Globals::Init runs EVERY effect plugin's initializer once the whole context is ready
 	// (EffectQueue.cpp:34–48, Globals::Init :108–118) — and both builders *copy* the bag they
-	// are handed (`FXOpcodes/handlers.js:5889` `const c = { …stubs, ...ctx }`), so registering
+	// are handed (`FXOpcodes/handlers.js:5906` `const c = { …stubs, ...ctx }`), so registering
 	// a plugin before a seam is filled leaves that plugin holding an object that never learns
 	// the name. r2201 filled `getGameControl`/`getListFrom2DA`/`getEffect` 15 lines *after*
 	// `buildFxOpcodes(fxctx)` had already snapshotted it, so opcode 0x133 Reveal:Tracks still

@@ -425,3 +425,6 @@ command they use. The tests with the files of IWD:EE run by default now where th
 
 **Texts to read are larger and upright (owner request; PAGETEXT-1).** One rule for the three Enhanced Editions in place of a list of pages: a box of at least 270 by 160 pixels takes the letters of the labels. Small
 boxes keep the small letters, because they hold more lines so. The bold italics of BG1:EE and BG2:EE are gone from all pages, as the small capitals were before (PLAINLABEL-1).
+
+**Spells colour their target (rule 25; SPELLGLOW-1).** GemRB has effect 61 of the Enhanced Editions as a TODO. It is built from the parts of effect 50, whose fields it shares; IESDP says how they differ. The handler
+keeps upstream's name and asks the profile of the game which of the two it is.

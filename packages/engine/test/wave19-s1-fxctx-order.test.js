@@ -2,7 +2,7 @@
 //
 // GemRB hands each effect plugin one context at `Globals::Init` (EffectQueue.cpp:34–48,
 // :108–118) and the port's builders **copy** what they are given
-// (`plugins/FXOpcodes/handlers.js:5889` — `const c = { …stubs, ...ctx }`). Wave 18 fixed the
+// (`plugins/FXOpcodes/handlers.js:5906` — `const c = { …stubs, ...ctx }`). Wave 18 fixed the
 // missing names by extending boot's fill-in list, but the loop runs *after*
 // `buildFxOpcodes(fxctx)`, so the copy the 375 FX handlers hold never learned them and opcode
 // 0x133 Reveal:Tracks kept skipping `GameControl::SetTracker` (FXOpcodes.cpp:7952–7958).

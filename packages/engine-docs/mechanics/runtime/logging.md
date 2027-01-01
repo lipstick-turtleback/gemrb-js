@@ -149,6 +149,8 @@ folder handle or browser-storage copy.
 - **Combat.** The upstream `Log(COMBAT, "Actor"/"Attack", …)` lines in
   PerformAttack (`Actor.cpp:7422–7704`) and DisplayCombatFeedback (`:4642`,
   `:4696`, `:4709`) carry roll/damage data. Death is a COMBAT line (port addition).
+- **The game's own log.** Damage without an attacker, and poison, is said once as long as nothing else is said
+  (`DisplayMessage.displayNews`, TICKLOG-1). Each blow still has its line.
 - **Spells and effects.** The cast start is MESSAGE (port addition). The upstream
   `Scriptable` cast errors are kept. A targetless opcode is MESSAGE
   (`EffectQueue.cpp:1240`). An opcode with no handler in this port is a WARNING,

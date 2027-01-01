@@ -183,13 +183,13 @@ back to `BaseStats[IE_TOHIT /*7*/]` (`ie_stats.h:224`; `SetBase`
 in `GetTotal()` (`:202–205`, the sum itself at `:207–214`), and the hit check
 adds the total to the d20 roll: `roll + rollMod > defense` (`Actor.cpp:7613`)
 — **bonus form**, bigger is better. The port runs that same expression
-(`resolveNonCriticalAttack`, `Actor.js:1405–1416`; called at `Actor.js:8735`), which under
+(`resolveNonCriticalAttack`, `Actor.js:1405–1416`; called at `Actor.js:8745`), which under
 `ReverseToHit` reduces to the classic `d20 + AC > THAC0` form because every
 bonus in the total arrives **negated** — see "ReverseToHit and the
 THAC0/APR import" below.
 
 Branches (upstream `fx_to_hit_modifier`, `FXOpcodes.cpp:2563–2591` → port
-`fxToHit`, `handlers.js:1533–1553`):
+`fxToHit`, `handlers.js:1535–1555`):
 
 - `default:` + `case MOD_ADDITIVE` (`FXOpcodes.cpp:2569–2572`):
   `HandleFxBonus(p1, permanent)` (`CombatInfo.cpp:278–294`) — transient
@@ -201,11 +201,11 @@ Branches (upstream `fx_to_hit_modifier`, `FXOpcodes.cpp:2563–2591` → port
 - `MOD_ABSOLUTE` (`:2561–2568`): permanent `SetBase(p1)`; transient
   `SetFxBonus(p1 − GetBase(), ADDITIVE)` — upstream's own FIXME "two such
   effects probably should not stack, but they do for now" (`:2565`) falls
-  out of the same math. Port identical (`handlers.js:1540–1543`).
+  out of the same math. Port identical (`handlers.js:1542–1545`).
 - `MOD_PERCENT` (`:2569–2576`): `percentage = GetBase()*p1/100`. The product
   is `int * ieDword`, so it promotes to unsigned 32 bits and **wraps before
   the divide**; the port reproduces that with `((base * p1) >>> 0) / 100`
-  (`handlers.js:1544–1550`). Then the same permanent/transient pair. The
+  (`handlers.js:1546–1552`). Then the same permanent/transient pair. The
   sibling test pins that wrap with a literal vector: base 17 times p1 = 2³¹
   gives 21 474 836, not the 365 072 220 a float multiply would.
 - Always `return FX_PERMANENT` (`:2578`) — durations live in the queue, the
@@ -401,7 +401,7 @@ sees real creature numbers. **The whole saves+resists+luck block is read
 the `| 0` read law, deviation 1), where a `SetBase` runtime write would
 pass through `ClampStat` (`Actor.cpp:2566`; its signed bypass `:2520`
 keeps negatives from being maximized either way). Seeding therefore uses
-the import-time raw write (`CREImporter.js:1076–1087`, a `signedByte` per stat, no `ClampStat`), which also mirrors
+the import-time raw write (`CREImporter.js:1077–1088`, a `signedByte` per stat, no `ClampStat`), which also mirrors
 upstream's `Modified` sync (normally done by the first `resetStats` pass,
 `Actor.cpp:2900+` — we seed both arrays so combat before the first tick
 already sees the values). Ground truth on the BG2 demo disc (AR0601):
@@ -512,7 +512,7 @@ fumble handling (`Actor.cpp:7552–7582,7617–7623`).
 
 ## MC_LARGE_CREATURE alternative damage dice (round 50)
 
-**Where.** `performAttack`'s dice block (`Actor.js:8692–8703`); the CRE importer
+**Where.** `performAttack`'s dice block (`Actor.js:8702–8713`); the CRE importer
 writes the flags dword into `BaseStats[IE_MC_FLAGS]` (slot 215, `ie_stats.h:514`)
 raw (`CREImporter.js:604`), mirroring `str->ReadDword(act->BaseStats[IE_MC_FLAGS])`
 (`plugins/CREImporter/CREImporter.cpp:829`). The weapon header carries the

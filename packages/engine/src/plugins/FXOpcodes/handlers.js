@@ -127,6 +127,7 @@ import {
 	LS_STATS,
 	MAX_SPELL_LEVEL,
 } from "../../core/Spellbook.js";
+import { corrects } from "../../games/index.js";
 import { DAMAGE } from "../../includes/damages.js";
 import { Feat } from "../../includes/ie_feats.js";
 import { OpcodeParams, PI } from "../../includes/opcode_params.js";
@@ -456,7 +457,8 @@ function fxLuckModifier(_owner, target, fx, ctx) {
 
 // fx_alchemy_modifier (op 0x3d) — p2: 0 add, 1 set, 2 set 100 (guaranteed).
 /** fxAlchemyModifier (FXOpcodes.cpp:2748–2764). */
-function fxAlchemyModifier(_owner, target, fx) {
+function fxAlchemyModifier(owner, target, fx, ctx) {
+	if (corrects(ctx, "SPELLGLOW-1")) return fxFadeRGB(owner, target, fx);
 	switch (fx.Parameter2) {
 		case 0:
 			STAT_ADD(target, IE.IE_ALCHEMY, fx.Parameter1);
@@ -2644,6 +2646,21 @@ function fxBriefRGB(_o, target, fx) {
 	// FXOpcodes.cpp:2508–2510 — Color::FromBGRA(Parameter1) (not a raw dword) and an
 	// explicit phase 0, which LOCKS GlobalColorMod (locked = !phase, Actor.cpp:8168).
 	target.setColorMod?.(0xff, RGBModifier.ADD, speed, Color.fromBGRA(fx.Parameter1), 0);
+	return FX_RESULT.NOT_APPLIED;
+}
+/**
+ * Port deviation (rule 25; SPELLGLOW-1): "Creature RGB color fade" of the Enhanced Editions, a TODO in FXOpcodes.cpp:2747, which
+ * treats it as their predecessors' AlchemyModifier. IESDP: the creature is in the colour at once, the colour fades, and no
+ * effect stays. So it is fxBriefRGB from the middle of its wave.
+ */
+function fxFadeRGB(_owner, target, fx) {
+	const speed = (fx.Parameter2 >> 16) & 0xff;
+	const glow = target.getAnims?.()?.GlobalColorMod;
+	if (glow && speed) {
+		const rgb = Color.fromBGRA(fx.Parameter1);
+		// locked, or the next look at the effects would end it (CharAnimations.cpp:536)
+		Object.assign(glow, { locked: true, type: RGBModifier.ADD, speed, phase: speed, rgb });
+	}
 	return FX_RESULT.NOT_APPLIED;
 }
 /** fxDarkenRGB (FXOpcodes.cpp:2515–2522). */

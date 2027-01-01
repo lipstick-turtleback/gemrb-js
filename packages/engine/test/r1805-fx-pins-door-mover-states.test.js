@@ -35,7 +35,7 @@ const resolveEffect = (name) => {
 	return -1;
 };
 
-// `wrap()` closes over the ctx buildFxOpcodes creates (handlers.js:5895).
+// `wrap()` closes over the ctx buildFxOpcodes creates (handlers.js:5912).
 function setup(ctx = {}) {
 	const reg = new OpcodeRegistry();
 	reg.registerOpcodes(buildFxOpcodes({ resolveEffect, hasFeature: () => false, ...ctx }));

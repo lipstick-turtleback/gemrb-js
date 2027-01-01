@@ -127,7 +127,7 @@ test("SetColorMod refuses illegal locations, remaps legal ones, and locks the gl
 	assert.equal(target.anims.GlobalColorMod.locked, true, "the flash locks the slot");
 	assert.equal(target.anims.GlobalColorMod.phase, 0);
 	// While locked, a pulse (phase -1) is refused outright — the port's own comment on
-	// handlers.js:2613 says "unlocks", the oracle says `locked = !phase`.
+	// handlers.js:2615 says "unlocks", the oracle says `locked = !phase`.
 	target.anims.GlobalColorMod.rgb = null;
 	call(0xff, 5, -1);
 	assert.equal(target.anims.GlobalColorMod.rgb, null, "locked → the pulse is dropped");
