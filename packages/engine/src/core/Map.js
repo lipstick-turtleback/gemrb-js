@@ -388,6 +388,12 @@ function mapInCutSceneMode(control) {
 	return interfaceInCutSceneMode(() => control);
 }
 
+/** Port addition (QUIETLOG-1): a script that still calls somebody who was here has lost nobody. */
+function noteGone(map, actor) {
+	const name = actor.getScriptName?.();
+	if (name && map.goneNames?.size < 500) map.goneNames.add(name);
+}
+
 export class AreaMap extends Scriptable {
 	constructor(name, tileMap, services = {}) {
 		super(ScriptableType.ST_AREA, services);
@@ -506,7 +512,7 @@ export class AreaMap extends Scriptable {
 	deleteActor(idx) {
 		const actor = this.actors[idx];
 		if (actor) {
-			this.#noteGone(actor);
+			noteGone(this, actor);
 			const game = this.game ?? this.services.game;
 			actor.stop(); // Map.cpp:1759 just in case
 			// game->LeaveParty(actor): a PC is demoted to NPC (Map.cpp:1760–1762)
@@ -1335,18 +1341,12 @@ export class AreaMap extends Scriptable {
 			log(LogLevel.WARNING, "Map", "RemoveActor: actor not found?"); // Map.cpp:2595
 			return;
 		}
-		this.#noteGone(actor);
+		noteGone(this, actor);
 		actor.clearPath(true);
 		this.clearSearchMapFor(actor);
 		actor.setMap(null);
 		actor.AreaName = "";
 		this.actors.splice(index, 1);
-	}
-
-	/** Port addition (QUIETLOG-1): a script that still calls somebody who was here has lost nobody. */
-	#noteGone(actor) {
-		const name = actor.getScriptName?.();
-		if (name && this.goneNames.size < 500) this.goneNames.add(name);
 	}
 
 	/** Port addition (QUIETLOG-1): was somebody of this scripting name here, and is gone or lies dead? */
