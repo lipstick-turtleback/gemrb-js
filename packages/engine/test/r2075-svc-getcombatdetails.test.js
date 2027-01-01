@@ -76,6 +76,16 @@ test("COMBATDETAILS-3: the left/right hand flag changes the report", { skip }, a
 	assert.notEqual(off.ToHitStats?.Total, undefined);
 });
 
+test("MENUWEAPON-1: who was in no area yet has a report too", { skip }, async () => {
+	const eng = await boot();
+	const pc = eng.createPartyMember({ classId: 2, level: 7, name: "CDTEST4" });
+	assert.equal(pc.getCurrentArea(), null);
+	for (const info of pc.weaponInfo) info.extHeader = null; // as the file of a ready-made hero leaves it
+	const report = eng.guiScriptSvc().GetCombatDetails(pc, 0);
+	assert.ok(report.ToHitStats, "the page of a hero in the start menu names it");
+	assert.ok(pc.weaponInfo[0].extHeader);
+});
+
 test("COMBATDETAILS-4: no camel spelling is left in the GUI scripts", async () => {
 	const { readdirSync, readFileSync } = await import("node:fs");
 	const root = new URL("../src/GUIScripts/", import.meta.url);

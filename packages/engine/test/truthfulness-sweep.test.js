@@ -9,6 +9,7 @@ import { ScriptableType } from "../src/core/Core.js";
 import { Game } from "../src/core/Game.js";
 import { Actor } from "../src/core/Scriptable/Actor.js";
 import { Movable } from "../src/core/Scriptable/Movable.js";
+import { UNHARDCODED_BG2EE } from "../src/data/unhardcoded/index.js";
 
 test("ModifyDamage hands the hitting actor on (Actor.cpp:7771 Scriptable::As<Actor>)", () => {
 	const victim = new Actor({});
@@ -218,7 +219,7 @@ test("SetupWall builds a real polygon the hit test can query (Projectile.cpp:115
 test("the CharAnimations avatar statics reach the actor and projectile porters — GetAvatarsCount (CharAnimations.cpp:231–234)", async () => {
 	const { createCharAnimationsFactory } = await import("../src/boot.js");
 	const { avatarTablesFromUnhardcoded } = await import("../src/core/Avatars.js");
-	const f = createCharAnimationsFactory(avatarTablesFromUnhardcoded());
+	const f = createCharAnimationsFactory(avatarTablesFromUnhardcoded({}, UNHARDCODED_BG2EE));
 	assert.ok(f.getAvatarsCount() > 100);
 	const row = f.getAvatarStruct(0);
 	assert.equal(typeof row.AnimID, "number");

@@ -90,7 +90,7 @@ first row every time (AVT-1).
   over every avatar row with `rmin ≤ AnimID ≤ rmax`; skip if `rmin > rmax`
   or `rmax > 0xffff`. Ported (`mergeBloodColors`).
 - **walksnd.2da**: walk sound resref only — not animation geometry. The merge is
-  ported (`mergeWalkSounds`, `Avatars.js:293`, called at `:183`); it fills
+  ported (`mergeWalkSounds`, `Avatars.js:292`, called at `:183`); it fills
   `walkSound`/`walkSoundCount`, which `playWalkSound` reads (`Actor.js:9271–9315`,
   `Actor.cpp:4720–4753`); [the walk-sound test](../../test/presentation/avatar-selection.walksnd.test.js)
   pins the merge's span, `*`, ieByte and refusal laws.

@@ -107,6 +107,15 @@ test("a long line of a list goes on under its text, and the line after it is whe
 	assert.deepEqual(rest.at(-1).slice(1), [0, "Weight: 6"]);
 });
 
+test("a text that begins with a name and a colon is a text, whatever its length", () => {
+	for (const text of [
+		"BASTARD SWORD: The bastard sword is a double-edged sword and can be wielded with one or two hands.",
+		`DAGGER: ${"The dagger is generally used by Mages and Thieves. ".repeat(5).trim()}`,
+	])
+		assert.equal(readDescription(text)[0].part, "text", text.slice(0, 20));
+	assert.equal(readDescription("Weight: 6")[0].part, "row");
+});
+
 test("a hint has more room around it, once, and a classic game keeps its box", () => {
 	const text = area(200);
 	const before = text.getMargins();

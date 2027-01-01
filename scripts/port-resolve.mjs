@@ -140,7 +140,7 @@ export const FOLDED = {
 	"core/GUI/View.cpp:DragOp":
 		"the DragOp class itself — constructor fields plus the ~DragOp law in dispose(), which every drag clear calls (View.js:81–92; View.cpp:20–28)",
 	"core/GUI/TextArea.cpp:KeyEvent":
-		"the event monitor SpanSelector.setup registers — reads event.character, not the physical key, then OnKeyPress (TextArea.js:129–140; TextArea.cpp:102–105)",
+		"the event monitor SpanSelector.setup registers — reads event.character, not the physical key, then OnKeyPress (TextArea.js:135–146; TextArea.cpp:102–105)",
 	"core/GUI/TextSystem/TextContainer.cpp:EraseContent":
 		"eraseContentAt / eraseContentRange — parent cleared, layout row dropped, layoutPoint reset, ContentRemoved, then the contents splice; the range form walks with the shrinking end index (TextContainer.js:525–542; TextContainer.cpp:429–449)",
 	"core/Map.cpp:Spawns":

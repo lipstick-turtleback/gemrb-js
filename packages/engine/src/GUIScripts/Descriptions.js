@@ -60,6 +60,9 @@ export function readDescription(text) {
 	for (const raw of String(text ?? "").split(/\r?\n/)) {
 		const above = lines.at(-1);
 		const line = readLine(raw, above);
+		// "BASTARD SWORD: The bastard sword is …" begins a text, whatever its length
+		if (!above && line.part === Part.Row && line.text.length > SHORT && line.text.endsWith("."))
+			line.part = Part.Text;
 		if (line.part === Part.Blank) {
 			if (above && above.part !== Part.Blank) lines.push(line);
 			continue;

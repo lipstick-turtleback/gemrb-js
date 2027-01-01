@@ -134,7 +134,5 @@
 			}
 		}
 	],
-	"log": [
-		"warning: [other:CommonWindow] AddScrollbarProxy: window 5 has no control 99 sibling; attaching in front"
-	]
+	"log": []
 }

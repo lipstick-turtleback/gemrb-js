@@ -387,7 +387,7 @@ export class ImageSpan extends Content {
 }
 
 /** A box lower than this shows what it can of its lines. */
-const FEW_LINES = 3;
+export const FEW_LINES = 3;
 /** The space a font leaves above and below its letters may be cut. */
 const LOOSE = 3;
 
@@ -475,7 +475,7 @@ export class ContentContainer extends View {
 		sc.y += this.margin.top;
 		sc.h -= this.margin.top + this.margin.bottom;
 		// Port addition (WHOLELINES-1)
-		if (this.wholeLines?.() && sc.h >= FEW_LINES * (this.font?.LineHeight ?? 1)) {
+		if (this.wholeLines?.(sc.h)) {
 			const at = new Point(drawFrame.x + this.margin.left, drawFrame.y + this.margin.top);
 			video.setScreenClip(wholeLinesIn(sc, this.layout, at));
 		} else video.setScreenClip(sc); // :307

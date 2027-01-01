@@ -12,6 +12,7 @@ import {
 	findAvatarRow,
 	parseAvatarTables,
 } from "../src/core/Avatars.js";
+import { UNHARDCODED_BG2EE } from "../src/data/unhardcoded/index.js";
 
 test("AS-3: a '*' SIZE row reads as 0, a numeric one keeps its char (CharAnimations.cpp:86–89)", () => {
 	const avatars = `2DA V1.0\n*\n\tAT_1\tAT_2\tAT_3\tAT_4\tTYPE\tSPACE\tPALETTE\tSIZE\n0x10\tA\tA\tA\tA\t0\t0\t0\t*\n0x20\tB\tB\tB\tB\t0\t0\t0\t2\n0x30\tC\tC\tC\tC\t0\t0\t0\t*\n`;
@@ -21,7 +22,7 @@ test("AS-3: a '*' SIZE row reads as 0, a numeric one keeps its char (CharAnimati
 });
 
 test("AS-3: the vendored table's '*' rows read 0 (the count the audit measured)", () => {
-	const rows = avatarTablesFromUnhardcoded();
+	const rows = avatarTablesFromUnhardcoded({}, UNHARDCODED_BG2EE);
 	const stars = rows.filter((row) => row.size === 0).length;
 	const sized = rows.filter((row) => typeof row.size === "string" && row.size !== "");
 	assert.ok(stars > 200, `expected most rows to be '*', got ${stars} of ${rows.length}`);

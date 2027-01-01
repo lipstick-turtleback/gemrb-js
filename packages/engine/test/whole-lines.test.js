@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Font } from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
 import { Region } from "@gemrb-js/formats/core/Region.js";
+import { TextArea } from "../src/core/GUI/TextArea.js";
 import { TextContainer, TextSpan } from "../src/core/GUI/TextSystem/TextContainer.js";
 
 const font = new Font(null, 10, 8);
@@ -41,6 +42,20 @@ test("a long text in one piece is cut between its lines", () => {
 });
 
 test("a low box and a classic game show what they can", () => {
-	assert.deepEqual(shown({ height: 15 }), [0, 15]);
+	const box = new TextArea(new Region(0, 0, 200, 100), font);
+	assert.equal(box.showsWholeLines(100), false, "a classic game");
+	box.wholeLines = true;
+	assert.equal(box.showsWholeLines(30), true);
+	assert.equal(box.showsWholeLines(29), false);
 	assert.deepEqual(shown({ whole: false, height: 45 }), [0, 45]);
+});
+
+test("the entries of a list go by the height of the list, not by their own", () => {
+	const box = new TextArea(new Region(0, 0, 200, 100), font);
+	box.wholeLines = true;
+	box.setSelectOptions([{ value: 0, text: "first\nsecond" }], false);
+	const [entry] = box.selectOptions.spans;
+	assert.equal(entry.wholeLines(5), true);
+	box.frame.h = 20;
+	assert.equal(entry.wholeLines(5), false);
 });

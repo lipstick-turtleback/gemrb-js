@@ -47,6 +47,7 @@ test("text keeps the same distance from its painted frame on every page of BG2:E
 	// The painted opening of the chargen help, and the control right at its corner (GUICG.CHU window 7)
 	assert.deepEqual(textInset(game, "GUICG", 7, 41), { left: 9, top: 7 });
 	assert.deepEqual(textInset(game, "guirec", 2, 45), { left: 0, top: 6 });
+	assert.deepEqual(textInset(game, "GUIJRNL", 2, 1), { left: 0, top: 0, bottom: 16 });
 	assert.equal(textInset(game, "GUICG", 11, 7), null, "26 and 32 px already");
 	assert.equal(textInset(game, "GUIWORLD", 0, 1), null);
 	assert.equal(textInset({ gameType: "bg2" }, "GUICG", 7, 41), null, "classic: as authored");

@@ -87,7 +87,5 @@
 			}
 		}
 	],
-	"log": [
-		"error: [other:GUIScript] Serious problem in GetCombatDetails: could not find the hitting header!"
-	]
+	"log": []
 }

@@ -422,3 +422,6 @@ meets there, with an answer not given before each time.
 command they use. The tests with the files of IWD:EE run by default now where that game is, as those of BG2:EE do.
 
 **GameOver is no alias of QuitGame (GAMEOVER-1).** The Enhanced Editions call it when nobody of the party lives, with the text to show or -1. Upstream leaves for the menu, so the window with Load and Quit is never seen there.
+
+**Texts to read are larger and upright (owner request; PAGETEXT-1).** One rule for the three Enhanced Editions in place of a list of pages: a box of at least 270 by 160 pixels takes the letters of the labels. Small
+boxes keep the small letters, because they hold more lines so. The bold italics of BG1:EE and BG2:EE are gone from all pages, as the small capitals were before (PLAINLABEL-1).

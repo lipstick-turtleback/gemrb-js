@@ -18,6 +18,9 @@ export function getCombatDetailsReport(actor, leftOrRight = 0) {
 	const hand = leftOrRight & 1;
 	const wi = actor.weaponInfo[hand && actor.isDualWielding() ? 1 : 0];
 	if (actor.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD) return {}; // equipment was dropped
+	// Port deviation (rule 25; MENUWEAPON-1): who is looked at before the game begins was in no area yet, and the first
+	// one is where upstream looks at the weapon in the hand (Actor::SetMap, Actor.cpp:5138–5172).
+	if (!wi.extHeader && !actor.getCurrentArea?.()) actor.inventory?.cacheAllWeaponInfo?.();
 	const cd = actor.getCombatDetails(20, hand, 0, 0, 0, 0, null);
 	if (!cd.ok) {
 		// GUIScript.cpp:12132–12135 — the failing branch is logged at ERROR upstream;

@@ -123,11 +123,23 @@ FLOATTXT/STONESML through the ini (line heights 13 and 16 on BG2:EE).
 every label and text box that names one of them is drawn with `NORMAL` at 17 px (`plainFonts` of the profile → the font `LABEL`), and so are the rows of Assign
 Keys, Hidden Options and the Help pages. The record of IWD:EE is such a box. Buttons keep `STONESML`, because their captions are all in large capitals, where it has no small ones.
 
+## Larger letters for a page of text (PAGETEXT-1)
+
+Most texts of the Enhanced Editions name `NORMAL`, which is 14 px high. **Port deviation (owner request):** a text box or a field to write in that
+is at least as large as `pageFont` of the profile says (270 by 160 pixels) is drawn with `LABEL`, 17 px (`pageFontFor` in `CHUImporter.js`). A smaller box
+keeps its letters, because more lines fit so. `TOOLFONT`, the bold italics of the records, shops and item pages, is a font of `plainFonts` since then.
+
+## A line break behind a wrapped word (WRAPBREAK-1)
+
+`Font::StringSize` (`core/GUI/TextSystem/Font.cpp:571–660`) has one flag for a new line. When a word does not fit and a line break comes right behind
+it, two lines end but one is counted, so the text is measured a line too low. **Port deviation (rule 25):** both are counted (`stringSize` in `Font.js`).
+
 ## Only whole lines in a box that scrolls (WHOLELINES-1)
 
 Upstream draws every line that touches the box, so the first and the last were often cut through the middle of their letters. **Port deviation
 (rule 25):** in the Enhanced Editions the visible part ends between two lines (`wholeLinesIn` in `TextContainer.js`, `TextArea.wholeLines`). Three pixels of the
-space around the letters may be cut, and a box lower than three lines shows what it can. The log of the game keeps its own way.
+space around the letters may be cut, and a box lower than three lines shows what it can. The entries of a list go by the height of the
+list, not by their own. The log of the game keeps its own way.
 
 ## BAM font metrics (pinned here)
 

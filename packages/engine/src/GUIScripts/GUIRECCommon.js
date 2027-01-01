@@ -617,10 +617,10 @@ export function openScriptWindow(svc) {
 			options.set(key, { filename: script, text: `${svc.getString(17167)}\n` });
 			continue;
 		}
-		const title = svc.getString(scriptsTable.queryFieldAsStrRef(row, 0));
+		const title = svc.getString(scriptsTable.queryFieldAsStrRef(row, 0)).trim(); // some bring empty lines of their own
 		if (!title) continue;
 		const desc = svc.getString(scriptsTable.queryFieldAsStrRef(row, 1)).trimEnd();
-		options.set(key, { filename: script, text: `${title}${desc ? ` ${desc}` : ""}\n\n` });
+		options.set(key, { filename: script, text: `${title}${desc ? ` ${desc}` : ""}\n` });
 	}
 	const optionList = [...options.values()];
 	scriptArea.setSelectOptions(

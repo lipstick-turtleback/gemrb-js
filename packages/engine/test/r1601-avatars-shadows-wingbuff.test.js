@@ -15,6 +15,7 @@ import {
 	findAvatarRow,
 	parseAvatarTables,
 } from "../src/core/Avatars.js";
+import { UNHARDCODED_BG2EE } from "../src/data/unhardcoded/index.js";
 
 const SYN_AVATARS = `2DA V1.0
 *
@@ -69,7 +70,7 @@ test("r1601 missing shadows/wingbuff tables are tolerated like LoadTable() null 
 });
 
 test("r1601 vendored bg2ee/shared tables apply shadows + wingbuff", () => {
-	const rows = avatarTablesFromUnhardcoded();
+	const rows = avatarTablesFromUnhardcoded({}, UNHARDCODED_BG2EE);
 	// shared/shadows.2da: 0x0100/0x0200 → SPSHADOW
 	assert.equal(findAvatarRow(rows, 0x0100).shadowAnimation, "SPSHADOW");
 	assert.equal(findAvatarRow(rows, 0x0200).shadowAnimation, "SPSHADOW");
@@ -90,7 +91,7 @@ test("r1601 vendored bg2ee/shared tables apply shadows + wingbuff", () => {
 
 test("r1601 boot factory maps shadowAnimation + flags into AvatarStruct", async () => {
 	const { createCharAnimationsFactory } = await import("../src/boot.js");
-	const rows = avatarTablesFromUnhardcoded();
+	const rows = avatarTablesFromUnhardcoded({}, UNHARDCODED_BG2EE);
 	const factory = createCharAnimationsFactory(rows, {});
 	const anims = factory(0x1100, 0);
 	assert.equal(anims.AvatarTable[anims.AvatarsRowNum].AnimID, 0x1100);

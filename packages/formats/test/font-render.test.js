@@ -16,7 +16,7 @@ import {
 	IE_FONT_SINGLE_LINE,
 	PrintColors,
 } from "../src/core/GUI/TextSystem/Font.js";
-import { Region } from "../src/core/Region.js";
+import { Region, Size } from "../src/core/Region.js";
 import { Color, ColorBlack, ColorWhite } from "../src/core/RGBAColor.js";
 import { BlitFlags } from "../src/core/Sprite2D.js";
 
@@ -219,4 +219,24 @@ test("StringSize kerns every pair inside a word, as RenderLine draws it (port de
 	const wide = makeFont();
 	wide.kerning.set("97,97", 9);
 	assert.equal(wide.stringSize("aa").w, (8 + ((8 - 9) & 0xffff)) & 0xffff);
+});
+
+test("WRAPBREAK-1: a line break right behind a wrapped word counts", () => {
+	const font = new Font(null, 10, 8);
+	for (const code of [32, 97, 98])
+		font.createGlyphForCharSprite(code, { Frame: { w: 4, h: 8, y: 8 } });
+	const lines = (text, w) =>
+		font.stringSize(text, { size: new Size(w, 0), numLines: 0, forceBreak: true }).h / 10;
+	assert.equal(lines("aaaa bb", 28), 1);
+	for (const [text, count] of [
+		["aaaa bbbb", 2],
+		["aaaa bbbb\n", 3],
+		["aaaa bbbb\na", 3],
+		["aaaa bbbb\n\na", 4],
+		["aaaa bbbb \na", 3],
+	])
+		assert.equal(lines(text, 28), count, JSON.stringify(text));
+	const first = { size: new Size(28, 0), numLines: 1, forceBreak: true };
+	font.stringSize("aaaa bbbb\na", first);
+	assert.equal(first.numChars, 5, "the first line alone ends before the word");
 });

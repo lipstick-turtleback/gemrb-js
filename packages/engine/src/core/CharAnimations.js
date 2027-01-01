@@ -533,7 +533,7 @@ export class CharAnimations {
 	 * resolved the avatar row (`AvatarsRowNum = GetAvatarsCount()`, the ONE_BYTE_ANIMID
 	 * 0x6000/0xe000 collapse, the descending floor scan) and called `SetArmourLevel`. The port's
 	 * constructor takes neither: the row is resolved by the boot seam that owns the Avatars table
-	 * (`boot.js` → `findAvatarRow`, core/Avatars.js:340–350) and the caller passes the armour
+	 * (`boot.js` → `findAvatarRow`, core/Avatars.js:339–349) and the caller passes the armour
 	 * level in. Behaviour is preserved where reachable, and the miss path is *more* faithful than
 	 * upstream's (a failed scan leaves a `size_t` at SIZE_MAX, which its own `~0u` sentinel never
 	 * matches → `AvatarTable[SIZE_MAX]`; the port keeps NO_ROW). Recorded as ANIM16-F3, r2106. */

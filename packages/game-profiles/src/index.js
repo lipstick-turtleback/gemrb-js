@@ -37,12 +37,13 @@ import { pstee } from "./pstee.js";
  * @property {number} [expansionLevel] iwd/Game.py:24 upgrades saves straight to this level (no ToB chain)
  * @property {ReadonlySet<string>} corrections ledger ids of the corrections this game takes
  * @property {ReadonlySet<string>} [missingBars] missing scroll bar art that can use the default template
+ * @property {Readonly<{from: string, to: string, width: number, height: number}>} [pageFont] the font of a box of text at least that large
  * @property {Readonly<Record<string, Record<string, {from: string, to: string}>>>} [labelFonts] pack → "window:control" → font substitution
  * @property {Readonly<Record<number, number>>} [texts] string number of BG2:EE → that of the same text here
  * @property {Readonly<Record<string, Record<string, number>>>} [captions] window file → "window:label" → its string
  * @property {Readonly<Record<string, Place[]>>} [places] page → where its controls go
- * @property {Readonly<Record<string, Record<string, [number, number]>>>} [textMargins] window file →
- *   "window:control" → what the margin lacks on the left and at the top
+ * @property {Readonly<Record<string, Record<string, [number, number, number?]>>>} [textMargins] window file →
+ *   "window:control" → what the margin lacks on the left, at the top and at the bottom
  * @property {Readonly<Record<string, {trough: number, slider: number}>>} [barFrames] picture file of a scroll bar → its rod and knob
  * @property {Readonly<Record<string, Record<string, number[]>>>} [bars] window file → "window:scroll bar" → its place:
  *   x, y, height, in the window (BARPLACE-1)

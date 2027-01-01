@@ -264,17 +264,6 @@
 		"warning: [resource:ResourceManager] Couldn't find PRO 'TRAPSPIK'.",
 		"warning: [resource:ResourceManager] Couldn't find PRO 'TRAPBOOM'.",
 		"warning: [resource:ResourceManager] Couldn't find PRO 'SPENBLD'.",
-		"warning: [resource:ResourceManager] Couldn't find PRO '_UNUSED_'.",
-		"warning: [gui:GUI] OrderRelativeTo refused: 0 or 0 not an open window",
-		"warning: [script:GameScript] dialogue(o:object*): target IDS Targeting: 2 0 0 0 0 0 0 0 0 0",
-		"error: [script:GameScript] Target for dialog couldn't be found (Sender: Imoen, Type: 0).",
-		"error: [script:GameScript] Target object: IDS Targeting: 2 0 0 0 0 0 0 0 0 0",
-		"warning: [resource:CHUImporter] GUIOPT window 2 control 5: BAM 'STARTMBT' cycle 0 has 2 frames; frame index out of range (disabled 2), so those button states paint nothing",
-		"warning: [resource:CHUImporter] GUIOPT window 2 control 6: BAM 'STARTMBT' cycle 2 has 2 frames; frame index out of range (disabled 2), so those button states paint nothing",
-		"warning: [resource:CHUImporter] GUIOPT window 2 control 7: BAM 'STARTMBT' cycle 4 has 2 frames; frame index out of range (disabled 2), so those button states paint nothing",
-		"warning: [resource:CHUImporter] GUIOPT window 2 control 8: BAM 'STARTMBT' cycle 3 has 2 frames; frame index out of range (disabled 2), so those button states paint nothing",
-		"warning: [resource:CHUImporter] GUIOPT window 2 control 9: BAM 'STARTMBT' cycle 5 has 2 frames; frame index out of range (disabled 2), so those button states paint nothing",
-		"warning: [resource:CHUImporter] GUIOPT window 2 control 10: BAM 'STARTMBT' cycle 1 has 2 frames; frame index out of range (disabled 2), so those button states paint nothing",
-		"warning: [resource:CHUImporter] GUIOPT window 2 control 11: BAM 'STARTMBT' cycle 6 has 2 frames; frame index out of range (disabled 3), so those button states paint nothing"
+		"warning: [resource:ResourceManager] Couldn't find PRO '_UNUSED_'."
 	]
 }

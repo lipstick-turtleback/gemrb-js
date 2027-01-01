@@ -21,7 +21,6 @@ import { UNHARDCODED_SHARED } from "../data/unhardcoded/index.js";
 // IE_ANI/MAX_ANIMS constants are CharAnimations.h:29–50; the owning class is
 // CharAnimations (CharAnimations.h:152).
 import { IE_ANI, MAX_ANIMS } from "./CharAnimations.js";
-import { DEFAULT_AVATAR_TABLES } from "./Resources/game-sources.js";
 
 export { IE_ANI, MAX_ANIMS };
 
@@ -365,11 +364,11 @@ export function avatarStance(row, stance) {
  * /"WALKSND"/"SHADOWS"/"WINGBUFF" through it (a game override legitimately
  * wins over the engine default) and pass the decoded text as `avatarsText`.
  *
- * @param {{ avatarsText?: string|null, stancesText?: string|null, bloodclrText?: string|null, walksndText?: string|null, shadowsText?: string|null, wingbuffText?: string|null, resdata?: object|null }} [overrides]
- * @param {Record<string,unknown>} [tables] mounted unhardcoded set (Interface.cpp:388–402)
+ * @param {{ avatarsText?: string|null, stancesText?: string|null, bloodclrText?: string|null, walksndText?: string|null, shadowsText?: string|null, wingbuffText?: string|null, resdata?: object|null }} overrides
+ * @param {Record<string,unknown>} tables the unhardcoded set of the running game (Interface.cpp:388–402)
  * @returns {AvatarRow[]}
  */
-export function avatarTablesFromUnhardcoded(overrides = {}, tables = DEFAULT_AVATAR_TABLES) {
+export function avatarTablesFromUnhardcoded(overrides, tables) {
 	const vendored = (name) => {
 		const v = tables[name] ?? UNHARDCODED_SHARED[name];
 		return typeof v === "string" ? v : null;

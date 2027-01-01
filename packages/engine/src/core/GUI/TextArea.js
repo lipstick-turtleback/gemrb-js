@@ -22,7 +22,12 @@ import { Control, ControlAction, ControlType, INVALID_VALUE } from "./Control.js
 import { EventMgr, KeyDownMask } from "./EventMgr.js";
 import { ScrollView } from "./ScrollView.js";
 import { GemMarkupParser } from "./TextSystem/GemMarkup.js";
-import { ContentContainer, TextContainer, TextSpan } from "./TextSystem/TextContainer.js";
+import {
+	ContentContainer,
+	FEW_LINES,
+	TextContainer,
+	TextSpan,
+} from "./TextSystem/TextContainer.js";
 import { AutoresizeFlags, View, ViewFlags } from "./View.js";
 
 /** TextArea flags (TextArea.h:241–243). */
@@ -105,6 +110,7 @@ export class SpanSelector extends ContentContainer {
 		const selectedCol = { fg: ta.colors.selected, bg: ta.colors.background };
 		for (let i = 0; i < opts.length; i++) {
 			const selOption = new OptSpan(r, ta.font, optionColors.fg, optionColors.bg);
+			selOption.wholeLines = () => ta.showsWholeLines(ta.frame.h); // the box scrolls, not its options
 			// TextArea.cpp:39 — option spans stretch horizontally with the selector.
 			selOption.setAutoResizeFlags(AutoresizeFlags.ResizeHorizontal, BitOp.SET);
 			if (numbered) {
@@ -414,7 +420,7 @@ export class TextArea extends Control {
 		this.textContainer.setColors(this.colors.normal, this.colors.background);
 		this.textContainer.setMargin(this.margins);
 		this.textContainer.callback = () => this.textChanged();
-		this.textContainer.wholeLines = () => this.wholeLines;
+		this.textContainer.wholeLines = (height) => this.showsWholeLines(height);
 		if (this.isEditable()) {
 			this.textContainer.setFlags(ViewFlags.IgnoreEvents, BitOp.NAND);
 			this.setEventProxy(this.textContainer);
@@ -431,6 +437,11 @@ export class TextArea extends Control {
 	/** TextChanged (TextArea.cpp:737–740) — a text edit fires Action::Change. */
 	textChanged() {
 		this.performAction(ControlAction.ValueChange);
+	}
+
+	/** Port addition (WHOLELINES-1): does a part of this height show no line that its edge cuts? */
+	showsWholeLines(height) {
+		return this.wholeLines && height >= FEW_LINES * (this.font?.LineHeight ?? 1);
 	}
 
 	/** GetMargins / SetMargins (TextArea.cpp:280–290). */

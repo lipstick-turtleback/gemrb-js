@@ -68,9 +68,17 @@ export const EE_EXTRA_FONTS = Object.freeze([
 
 /**
  * Fonts with small capitals in place of small letters, and the plain one that labels have instead (owner request;
- * PLAINLABEL-1). Buttons are in capitals throughout and keep theirs.
+ * PLAINLABEL-1). Buttons are in capitals throughout and keep theirs. TOOLFONT is the small bold italic one, in which
+ * BG1:EE and BG2:EE write the record, the lists of a shop and some texts; IWD:EE has plain letters there.
  */
-export const EE_LABEL_FONTS = Object.freeze({ STONESML: "LABEL", STONEBIG: "LABEL" });
+export const EE_LABEL_FONTS = Object.freeze({
+	STONESML: "LABEL",
+	STONEBIG: "LABEL",
+	TOOLFONT: "LABEL",
+});
+
+/** Texts to read, in the letters of the labels. A smaller box keeps its small ones: it holds more lines so (PAGETEXT-1). */
+export const EE_PAGE_FONT = Object.freeze({ from: "NORMAL", to: "LABEL", width: 270, height: 160 });
 
 /** The numbers of the inventory in letters as large as those of its captions (PLAINLABEL-1). */
 export const INVENTORY_NUMBERS = Object.freeze({

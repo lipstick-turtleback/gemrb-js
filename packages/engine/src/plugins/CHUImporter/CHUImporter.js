@@ -669,7 +669,11 @@ export function createWindowFromChu(chu, windowIndex, services = {}, importer = 
 			ctrl = getProgressbar(c, frame, services);
 		} else if (c.type === CHU_CONTROL.TEXTEDIT) {
 			ctrl = new TextEdit(frame, c.maxLength ?? 32, { x: c.carotX ?? 0, y: c.carotY ?? 0 });
-			ctrl.setFont(services.getFont?.(c.font) ?? null);
+			ctrl.setFont(
+				services.getFont?.(pageFontFor(c.font, frame, services) ?? c.font) ??
+					services.getFont?.(c.font) ??
+					null,
+			);
 			// CHUImporter.cpp:243–253 — the BAM frame from cursorResRef is the view's
 			// cursor override (View::SetCursor), not the text caret; the caret is
 			// core->GetCursorSprite() (TextCursorBam) drawn by TextContainer.
@@ -697,7 +701,9 @@ export function createWindowFromChu(chu, windowIndex, services = {}, importer = 
 			ctrl.setBackground(services.getBackgroundSprite?.(c.background1) ?? null, TextEditBG.Normal);
 		} else if (c.type === CHU_CONTROL.TEXTAREA) {
 			// PLAINLABEL-1, as for the labels: IWD:EE's record was in small capitals
-			const plainMain = gameProfile(services).plainFonts?.[c.fontMain?.toUpperCase()];
+			const plainMain =
+				pageFontFor(c.fontMain, frame, services) ??
+				gameProfile(services).plainFonts?.[c.fontMain?.toUpperCase()];
 			ctrl = new TextArea(
 				frame,
 				(plainMain ? services.getFont?.(plainMain) : null) ??
@@ -756,6 +762,13 @@ export function createWindowFromChu(chu, windowIndex, services = {}, importer = 
 	// Port addition (QUITBOX-1): the corrections a game makes to a whole window, not to one control.
 	services.dressWindow?.(win);
 	return win;
+}
+
+/** Port addition (owner request; PAGETEXT-1): a text to read is in larger letters where its box has the room for it. */
+function pageFontFor(named, frame, services) {
+	const page = gameProfile(services).pageFont;
+	const fits = page && frame.w >= page.width && frame.h >= page.height;
+	return fits && page.from === named?.toUpperCase() ? page.to : null;
 }
 
 /**
