@@ -58,6 +58,13 @@ function switches(enhancements) {
 		];
 	});
 }
+// Gems, the captions beside them and what both share, row by row
+const GEM_ROWS = [
+	[19, 27, label(17), 42, 44, label(42), 55, 54, label(50)],
+	[14, 25, label(14), 50, 48, label(48), 57, 56, label(51)],
+	[47, 46, label(44), 53, 52, label(49), 59, 58, label(52)],
+	[61, 60, label(53), 63, 62, label(54)],
+];
 const gameplay = [
 	...[
 		[1, 21, 7],
@@ -65,7 +72,7 @@ const gameplay = [
 		[2, 22, 8],
 		[12, 24, 12],
 	].flatMap(([id, buddy, name], i) => {
-		const y = 136 + i * 39;
+		const y = 134 + i * 36; // closer than the file has them, or the last captions touch the buttons below
 		return [
 			[id, null, y, null, 39],
 			[buddy, 58, y],
@@ -88,6 +95,7 @@ const gameplay = [
 	].flatMap(([buddy, name], i) =>
 		[buddy, label(name)].map((id) => [id, 49 + 248 * Math.floor(i / 4), null, 194]),
 	),
+	...GEM_ROWS.flatMap((ids, i) => ids.map((id) => [id, null, 282 + i * 33])),
 ];
 const voices = [
 	...[5, 6, 7].map((id) => [id, null, 145, 32, 32]),
@@ -152,8 +160,8 @@ export const iwdee = Object.freeze({
 	// IWDDIAL-1: the rectangular hour image protrudes behind the round face.
 	selfContainedClock: true,
 	corrections: new Set([
-		// CGTITLE-1: here the other titles of the creation are not in capitals.
-		...EE_CORRECTIONS.filter((id) => id !== "BOOKLABEL-1" && id !== "CGTITLE-1"),
+		// DUALTITLE-1: its window file has that title.
+		...EE_CORRECTIONS.filter((id) => id !== "BOOKLABEL-1" && id !== "DUALTITLE-1"),
 		"BG2PAGES-1",
 		"CGPOS-2",
 		"IWDPORT-1",
@@ -333,8 +341,37 @@ export const iwdee = Object.freeze({
 	preparedSlots: 18,
 	mageSlots: 32,
 	versionRise: 54,
-	barMiddles: { creation: 39, levelUp: 195 },
-	smallCapitals: true,
+	skillRows: {
+		2: {
+			names: [8, 9, 10, 11, 12, 13, 14],
+			points: [1, 2, 3, 4, 5, 6, 15],
+			press: [21, 22, 23, 24, 25, 26, 33],
+			pairs: [
+				[11, 12],
+				[13, 14],
+				[15, 16],
+				[17, 18],
+				[27, 28],
+				[29, 30],
+				[34, 35],
+			],
+		},
+		4: {
+			names: [0, 1, 2, 3, 16, 17, 18],
+			points: [9, 10, 11, 12, 13, 14, 15],
+			press: [5, 6, 7, 8, 27, 28, 29],
+			pairs: [
+				[9, 10],
+				[16, 17],
+				[18, 19],
+				[20, 21],
+				[30, 31],
+				[32, 33],
+				[34, 35],
+			],
+		},
+	},
+	barMiddles: { levelUp: 195 }, // the points of its creation pages have a place under the list,
 	spellPlate: true,
 	prologue: 16202,
 	// The boxes of the names and of the buttons differ in height: the whole box of the results is drawn again over both,
@@ -348,6 +385,8 @@ export const iwdee = Object.freeze({
 		text: [566, 269, 410, 200],
 		bar: [976, 269, 16, 200],
 	},
+	creationShift: { names: -5, buttons: -5, bar: 0 },
+	dualClassShift: { names: -5, buttons: -5, bar: 0 },
 	levelUpShift: { names: -21, buttons: -21, bar: -12 },
 	unusedVideo: [
 		[3, label(1), 37, 17203, "Set the brightness on your screen."],

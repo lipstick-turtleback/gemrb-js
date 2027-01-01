@@ -334,6 +334,7 @@ export function setupProfsWindow(
 				{
 					[LUPROFS_TYPE_LEVELUP]: gameProfile(svc).levelUpShift,
 					[LUPROFS_TYPE_DUALCLASS]: gameProfile(svc).dualClassShift,
+					[LUPROFS_TYPE_CHARGEN]: gameProfile(svc).creationShift,
 				}[proftype] ?? null,
 			barMiddle:
 				{

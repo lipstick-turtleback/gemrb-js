@@ -186,12 +186,12 @@ test("Level Up uses the fallback class's point budget and edits the bound sparse
 	skills.save();
 	assert.deepEqual([...saved], [[IE.IE_LOCKPICKING, 36]]);
 
-	for (const [gameType, sum, name, hiddenPair] of [
-		["bg2", 5, 6, 15],
-		["bg2ee", 7, 8, 27],
+	for (const [gameType, sum, name, hiddenPair, bar] of [
+		["bg2", 5, 6, 15, 26],
+		["bg2ee", 7, 8, 27, 32], // SKILLBAR-1: 26 is a button there
 	]) {
 		const chargen = new Window(frame);
-		const scrollbar = add(26, new ScrollBar(frame), chargen);
+		const scrollbar = add(bar, new ScrollBar(frame), chargen);
 		const press = add(21, new Button(frame), chargen);
 		const plus = add(11, new Button(frame), chargen);
 		const unusedPlus = add(hiddenPair, new Button(frame), chargen);

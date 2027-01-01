@@ -70,3 +70,23 @@ export const STAND_STILL = {
 		}
 	},
 };
+
+/** A human of the best abilities, bound to no alignment, may take any second class: the page where it is chosen. */
+export const DUAL_CLASS = [
+	{
+		run: (g) => {
+			const nature = [
+				[231, 1],
+				[217, 0x22],
+				[201, 1],
+				[34, Math.max(3, g.pcs[0].getBase(34))],
+			];
+			const best = [36, 38, 39, 40, 41, 42].map((stat) => [stat, 18]);
+			for (const [stat, value] of [...nature, ...best]) g.pcs[0].setBase(stat, value);
+		},
+	},
+	key("r"),
+	play(300),
+	click("DUAL-CLASS"),
+	play(300),
+];

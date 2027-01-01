@@ -267,7 +267,7 @@ export function openGemRBOptionsWindow(svc = {}) {
 	const hidden = window.getControl(1);
 	if (hidden) {
 		hidden.setAction(ControlAction.Click, () => openINIConfigWindow(svc));
-		hidden.setText("Hidden options");
+		hidden.setText("Hidden Options");
 	}
 	const back = window.getControl(2);
 	if (back) {
@@ -806,6 +806,7 @@ function addRowLabel(window, id, x, y, w, text, svc) {
 	}
 	label.setFlags(ButtonFlags.NO_IMAGE, BitOp.SET);
 	label.setFlags(ButtonFlags.ALIGN_LEFT, BitOp.OR);
+	label.setFont?.(svc.getFont?.("LABEL") ?? label.font); // no small capitals (PLAINLABEL-1)
 	label.setText(text);
 	return label;
 }
@@ -928,7 +929,7 @@ export function openINIConfigWindow(svc = {}) {
 	};
 	// keep the done and cancel buttons, title label, textarea and associated scrollbar
 	const window = prepareBlankWindow(
-		"Hidden options",
+		"Hidden Options",
 		HIDDEN_INTRO,
 		[11, 14, 15, 16],
 		[1, 16, 17],

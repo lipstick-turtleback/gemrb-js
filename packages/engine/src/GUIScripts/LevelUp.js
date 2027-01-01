@@ -33,7 +33,7 @@ import {
 } from "../core/Spellbook.js";
 import { corrects, gameProfile, textRef } from "../games/index.js";
 import { applyNamedEffect, getPlayerStat } from "../plugins/GUIScript/GUIScript.js";
-import { coverArt } from "./ChuMeasures.js";
+import { coverArt, titleCase } from "./ChuMeasures.js";
 import { getCommonTables } from "./CommonTables.js";
 import { isAnyEE, isBG1, isBG2, isIWD1, usesBG2GUI } from "./GameCheck.js";
 import { createView, deleteControl, ViewType } from "./GUIClasses.js";
@@ -221,8 +221,7 @@ function fillSkillRoom(window, profs, services) {
 		heading.setFrame(new Region(frame.x + 3, heading.frame.y, frame.w, heading.frame.h));
 		heading.setAlignment(IE_FONT_ALIGN_LEFT | IE_FONT_ALIGN_MIDDLE);
 		// "Weapon Proficiencies", in the letters of the heading beside it
-		const text = services.getString(9466);
-		heading.setText(gameProfile(services).smallCapitals ? text : text.toUpperCase());
+		heading.setText(titleCase(services.getString(9466), services));
 	}
 	profs.describeIn(area);
 }

@@ -22,6 +22,7 @@ import {
 	openSkillsWindowIn,
 } from "../src/GUIScripts/DualClass.js";
 import { getStatOverview } from "../src/GUIScripts/GUIREC.js";
+import { LUSKILLS_TYPE_CHARGEN, setupSkillsWindow } from "../src/GUIScripts/LUSkillsSelection.js";
 import { quiet } from "./helpers/boot-item-arena.js";
 
 for (const install of [
@@ -86,16 +87,18 @@ for (const install of [
 			openSkillsWindowIn(state);
 			const win = state.skillsWindow;
 			const bar = win.getControl(26);
-			assert.equal(bar.max, 3);
+			const seven = install.startsWith("Icewind"); // all skills are on its page (SKILLROW7-1)
+			const [more, less] = seven ? [34, 35] : [20, 21];
+			assert.equal(bar.max, seven ? 0 : 3);
 			assert.equal(state.skillsSel.pointsLeft, 40);
-			bar.setValue(3);
-			assert.equal(svc.getVar("SkillsTopIndex"), 3);
+			if (!seven) bar.setValue(3);
+			assert.equal(svc.getVar("SkillsTopIndex"), seven ? 0 : 3);
 			const click = (id) => win.getControl(id).performAction(ControlAction.Click);
-			click(20);
+			click(more);
 			assert.equal(state.skillsSel.pointsLeft, 39);
-			click(21);
+			click(less);
 			assert.equal(state.skillsSel.pointsLeft, 40);
-			click(20);
+			click(more);
 			state.skillsSel.save();
 			const skills = eng.gameData.loadTable("skills");
 			const rank = (i) => pc.getBase(skills.queryFieldUnsigned(i, "ID"));
@@ -103,6 +106,27 @@ for (const install of [
 			assert.equal(rank(6), 1);
 			win.close();
 			state.window.close();
+		});
+		await t.test("the page of a new thief reaches the seventh skill too (SKILLBAR-1)", () => {
+			if (classic) return; // its page is another one
+			const pages = parseChu(eng.scheduler.getBytesSync("GUICG", extToType("chu")), "GUICG");
+			const page = createWindowFromChu(
+				pages,
+				pages.windows.findIndex((w) => w.windowId === 6),
+				{ ...svc, windowManager: manager },
+			);
+			const pc = eng.createPartyMember({ classId: 4, level: 1, name: "THIEF", abilities: {} });
+			const skills = setupSkillsWindow(pc, LUSKILLS_TYPE_CHARGEN, page, () => {}, [0], [1], svc);
+			const bar = page.getControl(32);
+			const seven = install.startsWith("Icewind");
+			assert.equal(bar.max, seven ? 0 : 1);
+			if (!seven) bar.setValue(1);
+			const before = skills.pointsLeft;
+			page.getControl(seven ? 34 : 29).performAction(ControlAction.Click);
+			assert.equal(skills.pointsLeft, before - 1);
+			skills.save();
+			assert.equal(pc.getBase(IE.IE_SETTRAPS), 1);
+			page.close();
 		});
 		await t.test("the first enabled plus changes only a proficiency", () => {
 			const pc = make();

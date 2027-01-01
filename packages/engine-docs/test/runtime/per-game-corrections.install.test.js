@@ -170,8 +170,8 @@ for (const [type, { profile }] of Object.entries(GAMES)) {
 					.find((c) => c.controlId === control);
 				assert.equal(own?.type, CHU_CONTROL.SCROLLBAR, `${pack} ${at} is a scroll bar`);
 				assert.ok(
-					y >= own.y && y + h <= own.y + own.height,
-					`${pack} ${at} is no longer than it was`,
+					y > own.y - 10 && y + h < own.y + own.height + 10, // one is 9 longer, to fill its frame
+					`${pack} ${at} has the length it had`,
 				);
 				assert.ok(x <= own.x && x > own.x - 10, `${pack} ${at} stays near its place`);
 			}

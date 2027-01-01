@@ -565,3 +565,27 @@ test("WorldMapControl OnMouseLeave drops the pointed area and fires HoverEnd", (
 	assert.equal(control.Area, null);
 	assert.equal(hoverEnd, 1);
 });
+
+test("the names on the map have a dark edge in the Enhanced Editions (WMAPEDGE-1)", () => {
+	const entry = makeEntry({
+		status: WMP_ENTRY.VISIBLE | WMP_ENTRY.ACCESSIBLE | WMP_ENTRY.VISITED,
+		caption: 100,
+	});
+	const area = new Region(0, 0, 100, 80);
+	for (const [gameType, edges] of [
+		["bgee", 10],
+		["bg2", 0],
+	]) {
+		const { control, services, font } = setup({ worldmap: makeWorldMap({ entries: [entry] }) });
+		services.gameType = gameType;
+		control.drawSelf(makeVideo(), area, area);
+		const name = font.prints.at(-1); // over its edge
+		const around = font.prints.slice(0, -1);
+		assert.equal(around.length, edges, gameType);
+		for (const { r, s, colors } of around) {
+			assert.equal(s, name.s);
+			assert.deepEqual([colors.fg.r, colors.fg.g, colors.fg.b], [0, 0, 0]);
+			assert.ok(Math.abs(r.x - name.r.x) <= 1 && Math.abs(r.y - name.r.y) <= 2);
+		}
+	}
+});

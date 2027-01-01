@@ -164,9 +164,13 @@ own font and pictures. Port deviations (rule 25), all in the script of the windo
 - **Labels written in lower case** ("information", "level up", "ambient volume") are drawn as the others, with
   capitals: some 90 labels of the text file have none, often beside others that do. The rule is one function,
   `labelCase` in `Label.js`, used where the window files are read. The first word, the last and all of four letters
-  or more get a capital (LABELCASE-1, which replaces TITLECASE-1).
-- **The portrait page of character creation** has its title in capitals, as RACE, CLASS and the others (CGTITLE-1). BG1:EE and IWD:EE write all such titles in small capitals, so there it keeps its
-  own letters, and so do the headings of the level-up page (CAPSMIX-1).
+  or more get a capital (LABELCASE-1, which replaces TITLECASE-1). The race, the alignment and the gender on the record page follow it too.
+- **The first portrait (PORTROLL-1)** is any one of the chosen gender. Upstream counts a row too many for women, which showed an empty head, and never
+  picks the first man (`GUIPortraitCommon.py:162–175`; its IWD2 branch is right).
+- **Titles and headings in capitals (HEADCASE-1).** BG2:EE's text file has "SKILLS", "RACE" and "PROFICIENCY SLOTS" beside "Level Up" and
+  "Appearance". In the three Enhanced Editions all of them are written as "Level Up" is, and so are the names of stores, which upstream puts in
+  capitals (`GUISTORE.py:970–989`). The function is `titleCase` in `ChuMeasures.js`. Abbreviations such as THAC0 stay, and so do the captions of
+  buttons. This replaces CGTITLE-1 and CAPSMIX-1.
 
 ## Two colours of BG2:EE pages
 

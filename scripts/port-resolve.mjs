@@ -142,7 +142,7 @@ export const FOLDED = {
 	"core/GUI/TextArea.cpp:KeyEvent":
 		"the event monitor SpanSelector.setup registers — reads event.character, not the physical key, then OnKeyPress (TextArea.js:129–140; TextArea.cpp:102–105)",
 	"core/GUI/TextSystem/TextContainer.cpp:EraseContent":
-		"eraseContentAt / eraseContentRange — parent cleared, layout row dropped, layoutPoint reset, ContentRemoved, then the contents splice; the range form walks with the shrinking end index (TextContainer.js:502–519; TextContainer.cpp:429–449)",
+		"eraseContentAt / eraseContentRange — parent cleared, layout row dropped, layoutPoint reset, ContentRemoved, then the contents splice; the range form walks with the shrinking end index (TextContainer.js:525–542; TextContainer.cpp:429–449)",
 	"core/Map.cpp:Spawns":
 		"readSpawnGroups, core/Spawn.js:31 — the spawngrp 2DA reader (Map.cpp:59–83)",
 	"core/Map.cpp:MapNote": "the MapNote class constructor, core/Map.js:251 (Map.cpp:144–157)",

@@ -17,6 +17,7 @@ import { GEM_KEY } from "../core/GUI/EventMgr.js";
 import { getGuiDictionary } from "../core/GUI/GUIScriptInterface.js";
 import { GTV, setSprites, tableGetValue } from "../plugins/GUIScript/GUIScript.js";
 import { positionCharGenWin, setPlayerStat, slotActor } from "./CharGenCommon.js";
+import { titleCase } from "./ChuMeasures.js";
 import { getCommonTables } from "./CommonTables.js";
 import { showHint } from "./Descriptions.js";
 import { isAnyEE } from "./GameCheck.js";
@@ -73,7 +74,8 @@ export function onLoad(svc) {
 		return null;
 	}
 	positionCharGenWin(KitWindow);
-	if (ClassName === "MAGE") KitWindow.getControl(0xfffffff)?.setText(svc.getString(595));
+	if (ClassName === "MAGE")
+		KitWindow.getControl(0xfffffff)?.setText(titleCase(svc.getString(595), svc));
 
 	for (let i = 0; i < 10; i++) {
 		const button = kitButton(i);

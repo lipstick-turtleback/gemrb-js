@@ -1,0 +1,205 @@
+{
+	"id": "iwdee-create-proficiencies",
+	"set": "iwdee",
+	"title": "The weapons of a fighter",
+	"game": "iwdee",
+	"save": null,
+	"frame": [1366, 768],
+	"steps": [
+		{
+			"key": "Escape"
+		},
+		{
+			"play": 2000
+		},
+		{
+			"click": {
+				"win": 11,
+				"id": 1
+			}
+		},
+		{
+			"play": 2000
+		},
+		{
+			"key": "Escape"
+		},
+		{
+			"play": 500
+		},
+		{
+			"click": "single player"
+		},
+		{
+			"play": 500
+		},
+		{
+			"click": "new game"
+		},
+		{
+			"play": 2500
+		},
+		{
+			"click": "Gorris"
+		},
+		{
+			"click": "delete"
+		},
+		{
+			"click": "Create Character"
+		},
+		{
+			"play": 2500
+		},
+		{
+			"click": "GENDER"
+		},
+		{
+			"click": {
+				"win": 1,
+				"id": 3
+			}
+		},
+		{
+			"click": {
+				"win": 1,
+				"id": 0
+			}
+		},
+		{
+			"play": 400
+		},
+		{
+			"click": {
+				"win": 11,
+				"id": 0
+			}
+		},
+		{
+			"play": 400
+		},
+		{
+			"click": "RACE"
+		},
+		{
+			"click": "HALF-ELF"
+		},
+		{
+			"click": {
+				"win": 8,
+				"id": 0
+			}
+		},
+		{
+			"play": 400
+		},
+		{
+			"click": "CLASS"
+		},
+		{
+			"click": "FIGHTER"
+		},
+		{
+			"click": {
+				"win": 22,
+				"id": 7
+			}
+		},
+		{
+			"play": 400
+		},
+		{
+			"click": "ALIGNMENT"
+		},
+		{
+			"click": "TRUE NEUTRAL"
+		},
+		{
+			"click": {
+				"win": 3,
+				"id": 0
+			}
+		},
+		{
+			"play": 400
+		},
+		{
+			"click": "ABILITIES"
+		},
+		{
+			"click": "DONE"
+		},
+		{
+			"play": 400
+		},
+		{
+			"click": "SKILLS"
+		},
+		{
+			"play": 400
+		},
+		{
+			"mouse": [1272, 745]
+		},
+		{
+			"play": 800
+		}
+	],
+	"windows": [9, 0, 0, 11],
+	"issues": [
+		{
+			"window": "GUICG 0",
+			"kind": "picture and frame differ",
+			"id": 12,
+			"type": "Button",
+			"frame": {
+				"x": 947,
+				"y": 172,
+				"w": 208,
+				"h": 328
+			},
+			"art": {
+				"w": 194,
+				"h": 42
+			}
+		},
+		{
+			"window": "START 0",
+			"kind": "picture and frame differ",
+			"id": 6,
+			"type": "Button",
+			"frame": {
+				"x": 404,
+				"y": 7,
+				"w": 575,
+				"h": 160
+			},
+			"art": {
+				"w": 558,
+				"h": 160
+			}
+		},
+		{
+			"window": "START 11",
+			"kind": "picture and frame differ",
+			"id": 2,
+			"type": "Button",
+			"frame": {
+				"x": 731,
+				"y": 227,
+				"w": 261,
+				"h": 252
+			},
+			"art": {
+				"w": 207,
+				"h": 260
+			}
+		}
+	],
+	"log": [
+		"warning: [other:RLE] DecodeRLEData: RLE stream ended early (13x13)",
+		"warning: [resource:ResourceManager] Couldn't find MOS 'HFW2_L'.",
+		"warning: [resource:ResourceManager] Couldn't find MOS 'HFW2_M'.",
+		"warning: [other:CommonWindow] AddScrollbarProxy: window 9 has no control 99 sibling; attaching in front"
+	]
+}

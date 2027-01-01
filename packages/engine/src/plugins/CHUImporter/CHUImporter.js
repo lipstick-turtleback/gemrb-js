@@ -47,6 +47,7 @@ import { Slider, SliderImage } from "../../core/GUI/Slider.js";
 import { COLOR_TYPE, TextArea } from "../../core/GUI/TextArea.js";
 import { TextEdit, TextEditBG } from "../../core/GUI/TextEdit.js";
 import { WindowManager } from "../../core/GUI/WindowManager.js";
+import { titleCase } from "../../GUIScripts/ChuMeasures.js";
 import { corrects, gameProfile } from "../../games/index.js";
 
 export const CHU_HEADER_SIZE = 20;
@@ -371,9 +372,6 @@ export function parseChu(input, name = "<memory>") {
 	return { name, signature, version, windows, controls };
 }
 
-/** The font of the titles over the pages. */
-const TITLE_FONT = "REALMS";
-
 /** GetButton (CHUImporter.cpp:41–116). Missing art leaves a scriptable button. */
 function getButton(c, frame, noImage, services, location) {
 	const button = new Button(frame);
@@ -640,12 +638,7 @@ export function createWindowFromChu(chu, windowIndex, services = {}, importer = 
 			// Port deviation (rule 25; LABELCASE-1): the text file of the Enhanced Editions has labels
 			// in both cases, often on one page.
 			const mixed = labelFeature(GFFlags.HAS_EE_EFFECTS) && !labelFeature(GFFlags.LOWER_LABEL_TEXT);
-			// Port deviation (rule 25; TITLECASE-1): BG2:EE has "SKILLS" and "SPELL INFORMATION" over its pages, beside "Level Up".
-			const shouted =
-				named.toUpperCase() === TITLE_FONT &&
-				authored === authored.toUpperCase() &&
-				corrects(services, "TITLECASE-1");
-			const text = mixed ? labelCase(shouted ? authored.toLowerCase() : authored) : authored;
+			const text = mixed ? labelCase(titleCase(authored, services)) : authored;
 			ctrl = new Label(frame, font, text);
 			ctrl.fontResRef = fontRef.toUpperCase();
 			const j = c.justification ?? 0;
@@ -700,9 +693,13 @@ export function createWindowFromChu(chu, windowIndex, services = {}, importer = 
 			// the ref→sprite resolution is the loader's gamedata seam.
 			ctrl.setBackground(services.getBackgroundSprite?.(c.background1) ?? null, TextEditBG.Normal);
 		} else if (c.type === CHU_CONTROL.TEXTAREA) {
+			// PLAINLABEL-1, as for the labels: IWD:EE's record was in small capitals
+			const plainMain = gameProfile(services).plainFonts?.[c.fontMain?.toUpperCase()];
 			ctrl = new TextArea(
 				frame,
-				services.getFont?.(c.fontMain) ?? null,
+				(plainMain ? services.getFont?.(plainMain) : null) ??
+					services.getFont?.(c.fontMain) ??
+					null,
 				services.getFont?.(c.fontInitials) ?? null,
 				scrollbarTemplate,
 			);

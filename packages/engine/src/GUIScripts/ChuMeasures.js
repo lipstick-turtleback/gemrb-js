@@ -12,8 +12,19 @@ import { Point, Region } from "@gemrb-js/formats/core/Region.js";
 import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
 import { Sprite2D } from "@gemrb-js/formats/core/Sprite2D.js";
 import { ButtonFlags } from "../core/GUI/Button.js";
-import { LabelFlags } from "../core/GUI/Label.js";
+import { LabelFlags, labelCase } from "../core/GUI/Label.js";
 import { corrects, gameProfile } from "../games/index.js";
+
+/**
+ * Port deviation (rule 25; HEADCASE-1): BG2:EE has "SKILLS" and "RACE" over its pages beside "Level Up" and
+ * "Inventory", and "PROFICIENCY SLOTS" beside "Appearance". All titles and headings are written the second way, as in the
+ * other two games. Abbreviations such as "THAC0" and "AC" stay.
+ */
+export function titleCase(text, game) {
+	const shouted =
+		text === text.toUpperCase() && /^\D*\p{L}{3}\D*$/u.test(text) && corrects(game, "HEADCASE-1");
+	return shouted ? labelCase(text.toLowerCase()) : text;
+}
 
 /**
  * Port deviation (owner directive, rule 25; TEXTMARGIN-1): the Enhanced Editions' window files put most

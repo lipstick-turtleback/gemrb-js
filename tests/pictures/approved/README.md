@@ -1,6 +1,6 @@
 # Release pictures
 
-What this engine draws in 295 named moments of BG2:EE, BG1:EE and IWD:EE includes every window in the
+What this engine draws in 303 named moments of BG2:EE, BG1:EE and IWD:EE includes every window in the
 states a player meets, and places, talk, spells and fights. They are the expected drawings of
 `npm run release:check`, which sets up each moment the same way, draws it again and fails when a picture differs.
 
@@ -209,6 +209,7 @@ The pictures show the original game's art and are here under rule 2 of [`AGENTS.
 - [BG1:EE: a character's deeds](bg1-information.webp) · [setup](bg1-information.json)
 - [BG1:EE: what may be changed](bg1-customize.webp) · [setup](bg1-customize.json)
 - [BG1:EE: a level gained](bg1-level-up.webp) · [setup](bg1-level-up.json)
+- [BG1:EE: the weapons of the second class](bg1-dual-class-proficiencies.webp) · [setup](bg1-dual-class-proficiencies.json)
 - [BG1:EE: the map of the land](bg1-world-map.webp) · [setup](bg1-world-map.json)
 - [BG1:EE: what the buttons do](bg1-help.webp) · [setup](bg1-help.json)
 - [BG1:EE: buying and selling](bg1-shop.webp) · [setup](bg1-shop.json)
@@ -242,6 +243,8 @@ The pictures show the original game's art and are here under rule 2 of [`AGENTS.
 - [The choice of class](iwdee-create-class.webp) · [setup](iwdee-create-class.json)
 - [The choice of alignment](iwdee-create-alignment.webp) · [setup](iwdee-create-alignment.json)
 - [The roll of the dice](iwdee-create-abilities.webp) · [setup](iwdee-create-abilities.json)
+- [The weapons of a fighter](iwdee-create-proficiencies.webp) · [setup](iwdee-create-proficiencies.json)
+- [The skills of a thief](iwdee-create-skills.webp) · [setup](iwdee-create-skills.json)
 - [What an item is](iwdee-item.webp) · [setup](iwdee-item.json)
 - [What a magic sword is](iwdee-item-magic.webp) · [setup](iwdee-item-magic.json)
 - [A fighter's equipment in Kuldahar](iwdee-inventory.webp) · [setup](iwdee-inventory.json)
@@ -252,6 +255,7 @@ The pictures show the original game's art and are here under rule 2 of [`AGENTS.
 - [Rooms at the Kuldahar inn](iwdee-inn.webp) · [setup](iwdee-inn.json)
 - [A level gained: points to spend](iwdee-level-up.webp) · [setup](iwdee-level-up.json)
 - [A thief's level: skills and weapons](iwdee-level-up-skills.webp) · [setup](iwdee-level-up-skills.json)
+- [The weapons of the second class](iwdee-dual-class-proficiencies.webp) · [setup](iwdee-dual-class-proficiencies.json)
 - [Character record](iwdee-record.webp) · [setup](iwdee-record.json)
 - [What a character has done](iwdee-record-information.webp) · [setup](iwdee-record-information.json)
 - [Customize](iwdee-customize.webp) · [setup](iwdee-customize.json)

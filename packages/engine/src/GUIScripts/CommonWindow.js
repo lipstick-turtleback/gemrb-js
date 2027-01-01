@@ -63,6 +63,8 @@ export function addScrollbarProxy(win, sbar, leftctl) {
 	return proxy;
 }
 
+/** The font of the title over a page. IWD:EE has no other heading over its weapons, and that one stays where it is. */
+const PAGE_TITLE = "REALMS";
 /** The letters of these labels stand this many pixels above the middle of their frame. */
 const TEXT_RISE = 3;
 
@@ -133,7 +135,7 @@ export function alignPointRows(
 		middleAt(number, Math.round(center - number.frame.w / 2), middle);
 	}
 	const heading = get(title);
-	if (heading && names) {
+	if (heading && names && heading.fontResRef !== PAGE_TITLE) {
 		const { h } = heading.frame;
 		const end = names.frame.x + names.frame.w;
 		const w = Math.min(end, 256); // the longest of the twelve languages takes 225

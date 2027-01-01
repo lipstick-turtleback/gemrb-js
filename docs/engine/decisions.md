@@ -396,3 +396,16 @@ text of the first chapter stood behind seven older ones and is closed first.
 
 **The page of an item (owner request).** The drawing is centred by what is painted in it (ITEMART-1), and no text begins with a painted letter any more (PLAINSTART-1). In
 a shop the page covers the shop, and IWD:EE writes the name of an item in the same letters in both places.
+
+**All windows looked at again, for the eye (owner request).** Every page of the three Enhanced Editions was read as a player reads it. The rules that came of it
+hold for all three, in `ee.js`, and only measured places are of one game:
+
+- One font for labels: `NORMAL`, no small capitals (PLAINLABEL-1). One way to write titles (HEADCASE-1); this takes back CGTITLE-1 and CAPSMIX-1.
+- One layout for all descriptions (DESCTEXT-1). The first design knew words such as "STATISTICS"; it was dropped, because the games come in many languages.
+- No half lines (WHOLELINES-1), no labels beside their plates (LABELPLATE-1), no bars on frames (DUALBAR-1).
+- The name of an item was tried over the text and over the drawing. The owner chose the middle of the second plank, without the small icon (ITEMNAME-1).
+
+Seven more pictures: a magic item, a spell, Help and two pages of points at creation in IWD:EE, and the weapons of a second class in BG1:EE and IWD:EE, 303 in
+all. The last three showed what no one had seen: in IWD:EE the title was dragged over the names and a second one drawn on it (POINTTITLE-1).
+The pages of skills showed worse: Set Traps was out of reach for a new thief in BG1:EE and BG2:EE (SKILLBAR-1), and the last rows of IWD:EE did nothing
+(SKILLROW7-1). The page of portraits could open with an empty head (PORTROLL-1).

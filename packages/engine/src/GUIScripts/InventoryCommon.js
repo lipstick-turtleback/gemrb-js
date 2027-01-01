@@ -984,7 +984,7 @@ function itemPress(window, action) {
  * Show one of the two side buttons. Upstream sets PICTURE in place of all flags (InventoryCommon.py:432), and so drops the
  * CAPS the window file gave it: "Abilities" stood beside "DONE" (ITEMCAPS-1).
  */
-function offer(button) {
+export function offer(button) {
 	button.setFlags(ButtonFlags.NO_IMAGE, BitOp.NAND);
 	button.setFlags(ButtonFlags.PICTURE, BitOp.OR);
 	button.setState(ButtonState.UNPRESSED);

@@ -35,6 +35,7 @@ import {
 	isDraggingItem,
 	PY_BINDINGS,
 } from "../plugins/GUIScript/GUIScript.js";
+import { titleCase } from "./ChuMeasures.js";
 import { usesBG2GUI } from "./GameCheck.js";
 import { createWindowLabel } from "./GUIClasses.js";
 import { getActorClassTitle, getKitRowName, shareFont } from "./GUICommon.js";
@@ -455,7 +456,7 @@ export function dcOpenProfsWindowIn(state, { setup = setupProfsWindow } = {}) {
 	// Port addition (DUALTITLE-1): BG2:EE authors the title plate of GUIREC:15 without the label
 	// its sisters 6 and 7 have (0x0fffffff at 73,13), so the page had no title.
 	if (corrects(state.svc, "DUALTITLE-1")) {
-		const title = state.svc.getString(TITLE_SKILLS);
+		const title = titleCase(state.svc.getString(TITLE_SKILLS), state.svc);
 		createWindowLabel(window, 0x0fffffff, 73, 13, 719, 41, "REALMS", title, TITLE_ALIGN);
 	}
 	// :464 — the class id is looked up again here, not carried over from DCClassDonePress.

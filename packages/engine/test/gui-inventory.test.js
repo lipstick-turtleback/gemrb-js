@@ -1072,10 +1072,7 @@ test("BG2:EE stock GUISTORE opens the service bar under the shopping top window"
 	assert.equal(ident?.windowId, 4, "identify window opened");
 	assert.equal(bar.frame.y, ident.frame.y + ident.frame.h, "bar follows the identify window");
 	// UpdateStoreCommon (:969–988) and the aggregate price (:1441–1449).
-	assert.equal(
-		ident.getControl(0x10000000)?.text,
-		eng.getString(session.store.StoreName).toUpperCase(),
-	);
+	assert.equal(ident.getControl(0x10000000)?.text, eng.getString(session.store.StoreName));
 	assert.equal(ident.getControl(0x10000003)?.text, "0", "no selected items → price 0");
 	assert.equal(
 		ident.getControl(5)?.state,

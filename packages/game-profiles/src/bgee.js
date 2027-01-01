@@ -447,8 +447,7 @@ export const bgee = Object.freeze({
 	deathMovie: "death",
 	dayParts: { day: 24572, night: 24573, morning: 24574, afternoon: 24575, evening: 24576 },
 	corrections: new Set([
-		// CGTITLE-1: here the other titles of the creation are not in capitals.
-		...EE_CORRECTIONS.filter((id) => id !== "CGTITLE-1"),
+		...EE_CORRECTIONS,
 		"BG2PAGES-1",
 		"FIRSTHP-1",
 		"IMPORT-SPARE-1",
@@ -500,7 +499,6 @@ export const bgee = Object.freeze({
 	levelUpShift: { names: -17, buttons: -28, bar: -23 },
 	skillRoom: { covers: [{ to: [861, 257, 13, 210], from: [882, 257], rows: 210 }] }, // a post before the buttons
 	optionsSprite: ["STARTMBT", 6], // the plate of Return
-	smallCapitals: true,
 	prologue: 16202,
 	bookStrip: { left: 80, width: 710, row: 648 },
 	portraits,

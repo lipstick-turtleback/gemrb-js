@@ -41,7 +41,6 @@ test("a game without a profile takes no correction, and IWD:EE selects its own a
 	assert.notEqual(ice.places, bg2ee.places);
 	for (const id of bg2ee.corrections) {
 		if (id === "OPTTITLE-1") continue; // BG2:EE-only: the campaign title on the options page
-		if (id === "CGTITLE-1") continue; // the titles of the creation are in capitals in BG2:EE alone
 		assert.ok(bgee.corrections.has(id), `${id} holds for BG1:EE too`);
 	}
 	for (const id of ["BG2PAGES-1", "RECORDROWS-1", "IMPORT-SPARE-1", "SCROLLTEXT-1"]) {

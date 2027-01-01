@@ -117,6 +117,18 @@ resolves all 14 rows, `getFont("normal")`/`getFont("STATES")` hit, the commented
 `STONESM2` is a miss (null), and `getTextFont()`/`getButtonFont()` resolve
 FLOATTXT/STONESML through the ini (line heights 13 and 16 on BG2:EE).
 
+## Plain letters in place of small capitals (PLAINLABEL-1)
+
+`STONESML` and `STONEBIG` have small capitals where other fonts have small letters. **Port deviation (owner request):** in the Enhanced Editions
+every label and text box that names one of them is drawn with `NORMAL` at 17 px (`plainFonts` of the profile → the font `LABEL`), and so are the rows of Assign
+Keys, Hidden Options and the Help pages. The record of IWD:EE is such a box. Buttons keep `STONESML`, because their captions are all in large capitals, where it has no small ones.
+
+## Only whole lines in a box that scrolls (WHOLELINES-1)
+
+Upstream draws every line that touches the box, so the first and the last were often cut through the middle of their letters. **Port deviation
+(rule 25):** in the Enhanced Editions the visible part ends between two lines (`wholeLinesIn` in `TextContainer.js`, `TextArea.wholeLines`). Three pixels of the
+space around the letters may be cut, and a box lower than three lines shows what it can. The log of the game keeps its own way.
+
 ## BAM font metrics (pinned here)
 
 The long form lives in [`bitmap-resources.md`](../resources/bitmap-resources.md#bam-fonts-and-plain-text-layout);

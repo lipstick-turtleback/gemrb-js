@@ -47,7 +47,7 @@ import {
 	setSprites,
 	setViewTooltip,
 } from "../plugins/GUIScript/GUIScript.js";
-import { centerDrawing, nameItem, placePage } from "./ChuMeasures.js";
+import { centerDrawing, nameItem, placePage, titleCase } from "./ChuMeasures.js";
 import { addScrollbarProxy } from "./CommonWindow.js";
 import { showDescription } from "./Descriptions.js";
 import { isAnyEE, isBG1, isBG2OrEE, isIWD1, isIWD2, isPST, SV_HEIGHT } from "./GameCheck.js";
@@ -166,12 +166,13 @@ function setupScrollBar(bar, count, varName = "TopIndex", svc = null) {
  * UpdateStoreCommon's title (GUISTORE.py:970–989): the store's name in upper case — except on
  * IWD2, which passes the raw StrRef to `SetText` because Targos' name "wouldn't fit as uppercase
  * either" (:974–978). Every pane's title goes through here.
+ * Port deviation (rule 25; HEADCASE-1): in the Enhanced Editions it is written like every other heading.
  * @returns {string|null} text to draw, or null when the store has no name (StoreName == -1)
  */
 function storeTitleText(svc, getString, storeName) {
 	if (storeName === -1 || storeName == null) return null;
 	const text = getString(storeName);
-	return isIWD2(svc) ? text : text.toUpperCase();
+	return isIWD2(svc) ? text : titleCase(text.toUpperCase(), svc);
 }
 
 /**

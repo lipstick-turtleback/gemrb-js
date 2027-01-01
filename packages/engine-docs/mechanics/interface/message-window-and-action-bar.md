@@ -160,7 +160,7 @@ Owner directive 2026-12-23, measured on `tests/pictures/originals/bg2-ee` 01 and
 almost black (`DisplayMessage.cpp:23–28`). `styleMessageArea` (`GUIScripts/MessageWindow.js`) changes
 the look only, never what is said:
 
-- text is `NORMAL` at 20 px and names are `STONESML` at 16 px, in small capitals followed by a colon;
+- text and names are `NORMAL` at 20 px, the names followed by a colon (they were in the small capitals of `STONESML` before PLAINLABEL-1);
 - lines are 22 px apart; the faces' own 19 px let capitals touch the line above;
 - a name colour is raised until its strongest channel is 170, which keeps its hue;
 - replies are `0xF0503C` and numbered `1.`, not `1. -`;
@@ -227,7 +227,7 @@ argument** — a set, so any other authored text-area bit is dropped — then
 the end of every append (`core/GUI/TextArea.cpp:511–516`): `bottom = ContentHeight() − frame.h`, then
 `ScrollToY(−bottom, 500)` when positive.
 
-The port keeps the whole state machine (`core/GUI/TextArea.js:601–697`,
+The port keeps the whole state machine (`core/GUI/TextArea.js:601–702`,
 `GUIScripts/MessageWindow.js:280`). The timer half is pinned by
 `packages/engine/test/gui-textarea-history.test.js`; the script's flag write and the first
 trim are pinned by [the queue test](../../test/interface/message-window-and-action-bar.queue.test.js).

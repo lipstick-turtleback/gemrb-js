@@ -170,9 +170,9 @@ test("the work is shared out in small groups, each from one save, with nothing l
 
 test("the game filter applies before matching names, sets and short lists", () => {
 	for (const [game, tag, count] of [
-		["bgee", "bg1", 34],
-		["bg2ee", undefined, 160],
-		["iwdee", "iwdee", 101],
+		["bgee", "bg1", 35],
+		["bg2ee", undefined, 161],
+		["iwdee", "iwdee", 107],
 	]) {
 		const selected = selectScenes([], game);
 		assert.equal(selected.length, count);

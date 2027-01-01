@@ -72,7 +72,10 @@ import { pstee } from "./pstee.js";
  * @property {readonly {name: string, unless?: string}[]} [openingGlobals] variables set when a game is entered without them
  * @property {readonly number[]} [startVersion] version label in the campaign chooser, x, y, width and height
  * @property {number} [versionRise] how far above the foot of the start windows the version stands
- * @property {Readonly<{levelUp: number, creation: number}>} [barMiddles] the middle of the black bar over the points
+ * @property {Record<number, {names: number[], points: number[], press: number[], pairs: number[][]}>} [skillRows] the controls of the
+ *   rows of skills, by LUSKILLS_TYPE_* (2 creation, 4 second class), in a game with more of them than upstream counts (SKILLROW7-1)
+ * @property {Readonly<{levelUp: number, creation?: number}>} [barMiddles] the middle of the black bar over the points
+ * @property {{names: number, buttons: number, bar: number}} [creationShift] the same for the page of weapons of a new character
  * @property {{names: number, buttons: number, bar: number}} [dualClassShift] the same as levelUpShift, for the page of weapons
  *   of a second class, whose bar stood on the post between the panels
  * @property {{names: number, buttons: number, bar: number}} [levelUpShift] how far the parts of the list of weapons move on the
@@ -81,7 +84,6 @@ import { pstee } from "./pstee.js";
  *   of the level-up page that cover what it paints around its skills, and where the description of a weapon and its bar go then
  *   (SKILLROOM-1)
  * @property {number} [prologue] the name of chapter 0 in the journal (PROLOGUE-1)
- * @property {boolean} [smallCapitals] the headings of the pages are in capitals of two sizes
  * @property {Readonly<{left: number, width: number, row: number}>} [bookStrip] the paper strip of the mage book
  * @property {readonly number[]} [hints] the hints of the load screen, where the table names other texts (LOADHINT-1)
  * @property {readonly number[]} [staleHints] hints of the table that are not true in this game (LOADHINT-1)

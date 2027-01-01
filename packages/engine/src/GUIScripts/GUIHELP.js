@@ -55,7 +55,7 @@ function takePage(window, id, svc) {
  * The gears that pause the game have their border in a picture of its own, which the clock of the side panel lays over
  * them (Clock.py:23–26). The page names the gears alone, so they stood without it (HELPGEARS-1).
  */
-function frameGears(controls, svc) {
+export function frameGears(controls, svc) {
 	const gears = controls.find((control) => control.controlId === GEARS);
 	const border = svc.gs?.gameData?.getAnySprite?.("CPEN", 0, 0, true);
 	// IWD:EE has an orb with a rim of its own there, and a border that is not made for it.

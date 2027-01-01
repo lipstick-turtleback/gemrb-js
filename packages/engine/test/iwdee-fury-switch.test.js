@@ -22,13 +22,15 @@ test("Heart of Fury Mode turns on and off again, with the difficulty that was se
 		compression: nodeCompression,
 		logger: { warning() {}, debug() {}, message() {}, error() {}, once() {}, getLevel: () => 0 },
 	});
+	const plain = { ...eng.getFont("NORMAL"), LineHeight: 18 }; // the host makes it from a font file
 	const manager = new WindowManager({ getScreenSize: () => ({ w: 1024, h: 768 }) });
 	manager.setEventMgr(new EventMgr({ windowManager: manager, getMilliseconds: () => 0 }));
 	manager.setGUIFactory(
 		new CHUImporter({
 			windowManager: manager,
 			getString: eng.getString,
-			getFont: eng.getFont,
+			gameType: "iwdee",
+			getFont: (name) => (name === "LABEL" ? plain : eng.getFont(name)),
 			getButtonFont: eng.getButtonFont,
 			getAnimationFactory: eng.cache.peekBamFactory,
 			getBackgroundSprite: eng.cache.peekMosSprite,
@@ -48,6 +50,13 @@ test("Heart of Fury Mode turns on and off again, with the difficulty that was se
 
 	openGameplayOptions(svc);
 	const window = getScriptingView("GUIOPT", 8);
+	// OPTIONROWS-1: two lines of a caption in the last row end above the button under them
+	const caption = window.getControl(0x10000000 + 54).frame;
+	const room = 2 * plain.LineHeight;
+	assert.ok(caption.y + (caption.h + room) / 2 <= window.getControl(5).frame.y);
+	// PLAINLABEL-1 holds for the text of the record as well
+	manager.loadWindow(2, "GUIREC");
+	assert.equal(getScriptingView("GUIREC", 2).getControl(45).font, plain);
 	const fury = window.getControl(59);
 	const difficulty = window.getControl(12);
 	const press = () => {

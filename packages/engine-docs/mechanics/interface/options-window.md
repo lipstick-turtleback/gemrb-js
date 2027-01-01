@@ -16,6 +16,9 @@ Zoom, hit points, maximum hit points, sneak attacks and extra difficulty damage 
 Bonus experience follows the damage setting (Actor.cpp:1598–1608 for difficulty, Actor.js handles the linked reward).
 The separate XP and cosmetic attack switches are disabled.
 
+**Room for the last row (OPTIONROWS-1).** IWD:EE's gameplay page has a fourth row of gems, whose captions take two lines and touched the Feedback and
+Auto-Pause buttons. Its sliders and rows stand a little closer together and higher (`gameplay` in `game-profiles/src/iwdee.js`).
+
 **Heart of Fury Mode (FURYSWITCH-1)** is the game's own name for upstream's Nightmare Mode, on the gameplay page. It ends Story Mode, as its help
 says, and locks the difficulty. Turned off, it gives back the difficulty from before. Upstream keeps the mode in the running game
 (`Actor.cpp:1595–1599`), so the switch ends it there too. Creatures that are already in the area keep their strength. In the other games the switch
