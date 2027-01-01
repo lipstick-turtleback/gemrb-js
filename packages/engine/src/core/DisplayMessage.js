@@ -105,6 +105,17 @@ export const formatNameString = (nameColor, name, textColor, text, value) =>
 	`[color=${hex(nameColor)}]${name} - [/color][p][color=${hex(textColor)}]${text}: ${value}[/color][/p]`;
 export const formatSimple = (text) => `[p]${text}[/p]`;
 
+/**
+ * Port addition (rule 25; ENGINELINES-1): lines that upstream's strings.2da leaves out (-1) though the Enhanced Editions name
+ * them in their own list of what the program says, ENGINEST.2DA. Without them a blow at a monster that only
+ * enchanted weapons harm, or a snare that was set, passed in silence.
+ */
+const ENGINE_LINES = Object.freeze({
+	WeaponIneffective: "STRREF_FEEDBACK_IMMUNE_TO_WEAPON",
+	SnareFailed: "STRREF_FEEDBACK_SNAREFAILED",
+	SnareSucceed: "STRREF_FEEDBACK_SNARESUCCEEDED",
+});
+
 /** StrRefs (DisplayMessage.h:67–77, DisplayMessage.cpp:30–137) — the HCStrings
  * verbal-constant table, with PST personalized-string flags. */
 export class StrRefs {
@@ -113,6 +124,21 @@ export class StrRefs {
 		this.table = new Array(HCStrings.count).fill(STRREF_INVALID);
 		this.flags = new Array(HCStrings.count).fill(0);
 		this.extraRefs = new Map();
+		this.fromGame = new Set(); // the lines that came from ENGINEST.2DA
+	}
+
+	/** Port addition (ENGINELINES-1). */
+	#addEngineLines(loadTable) {
+		const missing = Object.entries(ENGINE_LINES).filter(([name]) =>
+			isInvalidStrRef(this.table[HCStrings[name]]),
+		);
+		const lines = missing.length ? loadTable("enginest", true) : null;
+		for (const [name, row] of lines ? missing : []) {
+			const ref = Number(lines.queryField(row, "STRREF"));
+			if (!(ref > 0)) continue;
+			this.table[HCStrings[name]] = ref;
+			this.fromGame.add(HCStrings[name]);
+		}
 	}
 
 	/** LoadTable (DisplayMessage.cpp:47–77). */
@@ -124,6 +150,7 @@ export class StrRefs {
 		}
 		for (let i = 0; i < HCStrings.count; i++) this.table[i] = tab.queryFieldAsStrRef(i, 0);
 		this.loadedTable = name;
+		this.#addEngineLines(loadTable);
 		// only pst has flags and complications.
 		if (tab.queryField(0, 1) !== tab.queryDefault()) {
 			for (let i = 0; i < HCStrings.count; i++) {
@@ -376,11 +403,12 @@ export class DisplayMessage {
 	}
 
 	/** DisplayConstantString (DisplayMessage.cpp:194–199). */
-	displayConstantString(stridx, color, target = null) {
+	displayConstantString(stridx, color, target = null, item = null) {
 		if (stridx > HCStrings.count) return;
 		// SOUND flag (DisplayMessage.cpp:198)
-		const text =
-			this.services.getString?.(this.SRefs.get(stridx, target), STRING_FLAGS.SOUND) ?? "";
+		let text = this.services.getString?.(this.SRefs.get(stridx, target), STRING_FLAGS.SOUND) ?? "";
+		if (item && /:\s*$/.test(text))
+			text = `${text.trimEnd()} ${this.services.getItemName?.(item) ?? item.ItemResRef}`;
 		this.displayString(text, this.getColor(color), target);
 	}
 
@@ -487,13 +515,16 @@ export class DisplayMessage {
 		}
 	}
 
-	/** DisplayMsgCentered (DisplayMessage.cpp:391–398). */
-	displayMsgCentered(strIdx, type, color = GUIColors.LIGHTGREY) {
+	/**
+	 * DisplayMsgCentered (DisplayMessage.cpp:391–398). Port deviation (rule 25; GOTITEM-1): `item` is named after a text that
+	 * ends in a colon, as "The Party Has Gained An Item:" does in the Enhanced Editions. Upstream leaves the line open.
+	 */
+	displayMsgCentered(strIdx, type, color = GUIColors.LIGHTGREY, item = null) {
 		if (!this.services.hasFeedback?.(type)) return;
 		if (this.services.hasFeature?.(GFFlags.ONSCREEN_TEXT)) {
 			this.services.setDisplayText?.(strIdx, 120);
 		} else {
-			this.displayConstantString(strIdx, color);
+			this.displayConstantString(strIdx, color, null, item);
 		}
 	}
 

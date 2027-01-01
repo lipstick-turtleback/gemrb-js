@@ -1212,7 +1212,7 @@ export function moveItemCore(
 		myinv = null;
 	}
 	if (lostitem && !gotitem)
-		runtime.displaymsg?.displayMsgCentered(HCStrings.LostItem, FT.ANY, GUIColors.XPCHANGE); // GSUtils.cpp:717
+		runtime.displaymsg?.displayMsgCentered(HCStrings.LostItem, FT.ANY, GUIColors.XPCHANGE, item); // GSUtils.cpp:717
 	if (!myinv) return 1; // MIC.GotItem (actually lost, not gained)
 	if (myinv.addSlotItem(item, SLOT_ONLYINVENTORY) !== ASI.SUCCESS) {
 		map?.addItemToLocation(target.Pos, item); // drop at feet
@@ -1227,7 +1227,7 @@ export function moveItemCore(
 		return -1; // MIC.Full
 	}
 	if (gotitem && !lostitem)
-		runtime.displaymsg?.displayMsgCentered(HCStrings.GotItem, FT.ANY, GUIColors.XPCHANGE); // GSUtils.cpp:736
+		runtime.displaymsg?.displayMsgCentered(HCStrings.GotItem, FT.ANY, GUIColors.XPCHANGE, item); // GSUtils.cpp:736
 	return 1; // MIC.GotItem
 }
 

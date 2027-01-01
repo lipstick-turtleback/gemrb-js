@@ -2124,7 +2124,12 @@ export const actionLinksBatch = [
 					); // :4254
 				}
 			} else if (act?.InParty) {
-				runtime.displaymsg?.displayMsgCentered(HCStrings.GotItem, FT.MISC, GUIColors.XPCHANGE); // :4257
+				runtime.displaymsg?.displayMsgCentered(
+					HCStrings.GotItem,
+					FT.MISC,
+					GUIColors.XPCHANGE,
+					item,
+				); // :4257
 			}
 		},
 		0,
@@ -2161,7 +2166,12 @@ export const actionLinksBatch = [
 					); // :4268
 				}
 			} else if (act?.InParty) {
-				runtime.displaymsg?.displayMsgCentered(HCStrings.GotItem, FT.MISC, GUIColors.XPCHANGE); // :4271
+				runtime.displaymsg?.displayMsgCentered(
+					HCStrings.GotItem,
+					FT.MISC,
+					GUIColors.XPCHANGE,
+					item,
+				); // :4271
 			}
 		},
 		0,

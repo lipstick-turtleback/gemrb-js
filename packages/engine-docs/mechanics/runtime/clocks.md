@@ -63,9 +63,9 @@ The five fields are not interchangeable, and two of them govern adjacent parts o
 | Reader                               | Field                         | GemRB                                       | Port                 |
 | ------------------------------------ | ----------------------------- | ------------------------------------------- | -------------------- |
 | Effect durations counted in rounds   | round_size                    | `Game.cpp:1996`                             | `Game.js:993`        |
-| Attack initiative, the first delta   | attack_round_size             | `Actor.cpp:7505`                            | `Actor.js:8605`      |
-| The basic delta after each swing     | round_size / attacksperround  | `Actor.cpp:7525`                            | `Actor.js:8623–8625` |
-| Turn undead duration                 | turn_sec                      | `Actor.cpp:9735,9738`, `FXOpcodes.cpp:1986` | `Actor.js:8458,8439` |
+| Attack initiative, the first delta   | attack_round_size             | `Actor.cpp:7505`                            | `Actor.js:8613`      |
+| The basic delta after each swing     | round_size / attacksperround  | `Actor.cpp:7525`                            | `Actor.js:8631–8633` |
+| Turn undead duration                 | turn_sec                      | `Actor.cpp:9735,9738`, `FXOpcodes.cpp:1986` | `Actor.js:8466,8447` |
 | Day/night hour for light and tint    | GetHour over hour_size        | `Game.cpp:2291,2327`                        | `Game.js:832,1478`   |
 | Clock readout, day and hour counters | hour_size                     | `Game.cpp:2480`                             | `Game.js:685`        |
 | Rest rewinds eight hours             | hour_size                     | `Game.cpp:1988`                             | `Game.js:1053`       |

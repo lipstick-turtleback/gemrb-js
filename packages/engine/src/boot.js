@@ -3359,7 +3359,7 @@ export async function bootEngine({
 		hasFeature: hf,
 		// core->config.UseAsLibrary (InterfaceConfig.js:177) is a bool every reader tests
 		// as a value: Inventory's SanitizeCharges early return (Interface.cpp:3264),
-		// readItem's IWD gold roll (:3248), Actor's party regrouping (Actor.js:11312),
+		// readItem's IWD gold roll (:3248), Actor's party regrouping (Actor.js:11320),
 		// Scriptable's "None" script slot (r2060, one-law sweep).
 		useAsLibrary: Boolean(config.UseAsLibrary),
 		// Actor.cpp:284 — projectileImmunity.resize(GetHighestProjectileNumber())
@@ -3477,7 +3477,7 @@ export async function bootEngine({
 			makeQueue: () => new EffectQueue(fxServices),
 			applyEffectQueue: applyEffectQueueCore,
 			// `EffectQueue::OverrideTarget` (`Item.cpp:79–82` → `EffectQueue.cpp:2335–2342`) reads the
-			// process-wide opcode table, so every caller has it. The equipping (`Inventory.js:1428`)
+			// process-wide opcode table, so every caller has it. The equipping (`Inventory.js:1431`)
 			// and spell (`Scriptable.js:1373`) paths already pass the seam; the item path did not,
 			// which left an `EFFECT_PRESET_TARGET` effect on the user instead of the target
 			// (round-52 USE52-3).
@@ -3906,6 +3906,12 @@ export async function bootEngine({
 		// so a control of the other class resolves to null. DisplayString's routing
 		// (DisplayMessage.cpp:207–231) needs both.
 		getMessageLabel: () => asControl("MsgSys", 1, Label),
+		getItemName: ({ ItemResRef, Flags }) => {
+			const known = Flags & IE_INV_ITEM.IDENTIFIED;
+			const itm = gameData.getItem(ItemResRef, true);
+			const name = itm && getString(known ? itm.ItemNameIdentified : itm.ItemName);
+			return name || (itm && getString(itm.ItemNameIdentified)) || ItemResRef;
+		},
 		getMessageTextArea: (which = 0) => asControl("MsgSys", which, TextArea),
 		// DisplayMarkupString (DisplayMessage.cpp:139–144) appends into the MsgSys
 		// TextArea (Interface::GetMessageTextArea, Interface.cpp:3034–3036); only when

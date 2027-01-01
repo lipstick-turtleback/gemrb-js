@@ -219,10 +219,11 @@ export class ProjectileServer {
 	 * field fill. */
 	getProjectile(idx) {
 		if (this.projectiles[idx].projectile) return this.returnCopy(idx);
-		const str = this.services.getResourceStream?.(
-			this.projectiles[idx].resname,
-			SClassID.IE_PRO_CLASS_ID,
-		);
+		// Port addition: number 0 is "None" in MISSILE.IDS and has no file, so none is looked for.
+		const { resname } = this.projectiles[idx];
+		const str = resname
+			? this.services.getResourceStream?.(resname, SClassID.IE_PRO_CLASS_ID)
+			: null;
 		const sm = this.services.makeProjectileMgr?.();
 		if (!sm?.open(str)) return this.createDefaultProjectile(idx);
 		const pro = this.services.makeProjectile();

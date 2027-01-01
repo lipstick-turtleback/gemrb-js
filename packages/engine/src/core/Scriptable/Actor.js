@@ -6555,7 +6555,15 @@ export class Actor extends Movable {
 	displayStringOrVerbalConstant(str, vcStat, vcCount = 1) {
 		// Actor.cpp:3625 DisplayMessage::GetStringReference(str); the `services` seam it read
 		// was never set, so the string was never shown (CHU-98).
-		const strref = interfaceGetDisplayMessage()?.getStringReference?.(str) ?? -1;
+		const messages = interfaceGetDisplayMessage();
+		// Port addition (ENGINELINES-1): a line from the game's own list is written as the other news of a
+		// fight are, without asking for subtitles, and the hero says it too.
+		if (messages?.SRefs?.fromGame.has(str)) {
+			messages.displayConstantStringName(str, GUIColors.WHITE, this);
+			this.verbalConstant(vcStat, vcCount);
+			return;
+		}
+		const strref = messages?.getStringReference?.(str) ?? -1;
 		if (strref != null && strref !== -1) {
 			this.services.displayStringCore?.(this, strref, DSF.CONSOLE | DSF.CIRCLE);
 		} else {

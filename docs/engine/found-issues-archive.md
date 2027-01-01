@@ -8,6 +8,17 @@ Findings fixed from 2026-12-22 on, newest first. The 850 older sections, back to
 `git show eb7337ec3:docs/engine/found-issues-archive.md`. An id in a comment that is not listed here is in that version.
 Do not use its ids again: new findings need new names.
 
+## 2027-01-01T22:00Z · Icewind Dale played from the start menu to the Vale of Shadows
+
+Found by playing it through with the test player. [Journal](../../packages/engine-docs/mechanics/scripting/journal.md) · [Weapon immunity](../../packages/engine-docs/mechanics/combat/weapon-immunity.md)
+
+| id            | sev | port location                                                        | oracle cite                             | finding                                                                                                                                        | status                                                                           |
+| ------------- | --- | -------------------------------------------------------------------- | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| QUESTDONE-1   | P3  | journal · `core/GameScript/JournalLinks.js` `close`                  | `core/GameScript/Actions.cpp:3861–3866` | Hrothgar's talk closes all news of the caravan, and news that nobody had told came into the book and the log.                                  | fixed 2027-01-01 · `packages/engine-docs/test/scripting/journal.actions.test.js` |
+| ENGINELINES-1 | P3  | log · `core/DisplayMessage.js` `StrRefs`, `core/Scriptable/Actor.js` | `core/Scriptable/Actor.cpp:3625`        | Blows at a monster that only enchanted weapons harm passed without a word, and so did a set snare. The games name these lines in ENGINEST.2DA. | fixed 2027-01-01 · `packages/engine/test/item-messages.test.js`                  |
+| GOTITEM-1     | P4  | log · `core/DisplayMessage.js` `displayMsgCentered`                  | `core/DisplayMessage.cpp:391–398`       | "The Party Has Gained An Item:" did not say which.                                                                                             | fixed 2027-01-01 · `packages/engine/test/item-messages.test.js`                  |
+| JOURNALWIDE-1 | P4  | log · `core/Journal.js`                                              | `core/Game.cpp:1072–1102`               | The text of a new entry used two thirds of the log and left the rest empty.                                                                    | fixed 2027-01-01 · `packages/engine/test/journal.test.js`                        |
+
 ## 2027-01-01T18:00Z · The windows of IWD:EE, one by one
 
 Found by the owner and by looking at all its windows. [What a window file gets wrong](../../packages/engine-docs/mechanics/runtime/per-game-corrections.md)

@@ -86,7 +86,7 @@ chance of 0 leaves the roll in place but never lets it pass, below.
 `SetRestEncounterProbabilityDay` sets `DayChance` from `int0` (`Actions.cpp:4883–4888`),
 `SetRestEncounterProbabilityNight` sets `NightChance` (`:4890–4894`), and the IWD
 `SetRestEncounterChance` sets both from `int0`/`int1` (`:4896–4902`), each through an `(ieWord)`
-cast. The port links all three (`core/GameScript/ActionLinks.js:3502–3509,4388–4402`). A script
+cast. The port links all three (`core/GameScript/ActionLinks.js:3512–3519,4398–4412`). A script
 therefore disables the interruption for its area by writing chance 0 — the roll still happens and
 still costs one draw — or forces it with 100. The
 [chance test](../../test/world/rest-encounters.chance.test.js) pins the literal boundaries

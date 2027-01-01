@@ -827,6 +827,7 @@ export class Inventory {
 		// tests below then stopped after a single item
 		const count = countArg >>> 0;
 		let destructed = 0;
+		let lost = null; // its name goes into the message (GOTITEM-1)
 		for (let slot = this.Slots.length - 1; slot >= 0; slot--) {
 			if (slot === SLOT_FIST) continue;
 			let item = this.Slots[slot];
@@ -834,6 +835,7 @@ export class Inventory {
 			if ((flags & item.Flags) !== flags) continue;
 			if (resref !== "" && !resRefEquals(item.ItemResRef, resref)) continue; // ResRef compare
 			let removed;
+			lost = item;
 			if (item.Flags & IE_INV_ITEM.STACKED) {
 				removed = item.Usages[0];
 				if (count && removed + destructed > count) {
@@ -851,7 +853,8 @@ export class Inventory {
 		}
 		if (destructed && this.Owner?.InParty) {
 			// Inventory.cpp:528–530 — the centred "Item Lost" float, party members only
-			if (displaymsg) displaymsg.displayMsgCentered(HCStrings.LostItem, FT.ANY, GUIColors.XPCHANGE);
+			if (displaymsg)
+				displaymsg.displayMsgCentered(HCStrings.LostItem, FT.ANY, GUIColors.XPCHANGE, lost);
 			else
 				Log(LogLevel.WARNING, "Inventory", "DestroyItem: missing displaymsg; Item Lost not shown");
 		}

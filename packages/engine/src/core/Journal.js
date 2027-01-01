@@ -27,6 +27,8 @@ export const JournalSection = Object.freeze({
  * (Game.h:122–129, GAMImporter.cpp:553–565,679–693).
  */
 export class Journal {
+	#silent = false;
+
 	constructor(
 		game,
 		{
@@ -101,6 +103,7 @@ export class Journal {
 	 * displaymsg->DisplayMarkupString (or GameControl::SetDisplayText under
 	 * ONSCREEN_TEXT), then plays the base string's own sound (pst/bg2). */
 	#notify(ref, feedback) {
+		if (this.#silent) return;
 		const change = this.getConstantStrRef(HCStrings.JournalChange);
 		let message = `\n[color=bcefbc]${this.getString(change)}`;
 		const detailRef = feedback === ieStrRef.INVALID ? ref : feedback;
@@ -109,7 +112,9 @@ export class Journal {
 			// cutting off the strings at the first crlf
 			const newlinePos = detail.indexOf("\n");
 			const line = newlinePos === -1 ? detail : detail.slice(0, newlinePos);
-			message += ` - [/color][p][color=ffd4a9]${line}[/color][/p]`;
+			// Port deviation (rule 25; JOURNALWIDE-1): upstream puts the text into a paragraph of its own ([p]), a column beside
+			// the heading, which leaves a third of the log empty.
+			message += ` - [/color][color=ffd4a9]${line}[/color]`;
 		} else {
 			message += "[/color]\n";
 		}
@@ -123,6 +128,16 @@ export class Journal {
 		// pst/bg2 also has a sound attached to the base string, so play it manually
 		const sound = this.getStringSound(change);
 		if (sound) this.emit({ type: "sound", sound });
+	}
+
+	/** Port addition (QUESTDONE-1): changes of the book that the log does not tell. */
+	silently(change) {
+		this.#silent = true;
+		try {
+			change();
+		} finally {
+			this.#silent = false;
+		}
 	}
 
 	/** Loaded entry overload (Game.cpp:1104–1107). Keep order, duplicates and raw bytes. */

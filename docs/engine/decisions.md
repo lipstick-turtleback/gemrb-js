@@ -409,3 +409,6 @@ Seven more pictures: a magic item, a spell, Help and two pages of points at crea
 all. The last three showed what no one had seen: in IWD:EE the title was dragged over the names and a second one drawn on it (POINTTITLE-1).
 The pages of skills showed worse: Set Traps was out of reach for a new thief in BG1:EE and BG2:EE (SKILLBAR-1), and the last rows of IWD:EE did nothing
 (SKILLROW7-1). The page of portraits could open with an empty head (PORTROLL-1).
+
+**Icewind Dale is played by the test player (owner request).** From the start menu over Easthaven, the cave and the avalanche to Kuldahar and the Vale of Shadows, every script and talk works.
+What was wrong is small: QUESTDONE-1, ENGINELINES-1, GOTITEM-1, JOURNALWIDE-1. Where upstream has no line for an event, the games' own `ENGINEST.2DA` is the source, not a table of ours.

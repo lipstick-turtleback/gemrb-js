@@ -13,6 +13,7 @@ import {
 	Point,
 } from "@gemrb-js/engine";
 import { getContainerWindowState } from "@gemrb-js/engine/GUIScripts/Container.js";
+import { enterGame as enterGameScript } from "@gemrb-js/engine/GUIScripts/Game.js";
 import { getWorldMapControl } from "@gemrb-js/engine/GUIScripts/GUIMACommon.js";
 import { getSlotType, isDraggingItem } from "@gemrb-js/engine/plugins/GUIScript/GUIScript.js";
 import { ArchiveFilesystem } from "@gemrb-js/formats/core/Resources/archive-fs.js";
@@ -364,6 +365,8 @@ export async function startPlayer({
 		onLoadGame: none,
 		saveConfig: none,
 	});
+	// The menus do this on the way into a game: among other things, whose death ends it.
+	if (!menus) enterGameScript(eng.guiScriptSvc());
 
 	const nameOf = (one) => one?.getName?.() || one?.getScriptName?.() || "";
 	const show = eng.onDisplayString;
