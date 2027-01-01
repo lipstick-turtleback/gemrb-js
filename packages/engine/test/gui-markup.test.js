@@ -195,14 +195,14 @@ test("a log in its own style starts a plain line with a plain letter (LOGCAP-1)"
 	for (const chr of "Game loaded.")
 		for (const each of [font, initials])
 			each.createGlyphForCharSprite(chr.charCodeAt(0), { Frame: { w: 5, h: 11, y: 10 } });
-	const fonts = (style) => {
+	const fonts = (capital) => {
 		const area = new TextArea(new Region(0, 0, 200, 90), font, initials);
-		area.style = style;
+		area.capital = capital;
 		area.appendText("Game loaded.");
 		return new Set(area.textContainer.layout.map(({ content }) => content.layoutFont()));
 	};
-	assert.ok(fonts(null).has(initials), "the window file's own look");
-	assert.deepEqual([...fonts({ capital: false })], [font], "the same font to the end");
+	assert.ok(fonts(true).has(initials), "the window file's own look");
+	assert.deepEqual([...fonts(false)], [font], "the same font to the end");
 });
 
 test("markup keeps the text background and swaps font and color inside cap tags", () => {

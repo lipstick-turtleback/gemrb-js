@@ -1,0 +1,105 @@
+{
+	"id": "bg1-information",
+	"set": "bg1",
+	"title": "BG1:EE: a character's deeds",
+	"game": "bg1",
+	"save": "bg1-keep",
+	"recipe": {
+		"id": "bg1-keep",
+		"about": "the library of Candlekeep and its garden",
+		"area": "AR2600",
+		"at": [2250, 2150],
+		"party": ["Brogan", "Aelis", "Selune", "Pip", "Fenwick"],
+		"level": 3,
+		"quiet": true
+	},
+	"frame": [1366, 768],
+	"steps": [
+		{
+			"click": "DONE"
+		},
+		{
+			"mouse": [1272, 745]
+		},
+		{
+			"play": 800
+		},
+		{
+			"key": "r"
+		},
+		{
+			"play": 200
+		},
+		{
+			"click": "INFORMATION"
+		},
+		{
+			"mouse": [1272, 745]
+		},
+		{
+			"play": 800
+		}
+	],
+	"windows": [4, 2, 1, 0],
+	"issues": [
+		{
+			"window": "GUIREC 2",
+			"kind": "picture and frame differ",
+			"id": 2,
+			"type": "Button",
+			"frame": {
+				"x": 610,
+				"y": 136,
+				"w": 172,
+				"h": 266
+			},
+			"art": {
+				"w": 127,
+				"h": 30
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 8,
+			"type": "Button",
+			"frame": {
+				"x": 1295,
+				"y": 0,
+				"w": 67,
+				"h": 16
+			},
+			"art": {
+				"w": 64,
+				"h": 14
+			}
+		},
+		{
+			"window": "GUIW10 0",
+			"kind": "picture and frame differ",
+			"id": 10,
+			"type": "Button",
+			"frame": {
+				"x": 5,
+				"y": 0,
+				"w": 67,
+				"h": 16
+			},
+			"art": {
+				"w": 64,
+				"h": 14
+			}
+		}
+	],
+	"log": [
+		"warning: [resource:ResourceManager] Couldn't find PRO 'STRMVENG'.",
+		"warning: [resource:ResourceManager] Couldn't find PRO 'TRAPSPIK'.",
+		"warning: [resource:ResourceManager] Couldn't find PRO 'TRAPBOOM'.",
+		"warning: [resource:ResourceManager] Couldn't find PRO 'SPENBLD'.",
+		"warning: [resource:ResourceManager] Couldn't find PRO '_UNUSED_'.",
+		"warning: [gui:GUI] OrderRelativeTo refused: 0 or 0 not an open window",
+		"warning: [script:GameScript] dialogue(o:object*): target IDS Targeting: 2 0 0 0 0 0 0 0 0 0",
+		"error: [script:GameScript] Target for dialog couldn't be found (Sender: Imoen, Type: 0).",
+		"error: [script:GameScript] Target object: IDS Targeting: 2 0 0 0 0 0 0 0 0 0"
+	]
+}

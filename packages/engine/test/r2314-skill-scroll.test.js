@@ -75,7 +75,11 @@ for (const install of [
 		const sb = win.getControl(109);
 		// POINTBAR-1: the file puts the bar of the proficiencies on the frame; it stands left of it now.
 		const authored = chu.controls.find((c) => c.controlId === 108 && c.width === 16);
-		const shift = install.startsWith("Baldur's Gate Enhanced") ? 17 : 21;
+		const [, shift] = [
+			["Baldur's Gate Enhanced", 23],
+			["Baldur's Gate II", 26],
+			["Icewind", 12],
+		].find(([name]) => install.startsWith(name));
 		assert.equal(authored.x - win.getControl(108).frame.x, shift);
 		const click = (id) => win.getControl(id).performAction(ControlAction.Click);
 		const text = (id) => win.getControl(id).queryText();

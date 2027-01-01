@@ -12,7 +12,6 @@ import { pstee } from "./pstee.js";
  * @property {boolean} [selfContainedClock] the animation already paints the whole clock
  * @property {boolean} [extendedSpellControls] spell and ability selection uses controls 41–43
  * @property {number} [effectColumns] status icons per row
- * @property {boolean} [fixedItemPicture] keep the authored item picture origin
  * @property {boolean} [staticLoadArt] loading artwork is part of the window
  * @property {boolean} [postDialogue] party dismissal uses POST_DIALOG_FILE
  * @property {string} [countFont] action button count font
@@ -55,7 +54,11 @@ import { pstee } from "./pstee.js";
  * @property {ReadonlyArray<Array>} [unusedVideo] settings of the graphics page that mean nothing here
  * @property {Readonly<Record<string,Array<[number,number,number,string|null,number|string]>>>} [optionRows] box, buddy, caption, setting (null disables), help
  * @property {Readonly<Record<number,string>>} [optionHelp] descriptions missing from the string table
- * @property {string} [optionsSprite] picture of the additional options button
+ * @property {[string, number]} [optionsSprite] picture and row of the additional options button, those of Return beside it
+ * @property {{x: number, y: number, w: number, h: number}} [itemPlate] the middle and the size of the plate for the name of an item (ITEMNAME-1)
+ * @property {Readonly<Record<string, string>>} [plainFonts] font of a label → the one shown instead (PLAINLABEL-1)
+ * @property {Readonly<Record<string, Record<string, readonly [number, number]>>>} [labelShifts] window file → "window:label" → how far the label moves to the middle of its plate (LABELPLATE-1)
+ * @property {boolean} [spellPlate] the page of a spell has a plate for the name, under its title
  * @property {Readonly<Record<string, number>>} [surgeTexts] BG2:EE's number of each wild surge message → the game's own
  * @property {readonly string[]} [creatures] rows of avatars.2da for creatures that only this game has (IWDCREATURE-1)
  * @property {ReadonlyArray<readonly number[]>} [creatureStances] animation, pose without art, the pose drawn instead
@@ -70,12 +73,15 @@ import { pstee } from "./pstee.js";
  * @property {readonly number[]} [startVersion] version label in the campaign chooser, x, y, width and height
  * @property {number} [versionRise] how far above the foot of the start windows the version stands
  * @property {Readonly<{levelUp: number, creation: number}>} [barMiddles] the middle of the black bar over the points
- * @property {number} [levelUpShift] how far the list of weapons moves on the level-up page (POINTBAR-1)
- * @property {{to: number[], from: number[], rows: number}} [skillRoom] the frames of the skills on the level-up page, and the
- *   plain piece of its art that covers them under the description of a weapon (SKILLROOM-1)
+ * @property {{names: number, buttons: number, bar: number}} [dualClassShift] the same as levelUpShift, for the page of weapons
+ *   of a second class, whose bar stood on the post between the panels
+ * @property {{names: number, buttons: number, bar: number}} [levelUpShift] how far the parts of the list of weapons move on the
+ *   level-up page, so that its bar stands midway between the buttons and the frame (POINTBAR-1)
+ * @property {{covers: {to: number[], from: number[], rows: number}[], text?: number[], bar?: number[]}} [skillRoom] the pieces
+ *   of the level-up page that cover what it paints around its skills, and where the description of a weapon and its bar go then
+ *   (SKILLROOM-1)
  * @property {number} [prologue] the name of chapter 0 in the journal (PROLOGUE-1)
  * @property {boolean} [smallCapitals] the headings of the pages are in capitals of two sizes
- * @property {number} [skillPost] x of the post in the picture of the level-up page, between the names and the buttons of the skills
  * @property {Readonly<{left: number, width: number, row: number}>} [bookStrip] the paper strip of the mage book
  * @property {readonly number[]} [hints] the hints of the load screen, where the table names other texts (LOADHINT-1)
  * @property {readonly number[]} [staleHints] hints of the table that are not true in this game (LOADHINT-1)

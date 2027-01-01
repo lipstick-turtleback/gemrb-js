@@ -310,9 +310,13 @@ export class TextArea extends Control {
 		 * what is said — `{ markup(text), color(color, attr), optionPrefix(n) }`, each optional. The
 		 * message window sets it; every other area keeps upstream's look.
 		 * @type {{ markup?: (text: string) => string, color?: (color: Color, attr: number) => Color,
-		 *   optionPrefix?: (number: number) => string, capital?: boolean,
+		 *   optionPrefix?: (number: number) => string,
 		 *   middle?: { font: object, margin: number } } | null} */
 		this.style = null;
+		/** Port addition (PLAINSTART-1): whether a plain text starts with a letter of the capitals font. */
+		this.capital = true;
+		/** Port addition (WHOLELINES-1): whether a line that is not wholly in the box stays away. */
+		this.wholeLines = false;
 		this.values = [];
 		this.selectOptions = null;
 		// TextArea.h:202 — previous (id, idx) so handlers fire only on change.
@@ -410,6 +414,7 @@ export class TextArea extends Control {
 		this.textContainer.setColors(this.colors.normal, this.colors.background);
 		this.textContainer.setMargin(this.margins);
 		this.textContainer.callback = () => this.textChanged();
+		this.textContainer.wholeLines = () => this.wholeLines;
 		if (this.isEditable()) {
 			this.textContainer.setFlags(ViewFlags.IgnoreEvents, BitOp.NAND);
 			this.setEventProxy(this.textContainer);
@@ -655,7 +660,7 @@ export class TextArea extends Control {
 			if (text.includes("[")) {
 				// TextArea.cpp:472–475 — the markup branch
 				this.parser.parseMarkupStringIntoContainer(text, this.textContainer);
-			} else if (this.capsFont && this.capsFont !== this.font && this.style?.capital !== false) {
+			} else if (this.capsFont && this.capsFont !== this.font && this.capital) {
 				// TextArea.cpp:478–510 — the first non-space glyph becomes a cap
 				// span with the glyph's own dimensions. Tall initials reserve
 				// three extra pixels so wrapped text clears the glyph.

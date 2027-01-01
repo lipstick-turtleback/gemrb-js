@@ -71,6 +71,14 @@ function fakeControl() {
 		action: null,
 		hotKey: null,
 		colors: [],
+		frame: { x: 0, y: 0, w: 100, h: 100 },
+		pictureList: [],
+		setFrame(frame) {
+			this.frame = frame;
+		},
+		setVisible(visible) {
+			this.visible = visible;
+		},
 		setText(t) {
 			this.text = t;
 		},
@@ -158,7 +166,8 @@ function harness({
 				...item,
 			}),
 			// setItemIcon resolves through GetAnySprite (GUIScript.js:1404–1420).
-			getAnySprite: (ref) => (ref ? { ref, Frame: { x: 0, y: 0, w: 8, h: 8 } } : null),
+			getAnySprite: (ref) =>
+				ref ? { ref, Frame: { x: 0, y: 0, w: 8, h: 8 }, isPixelTransparent: () => false } : null,
 			// itemFunction's CAN_STUFF arm asks for the bag's store file (:9200).
 			exists: () => true,
 			// Interface::SetCurrentStore's lookup (Interface.cpp:3525).

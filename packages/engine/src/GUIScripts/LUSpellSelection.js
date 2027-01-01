@@ -28,6 +28,7 @@ import {
 } from "../plugins/GUIScript/GUIScript.js";
 import { positionCharGenWin } from "./CharGenCommon.js";
 import { getCommonTables } from "./CommonTables.js";
+import { showHint } from "./Descriptions.js";
 import { isAnyEE, isBG1, isBG2, isIWD2 } from "./GameCheck.js";
 import { addGridScrollBar } from "./GUIClasses.js";
 import { finishLevelUp } from "./iwd2/GUIREC.js";
@@ -271,7 +272,7 @@ export function openSpellsWindow(
 			);
 			return;
 		}
-		hint.setText(svc.getString(entry.spell.SpellDesc));
+		showHint(hint, svc.getString(entry.spell.SpellDesc), svc);
 		if (!entry.type) return;
 		if (page.memoizing) {
 			// MemorizePress (LUSpellSelection.py:475–509) — toggle the MemoBook entry,
@@ -294,7 +295,7 @@ export function openSpellsWindow(
 			if (!page.points) return;
 			// LUSpellSelection.py:593–600,726–752 — reserve the last pick for the school.
 			if (!canPickSchool(page, entry)) {
-				hint.setText(svc.getString(textRef(svc, 33381)));
+				showHint(hint, svc.getString(textRef(svc, 33381)), svc);
 				return;
 			}
 			page.selected.add(index);
@@ -320,7 +321,7 @@ export function openSpellsWindow(
 			);
 			if (index < 0) continue;
 			if (!canPickSchool(page, page.spells[index])) {
-				hint.setText(svc.getString(textRef(svc, 33381)));
+				showHint(hint, svc.getString(textRef(svc, 33381)), svc);
 				continue;
 			}
 			page.selected.add(index);
@@ -381,7 +382,7 @@ export function openSpellsWindow(
 		// the new mage's as 55489 ("knowledge of"); a dual class starts at its first level (diff).
 		const levelUpHint = diff < level ? textRef(svc, 55488) : 55489;
 		const learnHint = ee && !chargen ? levelUpHint : 17250;
-		hint.setText(svc.getString(page.memoizing ? 17253 : learnHint));
+		showHint(hint, svc.getString(page.memoizing ? 17253 : learnHint), svc);
 		// :426–427 — ShowKnownSpells() owns the title during the memorisation pass
 		// (17189); ShowSpells() only relabels it for a learn page.
 		if (title && !page.memoizing) {

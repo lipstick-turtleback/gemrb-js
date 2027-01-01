@@ -1,11 +1,19 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Port addition: margins, sliders and captions of the Enhanced Editions' windows, from the profile of the game.
 
+import {
+	IE_FONT_ALIGN_CENTER,
+	IE_FONT_ALIGN_MIDDLE,
+} from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
 import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
 import { Sprite2D } from "@gemrb-js/formats/core/Sprite2D.js";
-import { gameProfile } from "../games/index.js";
+import { ButtonFlags } from "../core/GUI/Button.js";
+import { LabelFlags } from "../core/GUI/Label.js";
+import { corrects, gameProfile } from "../games/index.js";
 
 /**
  * Port deviation (owner directive, rule 25; TEXTMARGIN-1): the Enhanced Editions' window files put most
@@ -52,12 +60,19 @@ function letterMiddle(font) {
  * Port deviation (owner request, rule 25; PLANK-1): IWD:EE paints a plank behind the titles and names of its windows, and
  * the file puts the labels up to 7 px beside its middle. The profile has the middles, measured in the art; the label moves
  * until its letters stand there, whatever room its font leaves above and below them.
+ *
+ * BG1:EE and BG2:EE have their labels up to 27 px beside the middle of the plates, the other way too: the profile has by how
+ * much each moves (LABELPLATE-1).
  */
 export function placeOnPlank(game, label, chuName, windowId, controlId) {
-	const { font, frame } = label;
+	const { font } = label;
 	const id = controlId === 0x0fffffff ? -1 : controlId - 0x10000000;
-	const plank = gameProfile(game).planks?.[chuName.toUpperCase()]?.[`${windowId}:${id}`];
+	const at = `${windowId}:${id}`;
+	const shift = gameProfile(game).labelShifts?.[chuName.toUpperCase()]?.[at];
+	if (shift) label.setFrameOrigin(new Point(label.frame.x + shift[0], label.frame.y + shift[1]));
+	const plank = gameProfile(game).planks?.[chuName.toUpperCase()]?.[at];
 	if (plank == null || !font) return;
+	const { frame } = label;
 	const letters = frame.y + Math.trunc((frame.h - font.LineHeight) / 2) + letterMiddle(font);
 	label.setFrameOrigin(new Point(frame.x, frame.y + Math.round(plank - letters)));
 }
@@ -131,4 +146,84 @@ export function coverArt(art, { to: [x, y, w, h], from: [fromX, fromY], rows }) 
 		pixels.copyWithin((y + row) * pitch + x * size, source, source + w * size);
 	}
 	return new Sprite2D(art.Frame, pixels, art.format, pitch);
+}
+
+/** The part of a picture that is painted, from its origin; null for an empty one. */
+function paintedPart(picture) {
+	const { Frame } = picture;
+	let [left, top, right, bottom] = [Frame.w, Frame.h, -1, -1];
+	for (let y = 0; y < Frame.h; y++)
+		for (let x = 0; x < Frame.w; x++) {
+			if (picture.isPixelTransparent(new Point(x, y))) continue;
+			left = Math.min(left, x);
+			right = Math.max(right, x);
+			top = Math.min(top, y);
+			bottom = y;
+		}
+	return right < 0
+		? null
+		: [left - Frame.x, top - Frame.y, right + 1 - Frame.x, bottom + 1 - Frame.y];
+}
+
+/** The painted parts of all pictures on a button: one of its own, or several over each other. */
+const paintedParts = (button) =>
+	[button.picture, ...button.pictureList]
+		.filter(Boolean)
+		.map((picture) => paintedPart(picture))
+		.filter(Boolean);
+
+/**
+ * Port deviation (owner request, rule 25; ITEMART-1): the large drawing of an item in the middle of its control. Its files
+ * have empty margins of any size, and the hotspot of some is a corner, so the drawing stood in another place for each item.
+ * The button centers the hotspots of its pictures (Button.cpp:200–204); the control moves by what is missing.
+ */
+export function centerDrawing(button) {
+	const parts = paintedParts(button);
+	if (!parts.length) return;
+	const middle = (from, to) =>
+		Math.trunc((Math.min(...parts.map((p) => p[from])) + Math.max(...parts.map((p) => p[to]))) / 2);
+	button.setFlags(ButtonFlags.CENTER_PICTURES, BitOp.OR);
+	const { x, y, w, h } = button.frame;
+	button.setFrame(new Region(x - middle(0, 2), y - middle(1, 3), w, h));
+}
+
+const WHITE = new Color(255, 255, 255, 255);
+
+/**
+ * Port addition (owner request; ITEMNAME-1): the name of an item or a spell on a dark plate, in the larger plain letters of
+ * the questions if it fits into `room`, or else in the plain ones of a text. The files name small capitals for some.
+ */
+export function plainName(name, room, svc) {
+	if (!name?.font || !corrects(svc, "ITEMNAME-1")) return;
+	const large = svc.getFont?.("QUESTION");
+	const fits = large && large.stringSizeWidth(name.text) < room;
+	name.font = (fits ? large : svc.getFont?.("NORMAL")) ?? name.font;
+	name.setFlags(LabelFlags.UseColor, BitOp.OR);
+	name.setColors(WHITE, new Color(0, 0, 0, 255));
+	name.setAlignment(IE_FONT_ALIGN_CENTER | IE_FONT_ALIGN_MIDDLE);
+}
+
+/**
+ * Port addition (owner request; ITEMNAME-1): the name of an item alone in the middle of the plate the profile names. The
+ * small icon the files put there only repeats the large drawing beside the text; an item without a drawing has its icon in
+ * the place of it. A name longer than the plate goes on in a second line. In IWD:EE, which shows no drawing, the icon and
+ * the name have places of their own.
+ *
+ * @param {{name: number, icon: number, drawing: number}} ids of the controls
+ */
+export function nameItem(window, ids, svc) {
+	const plate = gameProfile(svc).itemPlate;
+	const name = window.getControl(ids.name);
+	if (plate && name?.font) {
+		const icon = window.getControl(ids.icon);
+		const drawing = window.getControl(ids.drawing);
+		if (paintedParts(drawing).length) icon.setVisible(false);
+		else {
+			icon.setFrame(new Region(drawing.frame));
+			centerDrawing(icon);
+		}
+		const { x, y, w, h } = plate;
+		name.setFrame(new Region(x - Math.trunc(w / 2), y - Math.trunc(h / 2), w, h));
+	}
+	plainName(name, name?.frame?.w, svc);
 }

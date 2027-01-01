@@ -20,6 +20,7 @@ import { gameProfile } from "../games/index.js";
 import { setSprites } from "../plugins/GUIScript/GUIScript.js";
 import { positionCharGenWin, setPlayerStat, showChoice, slotActor } from "./CharGenCommon.js";
 import { getCommonTables } from "./CommonTables.js";
+import { showHint } from "./Descriptions.js";
 import { hasCA, isAnyEE, isBGT, isBlackPits, isTOB } from "./GameCheck.js";
 import { createButton } from "./GUIClasses.js";
 import { getClassRowName, getRaceRowName, isMultiClassed } from "./GUICommon.js";
@@ -160,10 +161,14 @@ export function onLoad(svc) {
 
 	const className = getClassRowName((vars.get("Class") ?? 0) - 1, "index", tables);
 	if (className === "") {
-		textAreaControl.setText(svc.getString(17242));
+		showHint(textAreaControl, svc.getString(17242), svc);
 		doneButton.setDisabled(true);
 	} else {
-		textAreaControl.setText(svc.getString(ClassText.queryFieldAsStrRef(className, "DESCSTR")));
+		showHint(
+			textAreaControl,
+			svc.getString(ClassText.queryFieldAsStrRef(className, "DESCSTR")),
+			svc,
+		);
 		doneButton.setDisabled(false);
 	}
 

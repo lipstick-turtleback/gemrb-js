@@ -6,8 +6,13 @@ import {
 	EE_CORRECTIONS,
 	EE_EXTRA_FONTS,
 	EE_FACE_SIZES,
+	EE_LABEL_FONTS,
 	EE_SLIDER_ENDS,
 	EE_TABLE_ALIASES,
+	HEADING_SHIFTS,
+	INVENTORY_NUMBERS,
+	ITEM_PAGES,
+	ITEM_PLATE,
 	label,
 	storeLists,
 	textBars,
@@ -360,7 +365,7 @@ const unusedVideo = [
 ];
 /** The scroll bars of the boxes on these pages touched the frame at the right or below (TEXTBAR-1). */
 const inventory = [
-	...textBars([77, 78, 79, 80].map((id, i) => [id, 81 + i, 607, 827, 75])),
+	...textBars([77, 78, 79, 80].map((id, i) => [id, 81 + i, 607, 827, 75, [56, 150, 240, 330][i]])),
 	...textBars([[64, 89, 26, 338, 50]]),
 	[89, null, 446],
 ];
@@ -383,6 +388,49 @@ const bars = {
 };
 
 /** @type {import("./index.js").GameProfile} */
+/** Identify and healing (STOREBAR-1): the bar 6 px from the frame, the names and their buttons end 5 px before it. */
+const barInList = [
+	[7, 354, 162, null, 336],
+	...[0, 1, 2, 3, 4, 5].flatMap((i) => [
+		[25 + i, null, null, 226],
+		[label(12 + i), null, null, 226],
+	]),
+];
+
+/** LABELPLATE-1, measured in the art. */
+const SHOP_LABELS = { title: [-16, 0], name: [-21, 0], gold: [-17, 0] };
+const LABEL_SHIFTS = {
+	GUIINV: {
+		"2:51": [-26, 0],
+		"2:52": [5, 0],
+		"2:53": [17, 0],
+		"2:56": [4, 0],
+		"2:57": [4, 1],
+		"2:58": [4, 1],
+		"2:85": [3, 1],
+		"2:86": [4, 1],
+	},
+	GUISTORE: {
+		...HEADING_SHIFTS,
+		"2:-1": SHOP_LABELS.title,
+		"2:3": SHOP_LABELS.name,
+		"2:42": SHOP_LABELS.gold,
+		"4:-1": SHOP_LABELS.title,
+		"4:0": SHOP_LABELS.name,
+		"4:1": SHOP_LABELS.gold,
+		"5:-1": SHOP_LABELS.title,
+		"5:0": SHOP_LABELS.name,
+		"5:1": SHOP_LABELS.gold,
+		"6:-1": SHOP_LABELS.title,
+		"6:2": SHOP_LABELS.name,
+		"6:35": SHOP_LABELS.gold,
+		"8:16": SHOP_LABELS.title,
+		"8:17": SHOP_LABELS.name,
+		"8:18": SHOP_LABELS.gold,
+	},
+	GUICG: { "0:49": [-12, 0], "18:10": [-12, 0] },
+};
+
 export const bgee = Object.freeze({
 	tableAliases: EE_TABLE_ALIASES,
 	skillCaptions: true,
@@ -394,11 +442,13 @@ export const bgee = Object.freeze({
 	animationRates: true,
 	extraFonts: EE_EXTRA_FONTS,
 	faceSizes: EE_FACE_SIZES,
+	plainFonts: EE_LABEL_FONTS,
 	postDialogue: true,
 	deathMovie: "death",
 	dayParts: { day: 24572, night: 24573, morning: 24574, afternoon: 24575, evening: 24576 },
 	corrections: new Set([
-		...EE_CORRECTIONS,
+		// CGTITLE-1: here the other titles of the creation are not in capitals.
+		...EE_CORRECTIONS.filter((id) => id !== "CGTITLE-1"),
 		"BG2PAGES-1",
 		"FIRSTHP-1",
 		"IMPORT-SPARE-1",
@@ -412,15 +462,25 @@ export const bgee = Object.freeze({
 	sliderEnds: EE_SLIDER_ENDS,
 	barFrames: EE_BAR_FRAMES,
 	bars,
+	itemPlate: ITEM_PLATE,
+	labelFonts: INVENTORY_NUMBERS,
+	labelShifts: LABEL_SHIFTS,
 	places: {
+		...ITEM_PAGES,
+		// WMAPROOM-1; the button to the map of the area moves from the empty strip to the heading.
+		worldMap: [
+			[4, null, 84, null, 675],
+			[0, 66, 13],
+		],
 		inventory,
 		records,
 		journal,
 		save,
 		...storeLists(416, 816, 339),
-		// The bar stands in the middle of the strip beside the list (STOREBAR-1).
-		storeIdentify: [[7, 386, null]],
-		storeCures: [[7, 386, null]],
+		// The art of these pages has no slot for a bar beside the list, so it stands in the list as in a shop (STOREBAR-1).
+		storeIdentify: barInList,
+		storeCures: barInList,
+		// The plates of the drinks fill their list: the bar stays beside it, in the middle of the strip.
 		storeDrinks: [[7, 386, null]],
 		menu,
 		gameplay,
@@ -436,8 +496,11 @@ export const bgee = Object.freeze({
 		],
 	},
 	barMiddles: { levelUp: 219, creation: 39 },
-	levelUpShift: -17,
-	skillPost: 865,
+	dualClassShift: { names: -28, buttons: -29, bar: -30 },
+	levelUpShift: { names: -17, buttons: -28, bar: -23 },
+	skillRoom: { covers: [{ to: [861, 257, 13, 210], from: [882, 257], rows: 210 }] }, // a post before the buttons
+	optionsSprite: ["STARTMBT", 6], // the plate of Return
+	smallCapitals: true,
 	prologue: 16202,
 	bookStrip: { left: 80, width: 710, row: 648 },
 	portraits,

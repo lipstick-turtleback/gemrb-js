@@ -1,0 +1,174 @@
+{
+	"id": "bg1-create-portrait",
+	"set": "bg1",
+	"title": "BG1:EE: the choice of portrait",
+	"game": "bg1",
+	"save": null,
+	"frame": [1366, 768],
+	"steps": [
+		{
+			"key": "Escape"
+		},
+		{
+			"play": 1500
+		},
+		{
+			"click": "BALDUR'S GATE"
+		},
+		{
+			"play": 1500
+		},
+		{
+			"key": "Escape"
+		},
+		{
+			"play": 1500
+		},
+		{
+			"click": "SINGLE PLAYER"
+		},
+		{
+			"click": "NEW GAME"
+		},
+		{
+			"play": 800
+		},
+		{
+			"click": "GENDER"
+		},
+		{
+			"click": {
+				"win": 1,
+				"id": 3
+			}
+		},
+		{
+			"click": {
+				"win": 1,
+				"id": 0
+			}
+		},
+		{
+			"play": 200
+		},
+		{
+			"mouse": [1272, 745]
+		},
+		{
+			"play": 800
+		}
+	],
+	"windows": [11, 0, 0, 7],
+	"issues": [
+		{
+			"window": "GUICG 0",
+			"kind": "picture and frame differ",
+			"id": 12,
+			"type": "Button",
+			"frame": {
+				"x": 944,
+				"y": 170,
+				"w": 210,
+				"h": 330
+			},
+			"art": {
+				"w": 194,
+				"h": 42
+			}
+		},
+		{
+			"window": "START 0",
+			"kind": "picture and frame differ",
+			"id": 0,
+			"type": "Button",
+			"frame": {
+				"x": 284,
+				"y": 279,
+				"w": 253,
+				"h": 69
+			},
+			"art": {
+				"w": 253,
+				"h": 65
+			}
+		},
+		{
+			"window": "START 0",
+			"kind": "picture and frame differ",
+			"id": 1,
+			"type": "Button",
+			"frame": {
+				"x": 819,
+				"y": 280,
+				"w": 257,
+				"h": 66
+			},
+			"art": {
+				"w": 254,
+				"h": 62
+			}
+		},
+		{
+			"window": "START 0",
+			"kind": "picture and frame differ",
+			"id": 3,
+			"type": "Button",
+			"frame": {
+				"x": 285,
+				"y": 357,
+				"w": 227,
+				"h": 76
+			},
+			"art": {
+				"w": 225,
+				"h": 73
+			}
+		},
+		{
+			"window": "START 0",
+			"kind": "picture and frame differ",
+			"id": 4,
+			"type": "Button",
+			"frame": {
+				"x": 283,
+				"y": 445,
+				"w": 255,
+				"h": 67
+			},
+			"art": {
+				"w": 250,
+				"h": 64
+			}
+		},
+		{
+			"window": "START 0",
+			"kind": "picture and frame differ",
+			"id": 5,
+			"type": "Button",
+			"frame": {
+				"x": 823,
+				"y": 444,
+				"w": 253,
+				"h": 67
+			},
+			"art": {
+				"w": 248,
+				"h": 61
+			}
+		}
+	],
+	"log": [
+		"warning: [resource:ResourceManager] Couldn't find PRO 'STRMVENG'.",
+		"warning: [resource:ResourceManager] Couldn't find PRO 'TRAPSPIK'.",
+		"warning: [resource:ResourceManager] Couldn't find PRO 'TRAPBOOM'.",
+		"warning: [resource:ResourceManager] Couldn't find PRO 'SPENBLD'.",
+		"warning: [resource:ResourceManager] Couldn't find PRO '_UNUSED_'.",
+		"warning: [resource:CHUImporter] START window 7 control 2: BAM 'STARTMBT' cycle 6 has 2 frames; frame index out of range (selected 2, disabled 3), so those button states paint nothing",
+		"warning: [resource:CHUImporter] START window 7 control 3: BAM 'STARTMBT' cycle 6 has 2 frames; frame index out of range (selected 2, disabled 3), so those button states paint nothing",
+		"warning: [resource:CHUImporter] START window 7 control 4: BAM 'STARTMBT' cycle 6 has 2 frames; frame index out of range (selected 2, disabled 3), so those button states paint nothing",
+		"warning: [resource:CHUImporter] START window 7 control 6: BAM 'STARTMBT' cycle 6 has 2 frames; frame index out of range (selected 2, disabled 3), so those button states paint nothing",
+		"error: [resource:CHUImporter] Cannot Load Button Images, skipping control: START window 7 control 9 names BAM 'GUICRTL'",
+		"warning: [resource:ResourceManager] Couldn't find MOS 'FALDORNL'.",
+		"warning: [resource:ResourceManager] Couldn't find MOS 'FALDORNM'."
+	]
+}

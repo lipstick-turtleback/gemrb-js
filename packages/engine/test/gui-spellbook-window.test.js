@@ -160,6 +160,7 @@ function makeWindow(id) {
 		focus() {
 			this.focused = true;
 		},
+		convertPointToWindow: (point) => point,
 		getControl(cid) {
 			if (!controls.has(cid)) controls.set(cid, makeControl(cid));
 			const control = controls.get(cid);
@@ -629,7 +630,9 @@ for (const gameType of ["bg2ee", "bgee", "iwdee"])
 		);
 		assert.deepEqual(win.getControl(27).binds.at(-1), { name: "Memorized", value: 0 });
 		win.getControl(27).actions.get(ControlAction.RightClick)();
-		assert.equal(svc.loaded.at(-1).getControl(0x0fffffff).text, "Alpha");
+		// SPELLNAME-1: IWD:EE has a plate of its own for the name
+		const name = gameType === "iwdee" ? 0x10000000 : 0x0fffffff;
+		assert.equal(svc.loaded.at(-1).getControl(name).text, "Alpha");
 		assert.equal(win.getControl(30).actions.get(ControlAction.Click) ?? null, null);
 		assert.equal(win.getControl(30).tooltip ?? "", "");
 	});

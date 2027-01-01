@@ -20,6 +20,15 @@
 	"frame": [1366, 768],
 	"steps": [
 		{
+			"click": "DONE"
+		},
+		{
+			"mouse": [1272, 745]
+		},
+		{
+			"play": 800
+		},
+		{
 			"key": "o"
 		},
 		{
@@ -38,7 +47,7 @@
 			"play": 800
 		}
 	],
-	"windows": [10, 8, 2, 0, 1, 0],
+	"windows": [10, 8, 2, 1, 0],
 	"issues": [
 		{
 			"window": "GUIOPT 10",
@@ -522,6 +531,9 @@
 		"warning: [resource:ResourceManager] Couldn't find PRO 'SPENBLD'.",
 		"warning: [resource:ResourceManager] Couldn't find PRO '_UNUSED_'.",
 		"warning: [gui:GUI] OrderRelativeTo refused: 0 or 0 not an open window",
+		"warning: [script:GameScript] dialogue(o:object*): target IDS Targeting: 2 0 0 0 0 0 0 0 0 0",
+		"error: [script:GameScript] Target for dialog couldn't be found (Sender: Imoen, Type: 0).",
+		"error: [script:GameScript] Target object: IDS Targeting: 2 0 0 0 0 0 0 0 0 0",
 		"warning: [resource:CHUImporter] GUIOPT window 2 control 5: BAM 'STARTMBT' cycle 0 has 2 frames; frame index out of range (disabled 2), so those button states paint nothing",
 		"warning: [resource:CHUImporter] GUIOPT window 2 control 6: BAM 'STARTMBT' cycle 2 has 2 frames; frame index out of range (disabled 2), so those button states paint nothing",
 		"warning: [resource:CHUImporter] GUIOPT window 2 control 7: BAM 'STARTMBT' cycle 4 has 2 frames; frame index out of range (disabled 2), so those button states paint nothing",

@@ -54,7 +54,9 @@ import {
 	setupQuickItemSlot,
 	setViewTooltip,
 } from "../plugins/GUIScript/GUIScript.js";
+import { centerDrawing, nameItem, placePage } from "./ChuMeasures.js";
 import { getCommonTables } from "./CommonTables.js";
+import { showDescription } from "./Descriptions.js";
 import {
 	hasTOB,
 	isAnyEE,
@@ -978,6 +980,16 @@ function itemPress(window, action) {
 	};
 }
 
+/**
+ * Show one of the two side buttons. Upstream sets PICTURE in place of all flags (InventoryCommon.py:432), and so drops the
+ * CAPS the window file gave it: "Abilities" stood beside "DONE" (ITEMCAPS-1).
+ */
+function offer(button) {
+	button.setFlags(ButtonFlags.NO_IMAGE, BitOp.NAND);
+	button.setFlags(ButtonFlags.PICTURE, BitOp.OR);
+	button.setState(ButtonState.UNPRESSED);
+}
+
 /** OpenItemInfoWindow / UpdateItemDisplay (InventoryCommon.py:383–560,571–603), BG2. */
 export function openItemInfoWindow(svc, button, ground) {
 	const { gs } = svc;
@@ -1020,6 +1032,7 @@ export function openItemInfoWindow(svc, button, ground) {
 	if (isPST(svc) && entry.Flags & IE_INV_ITEM.CONVERSABLE) drink = true;
 	// InventoryCommon.py:370 — the item info window lives in the GUIINV pack.
 	const window = svc.loadWindow(5, "GUIINV");
+	placePage(window, svc, "item"); // ITEMTEXT-1, ITEMNAME-1
 	window
 		.getControl(0x10000000)
 		.setText(svc.getString(identified ? item.ItemNameIdentified : item.ItemName));
@@ -1028,7 +1041,7 @@ export function openItemInfoWindow(svc, button, ground) {
 	icon.setState(ButtonState.LOCKED);
 	setItemIcon(gs, icon, entry.ItemResRef);
 	const description = window.getControl(5);
-	description.setText(getItemDescription(svc, item, identified));
+	showDescription(description, getItemDescription(svc, item, identified), svc);
 	// :410–413 — only BG2 and its EE editions recolour the description's initials.
 	if (hasBG2Pages(svc)) description.setColor(COLOR_WHITISH, COLOR_TYPE.INITIALS);
 	window.setEventProxy(description);
@@ -1037,19 +1050,19 @@ export function openItemInfoWindow(svc, button, ground) {
 	const descriptionIcon = window.getControl(7);
 	if (descriptionIcon && !isIWD1(svc) && !isIWD2(svc)) {
 		descriptionIcon.setFlags(
-			ButtonFlags.PICTURE |
-				ButtonFlags.NO_IMAGE |
-				(gameProfile(svc).fixedItemPicture ? 0 : ButtonFlags.CENTER_PICTURES),
+			ButtonFlags.PICTURE | ButtonFlags.NO_IMAGE | ButtonFlags.CENTER_PICTURES,
 			BitOp.OR,
 		);
 		setItemIcon(gs, descriptionIcon, entry.ItemResRef, isPST(svc) ? 1 : 2);
+		if (corrects(svc, "ITEMART-1")) centerDrawing(descriptionIcon);
 		descriptionIcon.setState(ButtonState.LOCKED);
 	}
+	nameItem(window, { name: 0x10000000, icon: 2, drawing: 7 }, svc);
 	const use = window.getControl(9);
 	const abilities = window.getControl(8);
 	for (const control of [use, abilities]) {
 		control.setText("");
-		control.setFlags(ButtonFlags.NO_IMAGE, BitOp.SET);
+		control.setFlags(ButtonFlags.NO_IMAGE, BitOp.OR);
 		control.setState(ButtonState.LOCKED);
 		control.setAction(ControlAction.Click, null);
 	}
@@ -1058,8 +1071,7 @@ export function openItemInfoWindow(svc, button, ground) {
 	// state installed by the loop above is upstream's own else arm.
 	if (drink && !dialog) {
 		// ConsumeItem (:872–878): header 0 and `force = 5`, never the bare slot.
-		use.setFlags(ButtonFlags.PICTURE, BitOp.SET);
-		use.setState(ButtonState.UNPRESSED);
+		offer(use);
 		bindDialogButton(
 			window,
 			9,
@@ -1067,8 +1079,7 @@ export function openItemInfoWindow(svc, button, ground) {
 			itemPress(window, () => svc.UseItem(pc, slot, 0, 5)),
 		);
 	} else if (read) {
-		use.setFlags(ButtonFlags.PICTURE, BitOp.SET);
-		use.setState(ButtonState.UNPRESSED);
+		offer(use);
 		bindDialogButton(
 			window,
 			9,
@@ -1082,8 +1093,7 @@ export function openItemInfoWindow(svc, button, ground) {
 			window.close();
 			return;
 		}
-		use.setFlags(ButtonFlags.PICTURE, BitOp.SET);
-		use.setState(ButtonState.UNPRESSED);
+		offer(use);
 		// :508–514 — 24891 covers IWD2 *and* HoW; BG2/EE uses 44002, the rest a fallback.
 		const containerText =
 			isIWD2(svc) || isHOW(svc)
@@ -1099,8 +1109,7 @@ export function openItemInfoWindow(svc, button, ground) {
 		);
 	} else if (dialog) {
 		// :516–523 — 'use item' when drinkable, else 'talk to item'.
-		use.setFlags(ButtonFlags.PICTURE, BitOp.SET);
-		use.setState(ButtonState.UNPRESSED);
+		offer(use);
 		bindDialogButton(
 			window,
 			9,
@@ -1109,8 +1118,7 @@ export function openItemInfoWindow(svc, button, ground) {
 		);
 	} else if (familiar && !isPST(svc)) {
 		// ReleaseFamiliar (InventoryCommon.py:524–528, 865–870); PST earrings share type 38.
-		use.setFlags(ButtonFlags.PICTURE, BitOp.SET);
-		use.setState(ButtonState.UNPRESSED);
+		offer(use);
 		bindDialogButton(
 			window,
 			9,
@@ -1121,15 +1129,13 @@ export function openItemInfoWindow(svc, button, ground) {
 	// :427–437 — an unidentified item offers Identify, an identified selectable one
 	// offers Abilities (never in PST).
 	if (!ground && !identified) {
-		abilities.setFlags(ButtonFlags.PICTURE, BitOp.SET);
-		abilities.setState(ButtonState.UNPRESSED);
+		offer(abilities);
 		// InventoryCommon.py:430–437 — these dialogs open over the item details.
 		bindDialogButton(window, 8, svc.getString(strrefs[1]), () => {
 			identifyItemWindow(svc, pc, entry, nativeSlot);
 		});
 	} else if (!ground && !isPST(svc) && fn.function & ITM_ACTIONS.SELECT) {
-		abilities.setFlags(ButtonFlags.PICTURE, BitOp.SET);
-		abilities.setState(ButtonState.UNPRESSED);
+		offer(abilities);
 		bindDialogButton(window, 8, svc.getString(strrefs[2]), () => {
 			// InventoryCommon.py:1042 uses the slot item's header. The details
 			// stay open after Done, so fetch the header again on every open.

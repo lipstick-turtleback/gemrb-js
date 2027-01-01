@@ -45,6 +45,7 @@ import { ModalShadow, WindowFlags } from "../core/GUI/Window.js";
 import { corrects, gameProfile, hasBG2Pages } from "../games/index.js";
 import { setSprites, viewSetBackground } from "../plugins/GUIScript/GUIScript.js";
 import { placePage } from "./ChuMeasures.js";
+import { showHint } from "./Descriptions.js";
 import { isAnyEE, isBG1, isBG2, isBG2EE, isIWD1, isIWD2, isPST } from "./GameCheck.js";
 import {
 	createButton,
@@ -204,7 +205,8 @@ function subWindow(svc) {
  */
 export function addGemRBOptionsButton(window, frame, xOff, yOff, sprite, cycle = 0, svc = {}) {
 	// IWDOPT-1: use the matching wide button where the logo has no button slot (GUIOPTExtra.py:62–64).
-	const art = sprite === "GUIOSTCL" ? (gameProfile(svc).optionsSprite ?? sprite) : sprite;
+	const own = sprite === "GUIOSTCL" ? gameProfile(svc).optionsSprite : null;
+	const [art, row] = own ?? [sprite, cycle];
 	const at = new Region(frame.x + xOff, frame.y + yOff, frame.w, frame.h);
 	let extraOpts = createButton(window, EXTRA_BUTTON_ID, at.x, at.y, at.w, at.h, svc);
 	if (!extraOpts) {
@@ -232,9 +234,9 @@ export function addGemRBOptionsButton(window, frame, xOff, yOff, sprite, cycle =
 
 	// GUIOPTExtra.py:77–80 — IWD1/IWD2 swap the pressed and disabled frames.
 	if (isIWD1(svc) || isIWD2(svc)) {
-		setSprites(svc.gs ?? svc, extraOpts, art, cycle, 1, 2, 0, 3);
+		setSprites(svc.gs ?? svc, extraOpts, art, row, 1, 2, 0, 3);
 	} else {
-		setSprites(svc.gs ?? svc, extraOpts, art, cycle, 0, 1, 2, 3);
+		setSprites(svc.gs ?? svc, extraOpts, art, row, 0, 1, 2, 3);
 	}
 
 	extraOpts.setAction(ControlAction.Click, () => openGemRBOptionsWindow(svc));
@@ -329,7 +331,7 @@ export function prepareBlankWindow(
 	// GUIOPTControls.OptHelpText (controlIDs.help, introText)
 	const help = window.getControl(ids.help);
 	if (help) {
-		help.setText(introText);
+		showHint(help, introText, svc);
 		viewAddAlias(help, "OPTHELP", 0, true);
 	}
 	// GUIOPTExtra.py:103–104 — Done is CloseConfigWindow (close + SaveConfig), Cancel is
@@ -1024,7 +1026,7 @@ export function openGUIEnhancementsWindow(svc = {}) {
 	const intro = "Here you can toggle various little improvements over the originals.";
 	const help = window.getControl(ids.help);
 	if (help) {
-		help.setText(intro); // Literal default is passed directly to each buddy.
+		showHint(help, intro, svc); // Literal default is passed directly to each buddy.
 		viewAddAlias(help, "OPTHELP", 0, true);
 	}
 	// The intro is already set above (OptHelpText); OptDone/OptCancel never touch it.

@@ -389,3 +389,10 @@ text of settings: Normal difficulty, four pauses, voices above all other sounds,
 
 **Every picture of the check says its game first (owner request):** `bg1-`, `bg2-` or `iwdee-`. The pictures of BG2:EE had bare names, such as `dungeon`, from
 the time when there was only one game. A test holds the rule, so the next game brings its own prefix. BG2:EE's engine options got two pictures, 278 in all.
+
+**The windows of BG1:EE and BG2:EE were looked at one by one (owner request).** Their titles stand in the middle of their panels already, so only IWD:EE needs
+`planks`. BG1:EE mixed two kinds of capitals (CAPSMIX-1). Sixteen of its windows had no picture: creation, stores, level-up, maps, help. They have one now, 294 in all. The
+text of the first chapter stood behind seven older ones and is closed first.
+
+**The page of an item (owner request).** The drawing is centred by what is painted in it (ITEMART-1), and no text begins with a painted letter any more (PLAINSTART-1). In
+a shop the page covers the shop, and IWD:EE writes the name of an item in the same letters in both places.

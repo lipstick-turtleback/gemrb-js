@@ -19,6 +19,7 @@ import { corrects, gameProfile } from "../games/index.js";
 import { getPlayerStat } from "../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "./CommonTables.js";
 import { addScrollbarProxy, alignPointRows } from "./CommonWindow.js";
+import { showHint } from "./Descriptions.js";
 import { isAnyEE, isBG2, isIWD2, isPST } from "./GameCheck.js";
 import { createView, ViewType } from "./GUIClasses.js";
 import {
@@ -261,7 +262,7 @@ export function setupSkillsWindow(
 		return null;
 	}
 	if (skilltype !== LUSKILLS_TYPE_LEVELUP) {
-		offsets.textarea?.setText(services.getString(17248));
+		showHint(offsets.textarea, services.getString(17248), services);
 		if (scroll) window.setEventProxy(offsets.scrollbar);
 	}
 	if (offsets.scrollbar) {
@@ -395,7 +396,7 @@ export function setupSkillsWindow(
 		// points", and nothing upstream sets that token.
 		if (skilltype !== LUSKILLS_TYPE_LEVELUP) {
 			services.SetToken?.("number", String(pointsLeft));
-			offsets.textarea?.setText(services.getString(17248));
+			showHint(offsets.textarea, services.getString(17248), services);
 		}
 	} else {
 		for (const [index, value] of automaticSkills(
@@ -538,14 +539,14 @@ export function setupSkillsWindow(
 	/** SkillJustPress (:360–364): hint text for the pressed skill column. */
 	function justPress(pos) {
 		const desc = skillsTable.queryFieldSigned(skillsTable.getRowName(pos), "DESC_REF");
-		offsets.textarea?.setText(desc === -1 ? "" : services.getString(desc));
+		showHint(offsets.textarea, desc === -1 ? "" : services.getString(desc), services);
 	}
 
 	/** SkillIncreasePress (:392–408). */
 	function increase(pos) {
 		const rowName = skillsTable.getRowName(pos);
 		const desc = skillsTable.queryFieldSigned(rowName, "DESC_REF");
-		if (desc !== -1) offsets.textarea?.setText(services.getString(desc));
+		if (desc !== -1) showHint(offsets.textarea, services.getString(desc), services);
 		if (pointsLeft === 0) return;
 		if ((skillValues[pos] ?? 0) >= LUSKILLS_MAX) return;
 		skillValues[pos]++;
@@ -559,7 +560,7 @@ export function setupSkillsWindow(
 	function decrease(pos) {
 		const rowName = skillsTable.getRowName(pos);
 		const desc = skillsTable.queryFieldSigned(rowName, "DESC_REF");
-		offsets.textarea?.setText(desc === -1 ? "" : services.getString(desc));
+		showHint(offsets.textarea, desc === -1 ? "" : services.getString(desc), services);
 		const act = skillValues[pos] ?? 0;
 		if (act <= 0 || act <= skillBase[pos]) return;
 		skillValues[pos]--;

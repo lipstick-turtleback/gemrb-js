@@ -235,6 +235,22 @@ const WINDOWS = [
 		{ right: { win: 2, id: 11 } },
 		...settle(),
 	]),
+	// a story, two lists with a detail each, and rows of numbers (DESCTEXT-1)
+	w("bg2-item-magic", "What a magic axe is", "full-packs", [
+		{
+			run: (g) => {
+				const { inventory } = g.pcs[0];
+				const slot = inventory.Slots.findIndex((item) => item?.ItemResRef === "SW2H01");
+				inventory.Slots[slot] = null;
+				inventory.addSlotItemRes("AX1H07", slot, 1, 0, 0);
+				inventory.Slots[slot].Flags |= 1; // identified
+			},
+		},
+		key("i"),
+		play(300),
+		{ right: { win: 2, id: 30 } },
+		...settle(),
+	]),
 	w("bg2-mage-book", "Mage book", "companions", [select(4), key("w"), ...settle()]),
 	w("bg2-priest-book", "Priest scroll", "companions", [select(4), key("p"), ...settle()]),
 	w("bg2-no-spells", "The mage book of a fighter", "companions", [key("w"), ...settle()]),

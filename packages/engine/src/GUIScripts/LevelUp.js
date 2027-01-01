@@ -199,22 +199,26 @@ function fillSkillRoom(window, profs, services) {
 		Log(LogLevel.ERROR, "LevelUp", "the place of the skills lacks a control");
 		return;
 	}
-	// IWD:EE's art has a frame around each skill (SKILLROOM-1).
+	// IWD:EE's art has a frame around each skill, BG1:EE's a post before their buttons (SKILLROOM-1).
 	const { skillRoom } = gameProfile(services);
-	if (skillRoom && window.background) window.setBackground(coverArt(window.background, skillRoom));
-	// BG1:EE's art has a post between the names and the buttons of the skills; the text ends before it.
-	const end = gameProfile(services).skillPost ?? bar.frame.x;
-	const frame = new Region(place.x, bar.frame.y, end - place.x - 6, bar.frame.h);
+	for (const cover of window.background ? (skillRoom?.covers ?? []) : [])
+		window.setBackground(coverArt(window.background, cover));
+	if (skillRoom?.bar) bar.setFrame(new Region(...skillRoom.bar));
+	const frame = skillRoom?.text
+		? new Region(...skillRoom.text)
+		: new Region(place.x, bar.frame.y, bar.frame.x - place.x - 6, bar.frame.h);
 	const area = createView(PROFS_TEXT, ViewType.TEXTAREA, frame, services, { font: results.font });
 	for (let i = 0; i < 4; i++) deleteControl(window, 120 + i, "LevelUp");
 	area.setColor(results.colors.normal, COLOR_TYPE.NORMAL);
-	area.setMargins(results.getMargins());
+	// The right margin of the results has the width of their bar in it, and this area gets its own below.
+	const margins = results.getMargins();
+	area.setMargins({ ...margins, right: margins.left });
 	window.addSubview(area);
 	registerScriptableControl(area, PROFS_TEXT);
 	area.setScrollbar(bar);
 	const heading = window.getControl(0x10000027);
 	if (heading) {
-		heading.setFrame(new Region(place.x + 3, heading.frame.y, frame.w, heading.frame.h));
+		heading.setFrame(new Region(frame.x + 3, heading.frame.y, frame.w, heading.frame.h));
 		heading.setAlignment(IE_FONT_ALIGN_LEFT | IE_FONT_ALIGN_MIDDLE);
 		// "Weapon Proficiencies", in the letters of the heading beside it
 		const text = services.getString(9466);

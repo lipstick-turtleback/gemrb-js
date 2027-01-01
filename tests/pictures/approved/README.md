@@ -1,6 +1,6 @@
 # Release pictures
 
-What this engine draws in 278 named moments of BG2:EE, BG1:EE and IWD:EE includes every window in the
+What this engine draws in 295 named moments of BG2:EE, BG1:EE and IWD:EE includes every window in the
 states a player meets, and places, talk, spells and fights. They are the expected drawings of
 `npm run release:check`, which sets up each moment the same way, draws it again and fails when a picture differs.
 
@@ -49,6 +49,7 @@ The pictures show the original game's art and are here under rule 2 of [`AGENTS.
 - [Inventory, with a loaded pack](bg2-inventory.webp) · [setup](bg2-inventory.json)
 - [Inventory of someone with many effects](bg2-inventory-sick.webp) · [setup](bg2-inventory-sick.json)
 - [What an item is](bg2-item.webp) · [setup](bg2-item.json)
+- [What a magic axe is](bg2-item-magic.webp) · [setup](bg2-item-magic.json)
 - [Mage book](bg2-mage-book.webp) · [setup](bg2-mage-book.json)
 - [Priest scroll](bg2-priest-book.webp) · [setup](bg2-priest-book.json)
 - [The mage book of a fighter](bg2-no-spells.webp) · [setup](bg2-no-spells.json)
@@ -198,6 +199,22 @@ The pictures show the original game's art and are here under rule 2 of [`AGENTS.
 - [BG1:EE: saving](bg1-save-game.webp) · [setup](bg1-save-game.json)
 - [BG1:EE: loading](bg1-load-game.webp) · [setup](bg1-load-game.json)
 - [BG1:EE: leaving the game](bg1-quit.webp) · [setup](bg1-quit.json)
+- [BG1:EE: a new character](bg1-create-start.webp) · [setup](bg1-create-start.json)
+- [BG1:EE: gender](bg1-create-gender.webp) · [setup](bg1-create-gender.json)
+- [BG1:EE: the choice of portrait](bg1-create-portrait.webp) · [setup](bg1-create-portrait.json)
+- [BG1:EE: race](bg1-create-race.webp) · [setup](bg1-create-race.json)
+- [BG1:EE: class](bg1-create-class.webp) · [setup](bg1-create-class.json)
+- [BG1:EE: the book of a priest](bg1-priest-book.webp) · [setup](bg1-priest-book.json)
+- [BG1:EE: what an item is](bg1-item.webp) · [setup](bg1-item.json)
+- [BG1:EE: a character's deeds](bg1-information.webp) · [setup](bg1-information.json)
+- [BG1:EE: what may be changed](bg1-customize.webp) · [setup](bg1-customize.json)
+- [BG1:EE: a level gained](bg1-level-up.webp) · [setup](bg1-level-up.json)
+- [BG1:EE: the map of the land](bg1-world-map.webp) · [setup](bg1-world-map.json)
+- [BG1:EE: what the buttons do](bg1-help.webp) · [setup](bg1-help.json)
+- [BG1:EE: buying and selling](bg1-shop.webp) · [setup](bg1-shop.json)
+- [BG1:EE: healing at a temple](bg1-temple.webp) · [setup](bg1-temple.json)
+- [BG1:EE: rooms at an inn](bg1-inn.webp) · [setup](bg1-inn.json)
+- [BG1:EE: hidden settings](bg1-options-hidden.webp) · [setup](bg1-options-hidden.json)
 - [BG1:EE: Candlekeep, after the text of the first chapter](bg1-candlekeep.webp) · [setup](bg1-candlekeep.json)
 - [BG1:EE: the Friendly Arm Inn at night, and a stranger](bg1-friendly-arm-night.webp) · [setup](bg1-friendly-arm-night.json)
 - [BG1:EE: Nashkel, where a guard asks who comes](bg1-nashkel.webp) · [setup](bg1-nashkel.json)
@@ -225,6 +242,8 @@ The pictures show the original game's art and are here under rule 2 of [`AGENTS.
 - [The choice of class](iwdee-create-class.webp) · [setup](iwdee-create-class.json)
 - [The choice of alignment](iwdee-create-alignment.webp) · [setup](iwdee-create-alignment.json)
 - [The roll of the dice](iwdee-create-abilities.webp) · [setup](iwdee-create-abilities.json)
+- [What an item is](iwdee-item.webp) · [setup](iwdee-item.json)
+- [What a magic sword is](iwdee-item-magic.webp) · [setup](iwdee-item-magic.json)
 - [A fighter's equipment in Kuldahar](iwdee-inventory.webp) · [setup](iwdee-inventory.json)
 - [Conlan's smithy, choosing a purchase](iwdee-shop.webp) · [setup](iwdee-shop.json)
 - [Identification at the smithy](iwdee-identify.webp) · [setup](iwdee-identify.json)
@@ -245,6 +264,7 @@ The pictures show the original game's art and are here under rule 2 of [`AGENTS.
 - [Save game](iwdee-save-game.webp) · [setup](iwdee-save-game.json)
 - [Load game](iwdee-load-game.webp) · [setup](iwdee-load-game.json)
 - [Gameplay settings](iwdee-gameplay.webp) · [setup](iwdee-gameplay.json)
+- [What the buttons do](iwdee-help.webp) · [setup](iwdee-help.json)
 - [Options in Easthaven](iwdee-options.webp) · [setup](iwdee-options.json)
 - [Feedback settings](iwdee-feedback.webp) · [setup](iwdee-feedback.json)
 - [Auto-pause settings](iwdee-autopause.webp) · [setup](iwdee-autopause.json)
@@ -252,6 +272,7 @@ The pictures show the original game's art and are here under rule 2 of [`AGENTS.
 - [Hidden settings](iwdee-hidden.webp) · [setup](iwdee-hidden.json)
 - [Leave the game?](iwdee-quit.webp) · [setup](iwdee-quit.json)
 - [Mage spells](iwdee-mage-book.webp) · [setup](iwdee-mage-book.json)
+- [What a spell does](iwdee-spell.webp) · [setup](iwdee-spell.json)
 - [Priest spells](iwdee-priest-book.webp) · [setup](iwdee-priest-book.json)
 - [Portrait selection](iwdee-portrait.webp) · [setup](iwdee-portrait.json)
 - [Journal in Easthaven](iwdee-journal.webp) · [setup](iwdee-journal.json)

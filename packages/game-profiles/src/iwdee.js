@@ -6,7 +6,9 @@ import {
 	EE_CORRECTIONS,
 	EE_EXTRA_FONTS,
 	EE_FACE_SIZES,
+	EE_LABEL_FONTS,
 	EE_TABLE_ALIASES,
+	HEADING_SHIFTS,
 	label,
 	textBars,
 } from "./ee.js";
@@ -119,9 +121,9 @@ export const iwdee = Object.freeze({
 	animationRates: true,
 	extraFonts: EE_EXTRA_FONTS,
 	faceSizes: EE_FACE_SIZES,
+	plainFonts: EE_LABEL_FONTS,
 	extendedSpellControls: true,
 	effectColumns: 4,
-	fixedItemPicture: true,
 	staticLoadArt: true,
 	dayParts: { day: 4388, night: 4389, morning: 4390, afternoon: 4391, evening: 4392 },
 	deathMovie: "death",
@@ -183,14 +185,15 @@ export const iwdee = Object.freeze({
 		77525: "Color the markers beneath party members.",
 		102477: "Ask before removing a spell from the spellbook.",
 	},
-	optionsSprite: "GUIBUTWT",
+	optionsSprite: ["GUIBUTWT", 1],
 	barFrames: EE_BAR_FRAMES,
 	sliderEnds: { GUISLDR: 234 },
 	bars: {
 		GUICG: { "7:40": [806, 100, 440], "18:5": [804, 445, 150] },
-		GUIREC: { "19:5": [804, 445, 150] },
+		GUIREC: { "3:108": [520, 256, 415], "19:5": [804, 445, 150] },
 	},
 	planks: PLANKS_IWDEE,
+	labelShifts: { GUISTORE: HEADING_SHIFTS },
 	textMargins: {
 		GUIOPT: {
 			"6:33": help,
@@ -248,7 +251,22 @@ export const iwdee = Object.freeze({
 	// IWDINV-1: the four recesses are part of the background, no separate overlay.
 	inventoryEmblems: { ac: [560, 106], hp: [559, 218], thac0: [559, 333], damage: [560, 445] },
 	places: {
-		storeItem: [[4, 317, null]],
+		// ITEMTEXT-1: the text went up to the painted edge of the parchment; 40 px are left on each side.
+		item: [
+			[5, 94, 207, 680, 312],
+			[6, 758, 207, null, 312],
+			[label(11), 94, 178, 664],
+		],
+		spell: [
+			[3, 94, 207, 680, 312],
+			[4, 758, 207, null, 312],
+		],
+		storeItem: [
+			[4, 317, null],
+			[5, 94, 207, 680, 312],
+			[6, 758, 207, null, 312],
+			[label(7), 94, 178, 664],
+		],
 		storeBuy: [
 			[label(42), 719, 66, 108, 42],
 			[label(46), 469, 119, 358, 20],
@@ -284,7 +302,14 @@ export const iwdee = Object.freeze({
 			[label(10), 321, 103, 222, 40],
 		],
 		inventory: textBars(
-			[77, 78, 79, 80].map((id, i) => [id, 81 + i, i === 3 ? 606 : 605, 810, 86]),
+			[77, 78, 79, 80].map((id, i) => [
+				id,
+				81 + i,
+				i === 3 ? 606 : 605,
+				810,
+				86,
+				[65, 173, 290, 400][i],
+			]),
 		),
 		records: textBars([
 			[53, 57, 92, 321, 74],
@@ -310,9 +335,20 @@ export const iwdee = Object.freeze({
 	versionRise: 54,
 	barMiddles: { creation: 39, levelUp: 195 },
 	smallCapitals: true,
+	spellPlate: true,
 	prologue: 16202,
-	skillRoom: { to: [571, 265, 420, 205], from: [571, 490], rows: 190 },
-	levelUpShift: -21, // POINTBAR-1: keep the proficiency bar clear of the vertical frame.
+	// The boxes of the names and of the buttons differ in height: the whole box of the results is drawn again over both,
+	// and stones of the wall over what stands out above it.
+	skillRoom: {
+		covers: [
+			{ to: [866, 238, 136, 22], from: [866, 218], rows: 20 },
+			{ to: [556, 255, 310, 5], from: [556, 250], rows: 5 },
+			{ to: [555, 260, 446, 217], from: [555, 477], rows: 217 },
+		],
+		text: [566, 269, 410, 200],
+		bar: [976, 269, 16, 200],
+	},
+	levelUpShift: { names: -21, buttons: -21, bar: -12 },
 	unusedVideo: [
 		[3, label(1), 37, 17203, "Set the brightness on your screen."],
 		[22, label(22), 38, 17204, "Text uses the size of the original windows."],

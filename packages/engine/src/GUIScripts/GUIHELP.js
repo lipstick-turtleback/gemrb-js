@@ -6,6 +6,10 @@
 // window 2 is the frame with two page buttons and a page number, window 3 the buttons of the side
 // panels, window 4 twelve empty slots with labels, for the action bar.
 
+import {
+	IE_FONT_ALIGN_LEFT,
+	IE_FONT_ALIGN_MIDDLE,
+} from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
 import { BitOp } from "@gemrb-js/formats/core/globals.js";
 import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
@@ -13,6 +17,7 @@ import { Region } from "@gemrb-js/formats/core/Region.js";
 import { ButtonFlags, ButtonImage } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { ViewFlags } from "../core/GUI/View.js";
+import { corrects } from "../games/index.js";
 import { createTopWinLoader, toggleWindow } from "./GUICommonWindows.js";
 
 const PACK = "GUIHELP";
@@ -21,6 +26,8 @@ const FRAME = 2;
 const PAGES = [3, 4];
 const [PREVIOUS, NEXT, NUMBER] = [1, 2, 4];
 const SLOTS = 12;
+/** The gears of page 1; the names come after them. */
+const GEARS = 16;
 
 /** Move a page's controls into the frame, where they stay in the same place of the screen. */
 function takePage(window, id, svc) {
@@ -42,6 +49,19 @@ function takePage(window, id, svc) {
 	}
 	page.close();
 	return controls;
+}
+
+/**
+ * The gears that pause the game have their border in a picture of its own, which the clock of the side panel lays over
+ * them (Clock.py:23–26). The page names the gears alone, so they stood without it (HELPGEARS-1).
+ */
+function frameGears(controls, svc) {
+	const gears = controls.find((control) => control.controlId === GEARS);
+	const border = svc.gs?.gameData?.getAnySprite?.("CPEN", 0, 0, true);
+	// IWD:EE has an orb with a rim of its own there, and a border that is not made for it.
+	if (!gears || gears.buttonImages[ButtonImage.Unpressed]?.Frame.h !== border?.Frame.h) return;
+	gears.setPicture(border);
+	gears.setFlags(ButtonFlags.PICTURE, BitOp.OR);
 }
 
 /** Show the action bar's buttons of now, each with its name; a slot without one stays empty. */
@@ -66,6 +86,19 @@ function fillActions(controls, svc) {
 /** Fill the Help window and show its first page. */
 export function bindHelpWindow(window, svc) {
 	const pages = PAGES.map((id) => takePage(window, id, svc));
+	frameGears(pages[0], svc);
+	// BG2:EE's names stood in the middle of wide boxes, far from their buttons, and all in small letters
+	const plain = corrects(svc, "HELPNAMES-1") ? svc.getFont?.("LABEL") : null;
+	const names = [
+		[GEARS, pages[0]],
+		[SLOTS, pages[1]],
+	];
+	for (const [buttons, controls] of names)
+		for (const control of controls) {
+			if (control.controlId <= buttons) continue;
+			if (plain) control.font = plain;
+			control.setAlignment?.(IE_FONT_ALIGN_LEFT | IE_FONT_ALIGN_MIDDLE);
+		}
 	fillActions(pages[1], svc);
 	// the pictures explain, they are not pressed
 	for (const control of pages.flat()) control.setFlags(ViewFlags.IgnoreEvents, BitOp.OR);

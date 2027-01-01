@@ -61,7 +61,9 @@ import {
 	textAreaSetOptions,
 	unmemorizeSpell,
 } from "../plugins/GUIScript/GUIScript.js";
+import { placePage, plainName } from "./ChuMeasures.js";
 import { getCommonTables } from "./CommonTables.js";
+import { showDescription } from "./Descriptions.js";
 import { isAnyEE, isBG2, isBG2OrEE } from "./GameCheck.js";
 import { createButton, deleteControl } from "./GUIClasses.js";
 import {
@@ -564,9 +566,17 @@ export function refreshMageLevel(svc) {
 
 /**
  * Port deviation (rule 25; SPELLTITLE-1): the Enhanced Editions author two labels side by side
- * on the title plate and only the left one gets text, so it takes the whole plate.
+ * on the title plate and only the left one gets text, so it takes the whole plate. IWD:EE has a plate of its
+ * own for the name, which stayed empty under it (SPELLNAME-1).
  */
-export function centreSpellTitle(win, svc) {
+export function nameSpell(win, spell, labelId, svc) {
+	const plate = gameProfile(svc).spellPlate;
+	setTextRef(win.getControl(plate ? 0x10000000 : labelId), spell?.SpellName, svc);
+	if (plate) {
+		const name = win.getControl(0x10000000);
+		plainName(name, name?.frame?.w, svc); // ITEMNAME-1
+		return;
+	}
 	const title = win.getControl(0x0fffffff);
 	if (!title || !win.getControl(0x10000000) || !isAnyEE(svc)) return;
 	const { x, y, h } = title.frame;
@@ -581,6 +591,7 @@ export function openMageSpellInfoWindow(spell, kind, svc) {
 		Log(LogLevel.ERROR, "GUIMG", "OpenMageSpellInfoWindow: cannot load GUIMG window 3");
 		return null;
 	}
+	placePage(win, svc, "spell"); // ITEMTEXT-1
 
 	// back
 	let button = win.getControl(5);
@@ -604,13 +615,12 @@ export function openMageSpellInfoWindow(spell, kind, svc) {
 		}
 	}
 
-	setTextRef(win.getControl(0x0fffffff), spell?.SpellName, svc);
-	centreSpellTitle(win, svc);
+	nameSpell(win, spell, 0x0fffffff, svc);
 	const icon = win.getControl(2);
 	if (icon) setSpellIcon(svc.gs, icon, spellRef, 1);
 	const text = win.getControl(3);
 	if (text) {
-		setTextRef(text, spell?.SpellDesc, svc);
+		showDescription(text, svc.getString(spell?.SpellDesc ?? -1), svc);
 		win.setEventProxy(text); // Window.SetEventProxy(Text)
 	}
 

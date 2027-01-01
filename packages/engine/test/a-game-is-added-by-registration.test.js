@@ -51,7 +51,7 @@ test("fonts of a game come from its profile", () => {
 		assert.deepEqual(profileFor(type).faceSizes, { REALMS: 28 }, type);
 		assert.deepEqual(
 			profileFor(type).extraFonts.map((font) => font.resref),
-			["LOGTEXT", "LOGNAME", "QUESTION"],
+			["LOGTEXT", "LOGNAME", "LABEL", "QUESTION"],
 			type,
 		);
 	}

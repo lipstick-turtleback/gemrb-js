@@ -165,7 +165,8 @@ own font and pictures. Port deviations (rule 25), all in the script of the windo
   capitals: some 90 labels of the text file have none, often beside others that do. The rule is one function,
   `labelCase` in `Label.js`, used where the window files are read. The first word, the last and all of four letters
   or more get a capital (LABELCASE-1, which replaces TITLECASE-1).
-- **The portrait page of character creation** has its title in capitals, as RACE, CLASS and the others (CGTITLE-1).
+- **The portrait page of character creation** has its title in capitals, as RACE, CLASS and the others (CGTITLE-1). BG1:EE and IWD:EE write all such titles in small capitals, so there it keeps its
+  own letters, and so do the headings of the level-up page (CAPSMIX-1).
 
 ## Two colours of BG2:EE pages
 

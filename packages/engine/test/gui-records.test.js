@@ -17,7 +17,7 @@ import { Button, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction, ControlType } from "../src/core/GUI/Control.js";
 import { EventMgr, GEM_KEY, GEM_MB } from "../src/core/GUI/EventMgr.js";
 import { getScriptingView } from "../src/core/GUI/GUIScriptInterface.js";
-import { Label } from "../src/core/GUI/Label.js";
+import { Label, labelCase } from "../src/core/GUI/Label.js";
 import { ScrollBar } from "../src/core/GUI/ScrollBar.js";
 import { TextArea } from "../src/core/GUI/TextArea.js";
 import { TextEdit } from "../src/core/GUI/TextEdit.js";
@@ -944,7 +944,7 @@ test("BG2:EE stock GUIREC opens behind the top-window law and fills the record l
 	assert.equal(page.getControl(0x1000002f)?.text, String(fighter.getStat(IE.IE_STR)));
 	assert.ok(page.getControl(0x1000000f)?.text.length > 0, "race label filled");
 	assert.ok(page.getControl(0x10000010)?.text.length > 0, "alignment label filled");
-	assert.equal(page.getControl(0x10000011)?.text, eng.getString(7198), "gender label");
+	assert.equal(page.getControl(0x10000011)?.text, labelCase(eng.getString(7198)), "gender label");
 	assert.ok(page.getControl(0x10000030)?.text.length > 0, "class title filled");
 	assert.ok(page.getControl(45)?.text.length > 0, "stat overview filled");
 	const stats = page.getControl(45);

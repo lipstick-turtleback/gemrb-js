@@ -24,6 +24,7 @@ import { roll } from "../core/Interface.js";
 import { GTV, tableGetValue } from "../plugins/GUIScript/GUIScript.js";
 import { positionStepWin, setPlayerStat, slotActor } from "./CharGenCommon.js";
 import { getCommonTables } from "./CommonTables.js";
+import { showHint } from "./Descriptions.js";
 import { isBG1, isBG2, isIWD1 } from "./GameCheck.js";
 import { createButton, deleteControl } from "./GUIClasses.js";
 import { getClassRowName, getKitRowName, getRaceRowName } from "./GUICommon.js";
@@ -217,7 +218,7 @@ export function onLoad(svc) {
 		minus.setValue(i);
 		minus.setActionInterval(200);
 	}
-	TextAreaControl.setText(svc.getString(17247));
+	showHint(TextAreaControl, svc.getString(17247), services);
 
 	storeButton.setAction(ControlAction.Click, storePress);
 	recallButton.setAction(ControlAction.Click, recallPress);
@@ -239,8 +240,10 @@ function showLimits(abidx) {
 	calcLimits(abidx);
 	services.SetToken?.("MINIMUM", String(Minimum));
 	services.SetToken?.("MAXIMUM", String(Maximum));
-	TextAreaControl.setText(
+	showHint(
+		TextAreaControl,
 		services.getString(getCommonTables().Ability.queryFieldAsStrRef(abidx, 1)),
+		services,
 	);
 }
 

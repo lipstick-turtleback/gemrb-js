@@ -73,6 +73,21 @@
 		{
 			"window": "GUIREC 2",
 			"kind": "text taller than its box",
+			"id": 268435497,
+			"type": "Label",
+			"frame": {
+				"x": 275,
+				"y": 536,
+				"w": 43,
+				"h": 15
+			},
+			"text": "98",
+			"line": 18,
+			"h": 15
+		},
+		{
+			"window": "GUIREC 2",
+			"kind": "text taller than its box",
 			"id": 268435495,
 			"type": "Label",
 			"frame": {

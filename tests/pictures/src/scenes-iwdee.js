@@ -177,6 +177,25 @@ const WINDOWS = [
 		...settle(),
 	]),
 
+	smithy("item", "What an item is", "GUIINV 5", key("i"), play(300), { right: { win: 2, id: 11 } }),
+	// a story with a name over it, lists with details, rows of numbers, and more of them than the page holds (DESCTEXT-1)
+	smithy(
+		"item-magic",
+		"What a magic sword is",
+		"GUIINV 5",
+		{
+			run: (g) => {
+				const { inventory } = g.pcs[0];
+				const slot = inventory.constructor.getArmorSlot();
+				inventory.Slots[slot] = null;
+				inventory.addSlotItemRes("TURODAH", slot, 1, 0, 0);
+				inventory.Slots[slot].Flags |= 1; // identified
+			},
+		},
+		key("i"),
+		play(300),
+		{ right: { win: 2, id: 11 } },
+	),
 	smithy("inventory", "A fighter's equipment in Kuldahar", "GUIINV 2", key("i")),
 	smithy(
 		"shop",
@@ -259,6 +278,7 @@ const WINDOWS = [
 	panel("load-game", "Load game", ...options("LOAD GAME")),
 
 	panel("gameplay", "Gameplay settings", ...options("GAMEPLAY")),
+	panel("help", "What the buttons do", { click: [39, 592] }, play(300)),
 	panel("options", "Options in Easthaven", ...options()),
 	panel("feedback", "Feedback settings", ...options("GAMEPLAY", "FEEDBACK")),
 	panel("autopause", "Auto-pause settings", ...options("GAMEPLAY", "AUTO-PAUSE")),
@@ -268,6 +288,9 @@ const WINDOWS = [
 
 	// IWD:EE keeps the book, the portrait and the journal of its own art (IWDPORT-1, IWDINV-1).
 	panel("mage-book", "Mage spells", select(2), key("w")),
+	panel("spell", "What a spell does", select(2), key("w"), play(300), {
+		right: { win: 2, id: 27 },
+	}),
 	panel("priest-book", "Priest spells", select(1), key("p")),
 	panel(
 		"portrait",

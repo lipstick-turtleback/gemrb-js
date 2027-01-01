@@ -47,7 +47,7 @@ import { Slider, SliderImage } from "../../core/GUI/Slider.js";
 import { COLOR_TYPE, TextArea } from "../../core/GUI/TextArea.js";
 import { TextEdit, TextEditBG } from "../../core/GUI/TextEdit.js";
 import { WindowManager } from "../../core/GUI/WindowManager.js";
-import { gameProfile } from "../../games/index.js";
+import { corrects, gameProfile } from "../../games/index.js";
 
 export const CHU_HEADER_SIZE = 20;
 export const CHU_WINDOW_SIZE = 0x1c;
@@ -371,6 +371,9 @@ export function parseChu(input, name = "<memory>") {
 	return { name, signature, version, windows, controls };
 }
 
+/** The font of the titles over the pages. */
+const TITLE_FONT = "REALMS";
+
 /** GetButton (CHUImporter.cpp:41–116). Missing art leaves a scriptable button. */
 function getButton(c, frame, noImage, services, location) {
 	const button = new Button(frame);
@@ -626,14 +629,23 @@ export function createWindowFromChu(chu, windowIndex, services = {}, importer = 
 				gameProfile(services).labelFonts?.[chu.name.toUpperCase()]?.[
 					`${w.windowId}:${c.controlId}`
 				];
-			const fontRef = replacement?.from === c.font.toUpperCase() ? replacement.to : c.font;
-			const font = services.getFont?.(fontRef) ?? null;
+			const named = replacement?.from === c.font.toUpperCase() ? replacement.to : c.font;
+			// Port addition (owner request, PLAINLABEL-1): without the letters of the plain font, the one of the file.
+			const plainRef = gameProfile(services).plainFonts?.[named.toUpperCase()];
+			const plain = plainRef ? services.getFont?.(plainRef) : null;
+			const fontRef = plain ? plainRef : named;
+			const font = plain ?? services.getFont?.(fontRef) ?? null;
 			const strRef = services.getCaptionRef?.(chu.name, w.windowId, c.controlId) ?? c.textStrRef;
 			const authored = services.getString?.(strRef) ?? "";
 			// Port deviation (rule 25; LABELCASE-1): the text file of the Enhanced Editions has labels
 			// in both cases, often on one page.
 			const mixed = labelFeature(GFFlags.HAS_EE_EFFECTS) && !labelFeature(GFFlags.LOWER_LABEL_TEXT);
-			const text = mixed ? labelCase(authored) : authored;
+			// Port deviation (rule 25; TITLECASE-1): BG2:EE has "SKILLS" and "SPELL INFORMATION" over its pages, beside "Level Up".
+			const shouted =
+				named.toUpperCase() === TITLE_FONT &&
+				authored === authored.toUpperCase() &&
+				corrects(services, "TITLECASE-1");
+			const text = mixed ? labelCase(shouted ? authored.toLowerCase() : authored) : authored;
 			ctrl = new Label(frame, font, text);
 			ctrl.fontResRef = fontRef.toUpperCase();
 			const j = c.justification ?? 0;
@@ -694,6 +706,10 @@ export function createWindowFromChu(chu, windowIndex, services = {}, importer = 
 				services.getFont?.(c.fontInitials) ?? null,
 				scrollbarTemplate,
 			);
+			// Port deviation (owner request, rule 25; PLAINSTART-1): no painted letter at the start of a text. Three pages of the
+			// Enhanced Editions named one, the others none. The font stays, for the signs in a record.
+			if (corrects(services, "PLAINSTART-1")) ctrl.capital = false;
+			ctrl.wholeLines = corrects(services, "WHOLELINES-1");
 			// CHUImporter.cpp:271–281 reads the bytes into Color and forces opaque alpha.
 			for (const [rgb, which] of [
 				[c.textColour, COLOR_TYPE.NORMAL],

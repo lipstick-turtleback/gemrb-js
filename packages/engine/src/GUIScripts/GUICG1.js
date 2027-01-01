@@ -17,6 +17,7 @@ import { GEM_KEY } from "../core/GUI/EventMgr.js";
 import { getGuiDictionary } from "../core/GUI/GUIScriptInterface.js";
 import { WindowFlags } from "../core/GUI/Window.js";
 import { positionCharGenWin, setPlayerStat, showChoice, slotActor } from "./CharGenCommon.js";
+import { showHint } from "./Descriptions.js";
 
 /** OnLoad (GUICG1.py:17–53). Gender is bound to the shared GUI dictionary
  * (SetVarAssoc, Control.cpp:179–199), the same store GemRB.GetVar reads. */
@@ -48,7 +49,7 @@ export function onLoad(svc) {
 	backButton.setHotKey(GEM_KEY.ESCAPE, 0, false); // MakeEscape
 	doneButton.setText(svc.getString(11973));
 	doneButton.setHotKey(GEM_KEY.RETURN, 0, false); // MakeDefault
-	textAreaControl.setText(svc.getString(17236));
+	showHint(textAreaControl, svc.getString(17236), svc);
 
 	maleButton.setFlags(ButtonFlags.RADIOBUTTON, BitOp.OR);
 	femaleButton.setFlags(ButtonFlags.RADIOBUTTON, BitOp.OR);
@@ -58,11 +59,11 @@ export function onLoad(svc) {
 
 	// ClickedMale / ClickedFemale (GUICG1.py:54–62).
 	maleButton.setAction(ControlAction.Click, () => {
-		textAreaControl.setText(svc.getString(13083));
+		showHint(textAreaControl, svc.getString(13083), svc);
 		doneButton.setDisabled(false);
 	});
 	femaleButton.setAction(ControlAction.Click, () => {
-		textAreaControl.setText(svc.getString(13084));
+		showHint(textAreaControl, svc.getString(13084), svc);
 		doneButton.setDisabled(false);
 	});
 	// NextPress (GUICG1.py:68–76).

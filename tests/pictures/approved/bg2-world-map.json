@@ -32,6 +32,23 @@
 		{
 			"window": "GUIWMAP 0",
 			"kind": "covers another",
+			"id": 2,
+			"type": "Button",
+			"frame": {
+				"x": 1065,
+				"y": 140,
+				"w": 44,
+				"h": 44
+			},
+			"other": 4,
+			"by": {
+				"w": 44,
+				"h": 44
+			}
+		},
+		{
+			"window": "GUIWMAP 0",
+			"kind": "covers another",
 			"id": 8,
 			"type": "Button",
 			"frame": {
@@ -66,6 +83,23 @@
 		{
 			"window": "GUIWMAP 0",
 			"kind": "covers another",
+			"id": 10,
+			"type": "Button",
+			"frame": {
+				"x": 1001,
+				"y": 76,
+				"w": 44,
+				"h": 44
+			},
+			"other": 4,
+			"by": {
+				"w": 44,
+				"h": 16
+			}
+		},
+		{
+			"window": "GUIWMAP 0",
+			"kind": "covers another",
 			"id": 11,
 			"type": "Button",
 			"frame": {
@@ -95,6 +129,74 @@
 			"by": {
 				"w": 15,
 				"h": 17
+			}
+		},
+		{
+			"window": "GUIWMAP 0",
+			"kind": "covers another",
+			"id": 11,
+			"type": "Button",
+			"frame": {
+				"x": 1049,
+				"y": 60,
+				"w": 79,
+				"h": 78
+			},
+			"other": 4,
+			"by": {
+				"w": 79,
+				"h": 34
+			}
+		},
+		{
+			"window": "GUIWMAP 0",
+			"kind": "covers another",
+			"id": 12,
+			"type": "Button",
+			"frame": {
+				"x": 1131,
+				"y": 76,
+				"w": 44,
+				"h": 44
+			},
+			"other": 4,
+			"by": {
+				"w": 44,
+				"h": 16
+			}
+		},
+		{
+			"window": "GUIWMAP 0",
+			"kind": "covers another",
+			"id": 13,
+			"type": "Button",
+			"frame": {
+				"x": 1014,
+				"y": 121,
+				"w": 49,
+				"h": 50
+			},
+			"other": 4,
+			"by": {
+				"w": 49,
+				"h": 50
+			}
+		},
+		{
+			"window": "GUIWMAP 0",
+			"kind": "covers another",
+			"id": 14,
+			"type": "Button",
+			"frame": {
+				"x": 1113,
+				"y": 121,
+				"w": 49,
+				"h": 50
+			},
+			"other": 4,
+			"by": {
+				"w": 49,
+				"h": 50
 			}
 		},
 		{
