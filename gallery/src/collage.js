@@ -8,13 +8,19 @@
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
-import { GALLERY } from "./scenes.js";
+import { GALLERY, pictureFile, picturesOf, readGallery } from "./scenes.js";
 
-const picture = (id) =>
-	`data:image/webp;base64,${readFileSync(join(GALLERY, "pictures", `${id}.webp`)).toString("base64")}`;
+const files = new Map(picturesOf(readGallery()).map((one) => [one.id, pictureFile(one)]));
+/** A picture of the gallery, by its name alone. */
+function fileOf(id) {
+	if (!files.has(id)) throw new Error(`collage: the gallery has no picture ${id}`);
+	return join(GALLERY, "pictures", files.get(id));
+}
+
+const picture = (id) => `data:image/webp;base64,${readFileSync(fileOf(id)).toString("base64")}`;
 
 const PLACES = [
 	{ id: "suldanessellar", at: [1130, 455], zoom: 1.02 },
@@ -75,7 +81,7 @@ function thenAndNow() {
 
 const manifest = fileURLToPath(import.meta.resolve("@gemrb-js/game/manifest.webmanifest"));
 for (const { src, sizes } of JSON.parse(readFileSync(manifest, "utf8")).screenshots) {
-	const from = join(GALLERY, "pictures", src.split("/").at(-1));
+	const from = fileOf(basename(src, ".webp"));
 	const out = join(dirname(manifest), src);
 	const size = sizes.split("x");
 	execFileSync("cwebp", [

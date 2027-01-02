@@ -5,8 +5,15 @@ import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { BG1_RECIPES, SAVE_RECIPES } from "@gemrb-js/scenarios";
-import { GALLERY, picturesOf, readGallery, readScenes, writePictures } from "../src/scenes.js";
+import { BG1_RECIPES, IWD2_RECIPES, IWDEE_RECIPES, SAVE_RECIPES } from "@gemrb-js/scenarios";
+import {
+	GALLERY,
+	pictureFile,
+	picturesOf,
+	readGallery,
+	readScenes,
+	writePictures,
+} from "../src/scenes.js";
 
 const all = readGallery();
 const scenes = all.filter((scene) => !scene.film);
@@ -15,19 +22,25 @@ test("every scene starts from a prepared save of its own game and has its pictur
 	const saves = {
 		"Baldur's Gate II Enhanced Edition": new Set(SAVE_RECIPES.map(({ id }) => id)),
 		"Baldur's Gate Enhanced Edition": new Set(BG1_RECIPES.map(({ id }) => id)),
+		"Icewind Dale Enhanced Edition": new Set(IWDEE_RECIPES.map(({ id }) => id)),
+		"Icewind Dale II": new Set(IWD2_RECIPES.map(({ id }) => id)),
 	};
 	for (const { id, game, scenario } of all)
 		assert.ok(saves[game]?.has(scenario), `${id}: no save ${scenario} of ${game}`);
-	for (const { id } of picturesOf(scenes)) {
-		assert.ok(existsSync(join(GALLERY, "pictures", `${id}.webp`)), `${id}: no picture`);
-	}
+	for (const picture of picturesOf(scenes))
+		assert.ok(
+			existsSync(join(GALLERY, "pictures", pictureFile(picture))),
+			`${picture.id}: no picture`,
+		);
 });
 
 test("no picture is left without its scene", () => {
-	const ids = new Set(picturesOf(scenes).map(({ id }) => id));
-	const pictures = readdirSync(join(GALLERY, "pictures")).filter((name) => name.endsWith(".webp"));
+	const files = new Set(picturesOf(scenes).map(pictureFile));
+	const pictures = readdirSync(join(GALLERY, "pictures"), { recursive: true })
+		.map((name) => name.replaceAll("\\", "/"))
+		.filter((name) => name.endsWith(".webp"));
 	assert.deepEqual(
-		pictures.filter((name) => !ids.has(name.slice(0, -5))),
+		pictures.filter((name) => !files.has(name)),
 		[],
 	);
 });

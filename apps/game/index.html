@@ -8,7 +8,7 @@
 		<meta name="description" content="A free, portable engine that runs the original Infinity Engine games in your browser, from the files you already own." />
 		<meta name="theme-color" content="#0a141c" />
 		<meta property="og:title" content="GemRB.js" />
-		<meta property="og:description" content="Play the Enhanced Editions of Baldur’s Gate and Baldur’s Gate II in your browser, from the copies you already own." />
+		<meta property="og:description" content="Play Baldur’s Gate, Baldur’s Gate II and both Icewind Dales in your browser, from the copies you already own." />
 		<meta property="og:type" content="website" />
 		<meta property="og:url" content="https://gemrb-js.vercel.app/" />
 		<meta property="og:image" content="https://gemrb-js.vercel.app/social.jpg" />
@@ -129,7 +129,7 @@
 			<div id="empty">
 				<section class="welcome">
 					<h2>The golden age of RPGs, kept playable</h2>
-					<p>GemRB.js runs the Enhanced Editions of Baldur’s Gate and Baldur’s Gate II in your browser, from the copies you already own.</p>
+					<p>GemRB.js runs Baldur’s Gate, Baldur’s Gate II and both Icewind Dales in your browser, from the copies you already own.</p>
 					<div class="choices">
 						<button id="resume" type="button" hidden><svg class="ico" aria-hidden="true"><use href="#i-play"/></svg><span class="lbl">Continue</span></button>
 						<button id="play-imported" type="button" hidden><svg class="ico" aria-hidden="true"><use href="#i-copy"/></svg><span class="lbl">Play the browser copy</span></button>
@@ -138,7 +138,7 @@
 					<p class="notice">This browser can’t open game folders. Use Chrome or Edge on a computer.</p>
 					<button id="prepare" class="quiet" type="button" hidden><svg class="ico" aria-hidden="true"><use href="#i-sparkle"/></svg><span><span class="lbl">Prepare finer pictures first</span><small>Good for slow computers. Windows, buttons and icons are enlarged once and kept in this browser</small></span></button>
 					<button id="pictures" class="quiet" type="button" hidden><svg class="ico" aria-hidden="true"><use href="#i-pictures"/></svg><span><span class="lbl">See your finer pictures</span><small></small></span></button>
-					<p class="hint">Pick the folder that contains <code>chitin.key</code>. Your files are read on this computer and never uploaded. Icewind Dale: Enhanced Edition opens too, but is at an early stage.</p>
+					<p class="hint">Pick the folder that contains <code>chitin.key</code>. Your files are read on this computer and never uploaded. It takes the Enhanced Editions of the first three games, and the original Icewind Dale II.</p>
 					<details>
 						<summary>Trouble opening the folder?</summary>
 						<p>Browsers don’t let web pages read <code>Program Files</code> on Windows, or <code>Applications</code> and <code>Library</code> on a Mac. Steam installs there by default. Copy the whole game folder somewhere else, such as a <code>Games</code> folder in your home folder, and choose the copy.</p>
@@ -148,11 +148,12 @@
 					<ul id="previews-strip">
 						<li><figure><img src="./previews/firkraag-in-an-ice-storm.webp" width="1200" height="675" loading="lazy" decoding="async" alt="The red dragon Firkraag in an ice storm" /><figcaption><b>Baldur’s Gate II</b> The red dragon Firkraag in an ice storm</figcaption></figure></li>
 						<li><figure><img src="./previews/candlekeep.webp" width="1200" height="675" loading="lazy" decoding="async" alt="The gardens of Candlekeep" /><figcaption><b>Baldur’s Gate</b> The gardens of Candlekeep</figcaption></figure></li>
+						<li><figure><img src="./previews/glacier.webp" width="1200" height="675" loading="lazy" decoding="async" alt="A remorhaz in the caves of the glacier" /><figcaption><b>Icewind Dale</b> A remorhaz in the caves of the glacier</figcaption></figure></li>
 						<li><figure><img src="./previews/dragonspear-camp.webp" width="1200" height="675" loading="lazy" decoding="async" alt="A camp under the castle" /><figcaption><b>Siege of Dragonspear</b> A camp under the castle</figcaption></figure></li>
+						<li><figure><img src="./previews/white-dragons.webp" width="1200" height="675" loading="lazy" decoding="async" alt="A cave of dragons" /><figcaption><b>Icewind Dale II</b> A cave of dragons</figcaption></figure></li>
 						<li><figure><img src="./previews/docks-at-night.webp" width="1200" height="675" loading="lazy" decoding="async" alt="The Docks at night" /><figcaption><b>Baldur’s Gate II</b> The Docks at night</figcaption></figure></li>
-						<li><figure><img src="./previews/baldurs-gate-fair.webp" width="1200" height="675" loading="lazy" decoding="async" alt="The fair in the city" /><figcaption><b>Baldur’s Gate</b> The fair in the city</figcaption></figure></li>
-						<li><figure><img src="./previews/dragonspear-palace.webp" width="1200" height="675" loading="lazy" decoding="async" alt="Assassins in the palace" /><figcaption><b>Siege of Dragonspear</b> Assassins in the palace</figcaption></figure></li>
-						<li><figure><img src="./previews/saradush-meteor-swarm.webp" width="1200" height="675" loading="lazy" decoding="async" alt="A meteor swarm at Saradush" /><figcaption><b>Baldur’s Gate II: Throne of Bhaal</b> A meteor swarm at Saradush</figcaption></figure></li>
+						<li><figure><img src="./previews/crystal-tower.webp" width="1200" height="675" loading="lazy" decoding="async" alt="The crystal tower over Easthaven" /><figcaption><b>Icewind Dale</b> The crystal tower over Easthaven</figcaption></figure></li>
+						<li><figure><img src="./previews/rivers-of-fire.webp" width="1200" height="675" loading="lazy" decoding="async" alt="Rivers of fire" /><figcaption><b>Icewind Dale II</b> Rivers of fire</figcaption></figure></li>
 					</ul>
 					<div class="previews-steps">
 						<button id="previews-back" class="icon-button" type="button" aria-label="Previous picture" title="Previous picture"><svg class="ico" aria-hidden="true"><use href="#i-back"/></svg></button>

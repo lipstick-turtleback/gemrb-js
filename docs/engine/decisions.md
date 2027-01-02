@@ -443,3 +443,12 @@ Owner decision, out of three: the whole mixer leaves the page's thread. Only pla
 an AudioWorklet and gets messages, not shared memory: that needs response headers which a page opened from a plain web host does not have. So the same `SDL_mixer.js` runs on both sides, and the
 engine's driver hardly changed. The page is the one that decides who owns a channel; a report about a sound that no longer plays there is ignored. Chunks go over once and stay until the page
 has dropped them, so sounds in use take memory twice.
+
+## 2027-01-02 · The README, the web page and the gallery name both Icewind Dales (owner request)
+
+- The README, the player's guide, the welcome screen and the manifest say that Icewind Dale: Enhanced Edition and Icewind Dale II can be played. The
+  claims go no further than what was done: both were played by a machine and every area was visited, and no campaign was checked from start to end.
+- The gallery has eight pictures of the first and seven of the second, with the settings of a first visit. Four of them are on the welcome screen.
+- Icewind Dale II has prepared moments, `IWD2_RECIPES`. Its heroes follow other rules than the debug party, so they are the Lady's Lament, a party that
+  the game has ready (`SPParty.py:116–124`). `captureSave` now chooses the folder of the saves, as the game's own window does (`GUISAVE.py:86`): a new
+  campaign clears that choice, and the page then looked for the save in `mpsave` and found nothing.

@@ -15,7 +15,10 @@ const HOUR = 4500; // game ticks (15 a second, 300 seconds an hour)
  * @property {string} id
  * @property {string} about what the moment is for
  * @property {string} area
- * @property {(string | object)[]} party names, or a whole member in the form of DEBUG_PARTY
+ * @property {(string | object)[]} party names, or a whole member in the form of DEBUG_PARTY, or `ready:<file>` for a hero of
+ *   a party that Icewind Dale II has ready
+ * @property {string} [template] the file a new game starts from, BALDUR by default
+ * @property {number} [saveVersion] one of GAMVersion, where the saves of the game have a form of their own
  * @property {[number, number]} [at]
  * @property {"soa"|"tob"|"blackpits"|"sod"} [campaign] `sod` is a campaign of BG1:EE
  * @property {number} [level] for the DEBUG_PARTY members, 7 by default

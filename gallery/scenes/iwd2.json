@@ -1,0 +1,155 @@
+{
+	"game": "Icewind Dale II",
+	"defaults": {
+		"window": [3840, 2160],
+		"width": 2560,
+		"shader": "gsr",
+		"params": {
+			"density": "2",
+			"fineart": "1",
+			"outline": "1",
+			"circles": "0",
+			"grain": "1"
+		}
+	},
+	"scenes": [
+		{
+			"id": "prologue-icewind-dale-two",
+			"group": "Icewind Dale II",
+			"title": "The story opens: ships come to Targos",
+			"scenario": "iwd2-docks",
+			"steps": [
+				{
+					"wait": 25000
+				}
+			],
+			"opensWithText": true
+		},
+		{
+			"id": "targos",
+			"group": "Icewind Dale II",
+			"title": "The town of Targos",
+			"scenario": "iwd2-targos",
+			"steps": [
+				{
+					"explore": true
+				},
+				{
+					"mouse": [1272, 420]
+				},
+				{
+					"wait": 3000
+				}
+			]
+		},
+		{
+			"id": "ice-temple",
+			"group": "Icewind Dale II",
+			"title": "The halls of the ice temple",
+			"scenario": "iwd2-ice-temple",
+			"steps": [
+				{
+					"explore": true
+				},
+				{
+					"hush": true
+				},
+				{
+					"mouse": [1272, 420]
+				},
+				{
+					"wait": 1000
+				},
+				{
+					"hold": true
+				}
+			]
+		},
+		{
+			"id": "white-dragons",
+			"group": "Icewind Dale II",
+			"title": "The party walks into a cave of dragons",
+			"scenario": "iwd2-dragon-cave",
+			"steps": [
+				{
+					"explore": true
+				},
+				{
+					"hush": true
+				},
+				{
+					"mouse": [1272, 420]
+				},
+				{
+					"center": [450, -60]
+				},
+				{
+					"wait": 500
+				},
+				{
+					"hold": true
+				}
+			]
+		},
+		{
+			"id": "rivers-of-fire",
+			"group": "Icewind Dale II",
+			"title": "Rivers of fire under a cracked floor",
+			"scenario": "iwd2-lava",
+			"steps": [
+				{
+					"explore": true
+				},
+				{
+					"hush": true
+				},
+				{
+					"mouse": [1272, 420]
+				},
+				{
+					"center": [0, 200]
+				},
+				{
+					"wait": 500
+				},
+				{
+					"hold": true
+				}
+			]
+		},
+		{
+			"id": "severed-hand-tree",
+			"group": "Icewind Dale II",
+			"title": "The Severed Hand: orders are given at the foot of the great tree",
+			"scenario": "iwd2-severed-hand",
+			"steps": [
+				{
+					"explore": true
+				},
+				{
+					"mouse": [1272, 420]
+				},
+				{
+					"wait": 2500
+				}
+			]
+		},
+		{
+			"id": "inventory-icewind-dale-two",
+			"group": "Icewind Dale II",
+			"title": "Inventory, in the carved green stone of the sequel",
+			"scenario": "iwd2-targos",
+			"steps": [
+				{
+					"key": "i"
+				},
+				{
+					"mouse": [1272, 420]
+				},
+				{
+					"wait": 1500
+				}
+			]
+		}
+	]
+}

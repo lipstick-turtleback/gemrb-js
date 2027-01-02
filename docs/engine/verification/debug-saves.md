@@ -40,7 +40,10 @@ Add a recipe with an `id`, what it is for (`about`), an `area` and a `party`. Na
 debug party, or `npc:Minsc` for a companion of the campaign. An unknown area, item, stat, effect or
 companion stops the build with its name, so a recipe cannot quietly miss its point.
 
-The moments were made for BG2:EE. Its files decide which areas and items exist.
+The moments were made for BG2:EE. Its files decide which areas and items exist. The other games have lists of their own, which the
+menu does not show: `BG1_RECIPES`, `IWDEE_RECIPES` and `IWD2_RECIPES`. The debug party does not know the rules of Icewind Dale II, so there
+`ready:llchar1` names a hero of a party that the game has ready (`SPParty.py:116–124`). Its saves need `template`, `saveVersion`
+and the folder `mpsave`, which `captureSave` chooses as the game's own save window does (`GUISAVE.py:86`).
 
 ## What is checked
 

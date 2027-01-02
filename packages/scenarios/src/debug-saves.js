@@ -18,10 +18,12 @@ import { EffectQueue } from "@gemrb-js/engine/core/EffectQueue.js";
 import { applyEffect } from "@gemrb-js/engine/core/Interface.js";
 import { SLOT } from "@gemrb-js/engine/core/Inventory.js";
 import { IE_ANI } from "@gemrb-js/engine/core/Scriptable/Movable.js";
+import { setSaveDir } from "@gemrb-js/engine/GUIScripts/GUICommon.js";
 import { createEffect } from "@gemrb-js/formats/core/Effect.js";
 import { BG1_RECIPES } from "./bg1-recipes.js";
 import { HOUR, SAVE_RECIPES } from "./debug-save-recipes.js";
 import { createDebugMember, DEBUG_PARTY, standApart } from "./dev-entry.js";
+import { IWD2_RECIPES } from "./iwd2-recipes.js";
 import { FIGHT_ID, randomFight } from "./random-fights.js";
 
 const LIMITED = 0; // FX_DURATION_INSTANT_LIMITED: a duration in seconds, as spells give one
@@ -287,7 +289,7 @@ export const IWDEE_RECIPES = Object.freeze([
 	},
 ]);
 
-const RECIPES = [...SAVE_RECIPES, ...BG1_RECIPES, ...IWDEE_RECIPES];
+const RECIPES = [...SAVE_RECIPES, ...BG1_RECIPES, ...IWDEE_RECIPES, ...IWD2_RECIPES];
 const AF_NOSAVE = 1; // Map.h:56
 const TICKS_PER_DAY = 24 * HOUR;
 
@@ -308,16 +310,24 @@ export function findRecipe(id) {
 	);
 }
 
-/** The template and world map a recipe's campaign starts from. */
+/** The world map that a recipe's campaign starts from. */
 export function recipeWorldMap(recipe) {
 	return { tob: "WORLDM25", sod: "BGMAP" }[recipe.campaign] ?? "WORLDMAP";
 }
 
 function createMember(eng, recipe, who) {
+	const { game } = eng;
 	if (typeof who === "object") return createDebugMember(eng, who, recipe.level);
+	if (who.startsWith("ready:")) {
+		// SPParty.py:116–124: a hero of a party that the game has ready, who takes a place of the party at once
+		const slot = game.pcs.length + 1;
+		if (eng.guiScriptSvc().createPlayer(who.slice(6), slot, 1) < 0)
+			refuse(recipe.id, `the game has no ready hero ${who.slice(6)}`);
+		return game.findPC(slot) ?? refuse(recipe.id, `${who.slice(6)} did not join`);
+	}
 	if (who.startsWith("npc:")) {
 		const name = who.slice(4).toLowerCase();
-		const npc = eng.game.npcs.find((actor) => actor.getScriptName().toLowerCase() === name);
+		const npc = game.npcs.find((actor) => actor.getScriptName().toLowerCase() === name);
 		return npc ?? refuse(recipe.id, `the campaign has no companion ${who.slice(4)}`);
 	}
 	const spec = DEBUG_PARTY.find((member) => member.name === who);
@@ -376,7 +386,8 @@ export async function buildMoment(eng, recipe) {
 	svc.setVar("BlackPits", recipe.campaign === "blackpits" ? 1 : 0);
 	const other = recipe.campaign === "sod" ? "SOD" : ""; // one of CAMPAIGN.2DA, or the game's own
 	if (!svc.enterCampaign(other) && other) refuse(id, "the expansion is not installed");
-	await eng.loadCampaignTemplate("BALDUR", recipeWorldMap(recipe));
+	const { template = "BALDUR", saveVersion } = recipe;
+	await eng.loadCampaignTemplate(template, recipeWorldMap(recipe), "", saveVersion);
 	const { game } = eng;
 	// Below 3 GameExpansion resets the reputation (bg2/Game.py:134–135); it still raises 3 to
 	// the campaign's own number when the save is entered.
@@ -400,7 +411,8 @@ export async function buildMoment(eng, recipe) {
 		const pc = createMember(eng, recipe, who);
 		const companion = typeof who === "string" && who.startsWith("npc:");
 		if (!companion) {
-			game.joinParty(pc, 1 | 2); // JP_JOIN | JP_SELECT (Game.h)
+			if (!game.pcs.includes(pc)) game.joinParty(pc, 1 | 2); // JP_JOIN | JP_SELECT (Game.h)
+			game.selectActor(pc, true, 0);
 			pc.updateAnimationID(false);
 		}
 		// A new member's own gold moves to the party's purse on its first refresh in an area
@@ -447,6 +459,7 @@ export async function buildMoment(eng, recipe) {
  * @returns {string} the slot's name
  */
 export function captureSave(eng, name, { force = true } = {}) {
+	setSaveDir(eng.guiScriptSvc()); // GUISAVE.py:86: Icewind Dale II keeps its saves in `mpsave`
 	// The same name replaces its slot, so rebuilding a moment does not fill the load window.
 	const slot = findDebugSave(eng, name);
 	const result = eng.saveGame(name, slot, null, { force, displaySuccess: false });
