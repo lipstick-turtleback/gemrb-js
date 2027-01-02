@@ -513,7 +513,7 @@ unbound id warns **once**: the next dispatch finds `NoAction`, which does
 nothing, and the ordinary non-blocking release still runs (`:2311–2315`;
 [pinned here](../../test/scripting/bcs-interpreter.dispatch.test.js)).
 The port's `executeAction` logs `Unknown Action: <id> <name>`
-(`GameScript.js:685`) with the same two fields: `getActionName` is the linked
+(`GameScript.js:686`) with the same two fields: `getActionName` is the linked
 table's `symbolOf` (`ScriptTables.js:427`, `IDSImporter.js:66–68`), and an id
 ACTION.ids does not carry leaves the name slot empty instead of printing
 `undefined` (ledger BCS-WARN-1, fixed wave 14). **The arm is only reachable if nothing binds
@@ -707,7 +707,7 @@ under `IsLocked()`** (`:2591–2594`, dispatch + XP law in §13 round-69 /
 `mechanics/characters/thieving.md`), same walk branch, then `SetWait(1)` + release.
 `RemoveTraps` (`:2472–2551`) **landed round 74** — the trapped-detected-door
 verb runs the real BCS opcode; disarm is `Highlightable.tryDisarm`
-(`core/Scriptable/Highlightable.js:367`, reached from the door verb at
+(`core/Scriptable/Highlightable.js:368`, reached from the door verb at
 `ActionLinks.js:8180`; a fail springs
 the trap), ST_PROXIMITY unported (`mechanics/world/doors.md` §12). Correction (also
 `decisions.md` 2026-11-10): the round-70

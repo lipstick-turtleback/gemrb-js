@@ -309,6 +309,23 @@ test("a clickable trigger highlights on hover and a detected trap takes preceden
 	assert.equal(gc.overMe, null, "an unexplored tile cannot hold on to a previous target");
 });
 
+test("REGIONLINE-1: a region with a text gets a line, a way out its color, and one that does nothing stays dark", () => {
+	const { gc, area } = setup();
+	const point = new InfoPoint();
+	point.getCursor = () => IE_CURSOR.IE_CURSOR_INFO;
+	area.tileMap.getInfoPoint = () => point;
+	area.tileMap.getInfoPoints = () => [point];
+	move(gc, 55, 40);
+	gc.outlineInfoPoints();
+	assert.ok(!point.Highlight, "no text, talk or script");
+	point.overHead.setText("A large ice patch", false);
+	gc.outlineInfoPoints();
+	assert.deepEqual([point.Highlight, point.lineOnly], [true, true]);
+	point.Type = 3;
+	gc.outlineInfoPoints();
+	assert.deepEqual([point.Highlight, point.lineOnly], [true, false]);
+});
+
 test("OnMouseUp on a hostile: the attack cursor enters attack mode and every selected PC attacks (PerformActionOn)", () => {
 	const hostile = creature({ x: 50, y: 50 }, 255);
 	const pc = creature({ x: 150, y: 50 }, 2, { InParty: 1 });

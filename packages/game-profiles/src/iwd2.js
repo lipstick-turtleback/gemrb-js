@@ -21,6 +21,7 @@ export const iwd2 = Object.freeze({
 		"CRITCONFIRM-1",
 		"TIEHITS-2",
 		"HUDENDS-1",
+		"SOUNDTAKE-1",
 	]),
 	// HITSOUND-1: the sounds of the game's files. A blow meets the armor, by the first letter of its picture, or else the body,
 	// by the size of its circle; `takes` counts the recordings of each.

@@ -212,6 +212,14 @@ export class InfoPoint extends Highlightable {
 		return this.Cursor;
 	}
 
+	/** Port addition (REGIONLINE-1): does a click here do anything? Some regions are left over, with no text, talk or script. */
+	answersClick() {
+		if (this.Type === ScriptableType.ST_TRAVEL) return true;
+		return Boolean(
+			this.overHead.getText() || this.Scripts[0] || this.getDialog() || this.getUsePoint(),
+		);
+	}
+
 	/** TriggerTrap (InfoPoint.cpp:130–149) — a non-proximity infopoint is always "triggered";
 	 * an untrapped one sends `harmlessentered`, never `entered` (upstream's comment: "while
 	 * only pst has this trigger, sending the normal trigger_entered in other games breaks

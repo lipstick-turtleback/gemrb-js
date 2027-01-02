@@ -165,7 +165,7 @@ test("initStatsOnLoad picks the stance from STATE_ID/animation and re-derives th
 		a.getAnims = () => ({ getAnimType: () => animType });
 		a.setWait = (w) => calls.push(["wait", w]);
 		a.createDerivedStats = () => calls.push(["derived"]);
-		a.getHpAdjustment = () => 4;
+		a.conHitPoints = () => 4;
 		a.setBaseHP = (hp) => calls.push(["hp", hp]);
 		a.setupFist = () => calls.push(["fist"]);
 		a.svc().addBonusSpells = (actor) => calls.push(["bonus", actor === a]);

@@ -61,6 +61,7 @@ export class Highlightable extends Scriptable {
 		this.outlineColor = new Color(0, 0, 0, 0xff); // ColorBlack
 		this.Cursor = 0; // IE_CURSOR_NORMAL
 		this.Highlight = false;
+		this.lineOnly = false; // port addition (REGIONLINE-1)
 		this.TrapLaunch = new Point(-1, -1);
 		this.TrapDetectionDiff = 0;
 		this.TrapRemovalDiff = 0;
@@ -438,7 +439,8 @@ export class Highlightable extends Scriptable {
 			this.outline.BBox.origin.x - origin.x,
 			this.outline.BBox.origin.y - origin.y,
 		);
-		const highlightOutlineOnly = this.svc().hasFeature(GFFlags.HIGHLIGHT_OUTLINE_ONLY);
+		const highlightOutlineOnly =
+			this.lineOnly || this.svc().hasFeature(GFFlags.HIGHLIGHT_OUTLINE_ONLY);
 		const pstStateFlags = this.svc().hasFeature(GFFlags.PST_STATE_FLAGS);
 		if (!highlightOutlineOnly) {
 			const flag = BlitFlags.HALFTRANS | (pstStateFlags ? BlitFlags.MOD : BlitFlags.BLENDED);

@@ -525,7 +525,8 @@ function getIWD2Spellpage(actor, page) {
 		while (memo-- > 0) {
 			if (total) total--;
 			else {
-				Log(LogLevel.ERROR, "CREImporter", "More spells still known than memorised."); // :1435
+				// :1435. Port deviation (QUIETLOG-9): an error upstream. A creature of the game's is made so.
+				Log(LogLevel.MESSAGE, "CREImporter", "More spells still known than memorised.");
 				break;
 			}
 			sm.memorizedSpells.push(new CREMemorizedSpell(resRef, 1));
@@ -1079,9 +1080,7 @@ export function exportCreature(actor, services = {}) {
 	cre.gold = base[IE.IE_GOLD] >>> 0;
 	cre.state = base[IE.IE_STATE_ID] >>> 0;
 	// decrease the hp back to the one without constitution bonus
-	cre.hp = signedWord(
-		base[IE.IE_HITPOINTS] - actor.getHpAdjustment(actor.getXPLevel(false), false),
-	);
+	cre.hp = signedWord(base[IE.IE_HITPOINTS] - actor.conHitPoints(false));
 	cre.maxHp = base[IE.IE_MAXHITPOINTS] & 0xffff;
 	cre.animId = base[IE.IE_ANIMATION_ID] >>> 0;
 	// PST writes back the bytes it kept aside (CREImporter.cpp:2044–2049)

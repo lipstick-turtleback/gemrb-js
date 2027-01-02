@@ -201,12 +201,9 @@ test("CHU buttons use exact cycle frames, classic feature flags and text-only pl
 	// CHU window ERROR-logs the missing
 	// default scrollbar template (ScrollView.cpp:114–118 — upstream's FIXME noise
 	// for windows created before Main.py:44–50 aliases SBGLOB).
+	// The picture that is not there is a note (QUIETLOG-8).
 	assert.deepEqual(errors, [
 		["ScrollView", "Unable to add scrollbars: missing default scrollbar template."],
-		[
-			"CHUImporter",
-			"Cannot Load Button Images, skipping control: synthetic window 0 control undefined names BAM 'MISSING'",
-		],
 	]);
 	assert.deepEqual(refs, ["BUTTON", "BUTTON", "BUTTON", "MISSING"]);
 

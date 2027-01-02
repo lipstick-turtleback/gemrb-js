@@ -63,9 +63,9 @@ The five fields are not interchangeable, and two of them govern adjacent parts o
 | Reader                               | Field                         | GemRB                                       | Port                    |
 | ------------------------------------ | ----------------------------- | ------------------------------------------- | ----------------------- |
 | Effect durations counted in rounds   | round_size                    | `Game.cpp:1996`                             | `Game.js:1061`          |
-| Attack initiative, the first delta   | attack_round_size             | `Actor.cpp:7505`                            | `Actor.js:8772`         |
-| The basic delta after each swing     | round_size / attacksperround  | `Actor.cpp:7525`                            | `Actor.js:8790–8792`    |
-| Turn undead duration                 | turn_sec                      | `Actor.cpp:9735,9738`, `FXOpcodes.cpp:1986` | `Actor.js:8622,8632`    |
+| Attack initiative, the first delta   | attack_round_size             | `Actor.cpp:7505`                            | `Actor.js:8771`         |
+| The basic delta after each swing     | round_size / attacksperround  | `Actor.cpp:7525`                            | `Actor.js:8789–8791`    |
+| Turn undead duration                 | turn_sec                      | `Actor.cpp:9735,9738`, `FXOpcodes.cpp:1986` | `Actor.js:8621,8631`    |
 | Day/night hour for light and tint    | GetHour over hour_size        | `Game.cpp:2291,2327`                        | `Game.js:867,1519,1539` |
 | Clock readout, day and hour counters | hour_size                     | `Game.cpp:2480`                             | `Game.js:709`           |
 | Rest rewinds eight hours             | hour_size                     | `Game.cpp:1988`                             | `Game.js:1097`          |
@@ -127,7 +127,7 @@ wall clock instead of 3 (an 8-hour rest 40 min instead of 20). The boot now hand
 itself, which is why every clock test that hard-codes `ticksPerSec: 15` never saw it. Pinned by
 `r2102-round12-pins.test.js`.
 
-**RealTime's width (CLK-2).** GemRB increments an `ieDword` (`Game.h:254`), so `0xFFFFFFFF + 1` wraps to zero. All three increment sites — `GlobalTimer.cpp:30,161,187`, the freeze path and the two frame paths — narrow with `(realTime + 1) >>> 0`, so a script sees upstream's value at the wrap (**CLK-2**, fixed 2026-12-14; the [clock test](../../test/runtime/clocks.test.js) drives `0xffffffff` through the freeze path and expects 0). Two readers matter for what the wrap does to the game: `VariableLinks` already masks the counter when it answers a real-time timer trigger (`core/GameScript/VariableLinks.js:41`), and the fresh-out-of-chargen Constitution window (`Actor.js:4211`, `RealTime < 1000`) re-opens after the wrap — as it does upstream, where the same comparison reads the same field.
+**RealTime's width (CLK-2).** GemRB increments an `ieDword` (`Game.h:254`), so `0xFFFFFFFF + 1` wraps to zero. All three increment sites — `GlobalTimer.cpp:30,161,187`, the freeze path and the two frame paths — narrow with `(realTime + 1) >>> 0`, so a script sees upstream's value at the wrap (**CLK-2**, fixed 2026-12-14; the [clock test](../../test/runtime/clocks.test.js) drives `0xffffffff` through the freeze path and expects 0). One reader matters for what the wrap does to the game: `VariableLinks` already masks the counter when it answers a real-time timer trigger (`core/GameScript/VariableLinks.js:41`). The Constitution bonus after the creation of a hero asks GameTime and `STARTING_TIME` of the table (`Actor.cpp:2835`; CONHP-1).
 
 **Order within an ordinary update.** Visit actors backwards for RefreshEffects. Visit projectiles forward, call Update and remove expired entries. Then advance GameTime by one. Try party banter, check area comments only if banter returned false, then check boredom. Increment RealTime. The later [script pass](tick-loop.md#4-script-pass-gameupdatescripts-gamecpp16031676) runs the Game object's Update, drains paths and iterates loaded maps. This distinction between the current map and resident maps follows `core/Map.cpp:1584–1603` and `core/Game.cpp:1603–1620`.
 

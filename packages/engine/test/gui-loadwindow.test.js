@@ -340,7 +340,7 @@ test("A button whose BAM the loader cannot serve is still added image-less (r162
 		lines.some(
 			(m) =>
 				m.owner === "CHUImporter" &&
-				m.level === LogLevel.ERROR &&
+				m.level === LogLevel.MESSAGE && // the game was shipped so (QUIETLOG-8)
 				m.message.includes("Cannot Load Button Images, skipping control") &&
 				m.message.includes("'NOBAM'"),
 		),

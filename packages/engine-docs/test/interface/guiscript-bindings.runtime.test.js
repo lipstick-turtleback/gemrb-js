@@ -2,9 +2,9 @@
 // Pins packages/engine-docs/mechanics/interface/guiscript-bindings.md § "What the port's table holds":
 // the *runtime* half of the binding table, as distinct from the name set its sibling test
 // compares. `installPythonBindings` is one pass over `PY_BINDINGS` at install time
-// (GUIScript.js:4837–4844) and it decides the call shape per entry — a function entry is
+// (GUIScript.js:4841–4848) and it decides the call shape per entry — a function entry is
 // called with the facade first (the port's `(gs, …)` convention), a string entry is resolved
-// by `callAlias` at *call* time (GUIScript.js:4804–4817), which is what lets a seam appear on
+// by `callAlias` at *call* time (GUIScript.js:4808–4821), which is what lets a seam appear on
 // the facade after the install. A missing seam is logged, never a silent no-op: upstream
 // `Log(ERROR, "GUIScript", "Missing function: {} from {}", …)` (GUIScript.cpp:13441–13445) and
 // the port's `"<name>: the facade has no '<seam>' seam; the call does nothing"`.

@@ -534,6 +534,20 @@ export function readSoundBytesSync(scheduler, key, logger) {
 	return null;
 }
 
+/**
+ * Port addition (rule 25; SOUNDTAKE-1): the name to play a sound under. Icewind Dale II has lines of monsters, those of
+ * gnolls, ettercaps and ghouls among them, that name a recording which the game has only as several takes, each with a
+ * letter more: ETTER03 is ETTER03A and ETTER03B. The original engine plays nothing then.
+ * @param {string} key upper-cased resref
+ * @param {(ref: string) => boolean} exists
+ * @param {(min: number, max: number) => number} [rand]
+ */
+export function soundTake(key, exists, rand = RAND) {
+	if (!key || key.length > 7 || exists(key)) return key;
+	const takes = ["A", "B", "C", "D"].filter((letter) => exists(key + letter));
+	return takes.length ? key + takes[rand(0, takes.length - 1)] : key;
+}
+
 /** GUIScript resource extensions map to ResourceManager's SClass_ID values. */
 export function guiHasResource(gameData, ref, type, silent = false) {
 	const resourceType = typeof type === "string" ? extToType(type.toLowerCase()) : type;
@@ -2761,6 +2775,10 @@ export async function bootEngine({
 	// Shared audio seam: AudioSettings presets + AudioPlayback canonical play
 	// (Playback.cpp:94–178); used by DisplayString AND Projectile::MissileSound
 	// (Projectile.cpp:327–332) — projectile sounds take the same canonical path.
+	const hasSound = (ref) => MUSIC_SOUND_EXTS.some((ext) => scheduler.hasSync(ref, extToType(ext)));
+	const takeOf = corrects({ gameType }, "SOUNDTAKE-1")
+		? (ref) => soundTake(upper(ref), hasSound)
+		: upper;
 	const audioSvc = {
 		settings: audioSettings, // AudioSettings presets (AudioSettings.cpp:105–234)
 		playback: {
@@ -2768,8 +2786,8 @@ export async function bootEngine({
 			// creates it nothing can play (no driver buffer yet); the header length still
 			// answers the speech-wait callers (GSUtils.cpp:542–551).
 			play: (path, config) => {
-				if (audioPlaybackRef) return audioPlaybackRef.play(upper(path), config);
-				const key = upper(path);
+				if (audioPlaybackRef) return audioPlaybackRef.play(takeOf(path), config);
+				const key = takeOf(path);
 				const bytes = readSoundBytesSync(scheduler, key, logger);
 				if (!bytes) return null;
 				const ms = soundDurationMs(bytes);
@@ -2782,8 +2800,8 @@ export async function bootEngine({
 				return { getLengthMs: () => ms };
 			},
 			playSpeech: (path, config, interrupt) => {
-				if (audioPlaybackRef) return audioPlaybackRef.playSpeech(upper(path), config, interrupt);
-				const key = upper(path);
+				if (audioPlaybackRef) return audioPlaybackRef.playSpeech(takeOf(path), config, interrupt);
+				const key = takeOf(path);
 				const bytes = readSoundBytesSync(scheduler, key, logger);
 				if (!bytes) return 0;
 				const ms = soundDurationMs(bytes);
@@ -3107,7 +3125,7 @@ export async function bootEngine({
 	// answer 0 for every sound, so footsteps restarted on every update (WALK-SND-1, r2197).
 	const playSoundRes = (ref, opts = {}) => {
 		if (!ref) return null;
-		const key = upper(ref);
+		const key = takeOf(ref);
 		const bytes = readSoundBytesSync(scheduler, key, logger);
 		if (!bytes) return null;
 		// opts carries Pos/preset/channel from the engine call site: AudioPlayback::Play
@@ -3406,7 +3424,7 @@ export async function bootEngine({
 		hasFeature: hf,
 		// core->config.UseAsLibrary (InterfaceConfig.js:177) is a bool every reader tests
 		// as a value: Inventory's SanitizeCharges early return (Interface.cpp:3264),
-		// readItem's IWD gold roll (:3248), Actor's party regrouping (Actor.js:11445),
+		// readItem's IWD gold roll (:3248), Actor's party regrouping (Actor.js:11463),
 		// Scriptable's "None" script slot (r2060, one-law sweep).
 		useAsLibrary: Boolean(config.UseAsLibrary),
 		// Actor.cpp:284 — projectileImmunity.resize(GetHighestProjectileNumber())
@@ -3510,6 +3528,7 @@ export async function bootEngine({
 		attackRoundSize: timeStruct.attack_round_size,
 		defaultTicksPerSec: timeStruct.defaultTicksPerSec,
 		turnSec: timeStruct.turn_sec,
+		startingTicks: timeStruct.starting_time * timeStruct.defaultTicksPerSec,
 		getMilliseconds,
 		// --- RefreshEffects seams (Actor.cpp:2743–2898) ---
 		hasPlayerClass: (actor) => actor.hasPlayerClass(),
@@ -6551,7 +6570,7 @@ export async function bootEngine({
 			/** GemRB.GetSprite (GUIScript.cpp:3520–3564) — the binding the GUI scripts call
 			 * as `GetSprite(resref[, grad, cycle, frame, size])`. A **method**, because
 			 * `installPythonBindings` resolves `PY_BINDINGS.GetSprite` through
-			 * `callAlias`'s `fn.apply(svc, args)` (GUIScript.js:4625–4637): a `(gs, …)`
+			 * `callAlias`'s `fn.apply(svc, args)` (GUIScript.js:4629–4641): a `(gs, …)`
 			 * arrow would read the resref as the facade. Until r2081 no camel seam existed,
 			 * so every `GemRB.GetSprite` call fell into the "facade has no seam" log. */
 			getSprite(source, palidx = -1, cycle = 0, frame = 0, size = 0) {

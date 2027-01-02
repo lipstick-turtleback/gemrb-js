@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Pins for the census and the consumer constants in
-// packages/engine-docs/mechanics/runtime/clocks.md §"Ruleset time": the five DURATION rows of
+// packages/engine-docs/mechanics/runtime/clocks.md §"Ruleset time": the six DURATION rows of
 // every gametime.2da GemRB ships and the port vendors, the fields
 // `Interface::ReadGameTimeTable` derives from them (`Interface.cpp:903–913`), and the
 // two values that are NOT derived — ATTACK_ROUND is copied (`:907`), hour/day are the
@@ -37,7 +37,7 @@ const PACKS = {
 	shared: UNHARDCODED_SHARED,
 };
 
-/** Read the five DURATION rows out of one pack's gametime.2da. */
+/** Read the six DURATION rows out of one pack's gametime.2da. */
 function rowsOf(pack) {
 	const text = pack["gametime.2da"];
 	assert.ok(text, "the pack ships gametime.2da");
@@ -49,6 +49,7 @@ function rowsOf(pack) {
 		ATTACK_ROUND: read("ATTACK_ROUND"),
 		FADE_RESET: read("FADE_RESET"),
 		FADE_DEFAULT: read("FADE_DEFAULT"),
+		STARTING_TIME: read("STARTING_TIME"),
 	};
 }
 
@@ -72,6 +73,7 @@ test("every shipped pack carries one of three gametime.2da configurations", () =
 		ATTACK_ROUND: 100,
 		FADE_RESET: 75,
 		FADE_DEFAULT: 20,
+		STARTING_TIME: 2100,
 	});
 	for (const name of ["bg2", "bg2ee", "bgee", "iwdee"]) {
 		assert.deepEqual(
@@ -82,6 +84,7 @@ test("every shipped pack carries one of three gametime.2da configurations", () =
 				ATTACK_ROUND: 100,
 				FADE_RESET: 150,
 				FADE_DEFAULT: 20,
+				STARTING_TIME: name === "bg2" ? 0 : 2100,
 			},
 			name,
 		);
@@ -95,6 +98,7 @@ test("every shipped pack carries one of three gametime.2da configurations", () =
 				ATTACK_ROUND: 100,
 				FADE_RESET: 75,
 				FADE_DEFAULT: 20,
+				STARTING_TIME: 2100,
 			},
 			name,
 		);
@@ -105,6 +109,7 @@ test("every shipped pack carries one of three gametime.2da configurations", () =
 		ATTACK_ROUND: 50,
 		FADE_RESET: 75,
 		FADE_DEFAULT: 20,
+		STARTING_TIME: 0,
 	});
 	// The shared pack carries no clock: GemRB has no unhardcoded/shared/gametime.2da.
 	assert.equal(PACKS.shared["gametime.2da"], undefined);
@@ -136,6 +141,7 @@ test("ATTACK_ROUND is a copied tick count, never derived from the round", () => 
 		ATTACK_ROUND: 100,
 		FADE_RESET: 75,
 		FADE_DEFAULT: 20,
+		STARTING_TIME: 2100,
 	});
 	assert.equal(iwd.round_size, 105);
 	assert.equal(iwd.attack_round_size, 100);
@@ -146,6 +152,7 @@ test("ATTACK_ROUND is a copied tick count, never derived from the round", () => 
 		ATTACK_ROUND: 50,
 		FADE_RESET: 75,
 		FADE_DEFAULT: 20,
+		STARTING_TIME: 0,
 	});
 	assert.equal(pst.round_size, 75);
 	assert.equal(pst.attack_round_size, 50);
@@ -160,6 +167,7 @@ test("hour and day ignore the table, even when it carries HOUR_SECONDS rows", ()
 		ATTACK_ROUND: 100,
 		FADE_RESET: 150,
 		FADE_DEFAULT: 20,
+		STARTING_TIME: 0,
 		HOUR_SECONDS: 1,
 		DAY_SECONDS: 1,
 	});

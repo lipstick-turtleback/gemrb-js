@@ -232,7 +232,7 @@ the door's ARE `openFailureText` (`Door::LockedStrRef`,
 `TRIGGER_PICKLOCK_FAILED 0x60`) land on the door at the call site. The BCS
 **PickLock** action (§8) and the GUI Pick target mode both reach this core: a
 Pick-mode door click runs `GameControl::TryToPick`
-(`GameControl.js:3044–3060`), which queues `PickLock([-1])` or
+(`GameControl.js:3048–3064`), which queues `PickLock([-1])` or
 `RemoveTraps([-1])` (`:2875`).
 
 ## 8. BCS actions (`Actions.cpp:2575–2594` / `2593–2610` / `2520–2569` / `2612–2654`)
@@ -370,7 +370,7 @@ wrong — corrected here and in `decisions.md` 2026-11-10 round 71.)
   GUI cursor state only — upstream has no per-tick detector behind it — and
   the modal subsystem is backlog.
 - EF_TARGETMODE is a host seam (`GameControl.resetTargetMode`,
-  `core/GUI/GameControl.js:2705`, raised as `EventFlags.TARGETMODE`,
+  `core/GUI/GameControl.js:2709`, raised as `EventFlags.TARGETMODE`,
   `core/Interface.js:4898`), not a sim concept (rule 5: sim is model).
 
 ## 11. `Door::HitTest` and the cursor's `GetDoor(Point)` (round 73)
@@ -447,7 +447,7 @@ CanDetectTrap()`, plus the unconditional `SetDisarmingTrap(globalID)`
 TrapRemovalDifficulty` after BG2 halving; success → `TRIGGER_DISARMED` 0x56
   - `Trapped=0` + DisarmDone under `DS_CONSOLE|DS_AREA` + XP +
     reset-target-mode; failure → DisarmFail + `TRIGGER.disarmfailed` 0x5f (`core/Scriptable/Scriptable.js:196`,
-    queued at `Highlightable.js:407`) and
+    queued at `Highlightable.js:408`) and
     the trap **springs** via `TriggerTrap` (`Highlightable.cpp:314`), spending a
     non-reset trap (`Trapped=0`, `:68–69`) and appending entered 0x4c +
     traptriggered 0x87 in that order (`:76–77`, LastTrigger law)).

@@ -98,7 +98,7 @@ test("r1693 w10-SVC-25: the BG2 time constants come from gametime.2da, not from 
 
 	// A DIFFERENT table must flow through — proof the numbers are read, not literals.
 	const custom = timeStructFrom2da(
-		"2DA V1.0\n0\n        DURATION\nROUND_SECONDS 3\nTURN_SECONDS 30\nATTACK_ROUND 50\nFADE_RESET 60\nFADE_DEFAULT 7\n",
+		"2DA V1.0\n0\n        DURATION\nROUND_SECONDS 3\nTURN_SECONDS 30\nATTACK_ROUND 50\nFADE_RESET 60\nFADE_DEFAULT 7\nSTARTING_TIME 2100\n",
 	);
 	assert.equal(custom.round_sec, 3);
 	assert.equal(custom.turn_sec, 30);
@@ -106,6 +106,7 @@ test("r1693 w10-SVC-25: the BG2 time constants come from gametime.2da, not from 
 	assert.equal(custom.attack_round_size, 50);
 	assert.equal(custom.fade_reset, 60);
 	assert.equal(custom.fade_default, 7);
+	assert.equal(custom.starting_time, 2100, "Interface.cpp:914");
 
 	// Per-call mutability is preserved (callers tweak a copy, not the shared table).
 	const a = defaultTimeStruct();

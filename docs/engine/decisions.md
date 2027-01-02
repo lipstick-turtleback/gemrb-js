@@ -409,3 +409,13 @@ archer of the ready-made party showed it: her bow was in the second set of the i
 
 Owner request. The game ships its panel twice: `GUIW08` is 800 pixels wide, and `GUIW10` is the same with an ornament of 112 pixels at each end, for a
 screen of 1024. On a wider screen the ornaments only hide the world, so the port takes `GUIW08` at every size. No picture is cut: the narrow windows are the game's own, with finished edges.
+
+## 2027-01-02 · Visiting every area of Icewind Dale II
+
+Every area was entered with a party, its scripts ran, and what the log and the pictures said was looked into.
+
+- A label that a window gives up is deleted, name and all (LABELGONE-1); pictures of windows and tables of kits that a game was never shipped with are notes in the log (QUIETLOG-8).
+- The penalty of a low constitution is taken once, and never kills one who is alive when an area is loaded (CONHP-1). The original engine of Icewind Dale II leaves such a creature below zero and alive; here it keeps a hit point for each level, as upstream intends.
+- A sound that Icewind Dale II has only as lettered takes is played as one of them (SOUNDTAKE-1).
+- An order for somebody who is not there is told of once, with the name (QUIETLOG-9).
+- A region that only tells something gets a line under the pointer, without a fill (REGIONLINE-1).

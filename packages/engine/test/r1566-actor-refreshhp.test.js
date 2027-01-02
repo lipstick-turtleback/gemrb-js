@@ -138,3 +138,39 @@ test("r1566: 3ed skips the maxLevelForHpRoll clamp (:2943–2944)", () => {
 	// bonus = GetHpAdjustment(40) = 80
 	assert.equal(a.Modified[IE.IE_MAXHITPOINTS], 130);
 });
+
+test("CONHP-1: the hit points of a wounded weakling stay where they are", () => {
+	const { a, hpSets } = mkActor({ third: true, con: 8 });
+	delete a.getHpAdjustment;
+	a.hasPlayerClass = () => true;
+	a.services.getConstitutionBonus = () => -1;
+	a.getXPLevel = () => 1;
+	a.Timers.lastConBonus = -1;
+	a.BaseStats[IE.IE_HITPOINTS] = 1;
+	for (let i = 0; i < 4; i++) {
+		a.Modified[IE.IE_MAXHITPOINTS] = 3;
+		a.refreshHP();
+	}
+	assert.deepEqual(hpSets, [], "upstream: 2, 1, 2, 1");
+	assert.equal(a.Timers.lastConBonus, -1);
+});
+
+test("CONHP-1: who is loaded unhurt has the maximum, also in a dual class and above the last level with a roll", () => {
+	for (const { level, dual } of [{ level: 20 }, { level: 9, dual: true }]) {
+		const { a } = mkActor();
+		a.hasPlayerClass = () => true;
+		a.BaseStats[IE.IE_HITPOINTS] = 50;
+		a.getXPLevel = () => level;
+		a.Timers.checkHP = 2;
+		if (dual) {
+			a.isDualClassed = () => true;
+			a.isDualSwap = () => false;
+			a.isDualInactive = () => false;
+			a.BaseStats[IE.IE_LEVEL] = 9;
+			a.BaseStats[IE.IE_LEVEL2] = 4;
+		}
+		const loaded = 50 + a.conHitPoints(false);
+		a.refreshHP();
+		assert.equal(loaded, a.Modified[IE.IE_MAXHITPOINTS]);
+	}
+});

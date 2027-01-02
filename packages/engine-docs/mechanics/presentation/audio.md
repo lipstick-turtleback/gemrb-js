@@ -447,6 +447,10 @@ commented. Both are pinned on the booted engine by `r2197-area-and-actor-service
 `Actor::PlayHitSound` (`Actor.cpp:4828–4942`) picks the sound by the type of the damage: `HIT_0n` with a letter for the armor, and
 `FIRE` for flames. Port deviation (rule 25; HITSOUND-1): no game ships `FIRE`, and the games say themselves what a hit sounds like.
 
+Port addition (rule 25; SOUNDTAKE-1): thirty lines of monsters in Icewind Dale II, those of gnolls, ettercaps, ghouls and
+dopplegangers among them, name a recording that the game has only as several takes, each with a letter more: `ETTER03` is `ETTER03A` and
+`ETTER03B`. The original engine and upstream play nothing. The port takes one of them at random (`soundTake`).
+
 - The Enhanced Editions have the column SOUND of `dmgtypes.2da` (IESDP, `dmgtypes.2da`). `HIT_01` to `HIT_04` go on to the letter of the
   armor as upstream does; any other name is played as it stands; `*`, or a sound that the game lacks, is silence.
 - Icewind Dale II has the list in its program, so its profile names the files. A blow is `H_`, the weapon (`BL` blunt, `PC` piercing, `SL`

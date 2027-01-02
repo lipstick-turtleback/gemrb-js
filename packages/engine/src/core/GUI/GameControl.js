@@ -2534,6 +2534,7 @@ export class GameControl extends View {
 	outlineInfoPoints() {
 		for (const ip of this.#tileMap()?.getInfoPoints?.() ?? []) {
 			ip.Highlight = false;
+			ip.lineOnly = false;
 			if (ip.visibleTrap?.(0)) {
 				ip.outlineColor =
 					this.overMe === ip && this.targetMode !== TargetMode.None
@@ -2543,11 +2544,14 @@ export class GameControl extends View {
 			} else if (
 				this.overMe === ip &&
 				this.targetMode === TargetMode.None &&
-				(ip.Type === 2 /* ST_TRIGGER */ || ip.Type === 3) /* ST_TRAVEL */
+				(ip.Type === 2 /* ST_TRIGGER */ || ip.Type === 3) /* ST_TRAVEL */ &&
+				(ip.answersClick?.() ?? true)
 			) {
 				// Owner-requested host affordance: ordinary clickable regions also get
 				// a hover outline; GemRB outlines detected traps here (GameControl.cpp:466–484).
+				// What only tells something can be as large as a room: a line around it, no color on it (REGIONLINE-1).
 				ip.Highlight = true;
+				ip.lineOnly = ip.Type === 2;
 				ip.outlineColor = this.#guiColor(GUIColors.HOVERDOOR, ip.outlineColor);
 			}
 		}

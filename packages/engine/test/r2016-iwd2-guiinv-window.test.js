@@ -100,6 +100,8 @@ function fakeControl(id) {
 
 function windowHarness({ controls = [], width = 640, height = 480 } = {}) {
 	const map = new Map(controls.map((id) => [id, fakeControl(id)]));
+	for (const control of map.values())
+		control.removeFromSuperview = () => window.removeSubview(control);
 	const removed = [];
 	const aliases = [];
 	const handlers = new Map();
@@ -332,8 +334,16 @@ test("InitInventoryWindow binds the ground, colour, paperdoll and portrait contr
 test("InitInventoryWindow removes the pack's info label and shrinks the window by 167", () => {
 	const h = harness();
 	const label = h.map.get(0x1000003f);
+	label.clearScriptingRefs = () => {
+		label.cleared = true;
+	};
 	initInventoryWindow(h.window, h.svc);
 	assert.deepEqual(h.removed, [label], ":98 Window.RemoveSubview(Label, True)");
+	assert.equal(
+		label.cleared,
+		true,
+		"it is deleted, so the next window gets its name (LABELGONE-1)",
+	);
 	assert.equal(h.frameSizes[0].w, 640, ":101–104 SetSize(width, height - 167)");
 	assert.equal(h.frameSizes[0].h, 480 - 167);
 	assert.deepEqual(h.placed, [[0x0c | 0x01, 1]], "placed again once it is smaller (IWD2CENTRE-1)");

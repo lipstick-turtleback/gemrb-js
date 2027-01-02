@@ -38,6 +38,7 @@ import {
 	setSprites,
 	setViewTooltip,
 } from "../../plugins/GUIScript/GUIScript.js";
+import { deleteControl } from "../GUIClasses.js";
 import { adjustWindowVisibility, getPlayerName } from "../GUICommon.js";
 import {
 	createTopWinLoader,
@@ -214,7 +215,7 @@ export function initInventoryWindow(window, svc) {
 	// shrinks the window so the baked-in background art cannot show through.
 	const infoLabel = window.getControl(0x1000003f);
 	if (infoLabel) {
-		window.removeSubview(infoLabel); // :98 Window.RemoveSubview(Label, True)
+		deleteControl(window, infoLabel, "iwd2/GUIINV"); // :98 Window.RemoveSubview(Label, True): it dies, and its name is free
 	} else {
 		Log(LogLevel.DEBUG, "iwd2/GUIINV", "InitInventoryWindow: no info label (0x1000003f) to remove");
 	}
