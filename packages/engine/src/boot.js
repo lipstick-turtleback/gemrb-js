@@ -427,7 +427,7 @@ import { saveDualClassProfs } from "./GUIScripts/LUProfsSelection.js";
 import * as MessageWindowGui from "./GUIScripts/MessageWindow.js";
 import * as PortraitWindowGui from "./GUIScripts/PortraitWindow.js";
 import * as Start2Gui from "./GUIScripts/Start2.js";
-import { corrects, gameProfile } from "./games/index.js";
+import { corrects, gameProfile, isPlainIcon } from "./games/index.js";
 import { Feat } from "./includes/ie_feats.js";
 import { getItemDict } from "./plugins/GUIScript/GUIScript.js";
 import {
@@ -1788,6 +1788,7 @@ export function createGameDataServices(cache, opts = {}) {
 		// SOAK-17 (r2288): the item loader read `services.loadSymbol`, but the bag never
 		// carried it, so IWD's zzweaps race rows silently resolved to nothing.
 		loadSymbol: opts.loadSymbol ?? null,
+		isPlainIcon: opts.isPlainIcon ?? null, // ICONRULE-1
 		// GameData is a ResourceManager upstream: Exists / GetResourceStream (VEF objects …)
 		exists: (ref, type) =>
 			cache.scheduler?.hasSync?.(ref, type) ?? Boolean(cache.scheduler?.getBytesSync?.(ref, type)),
@@ -3645,6 +3646,7 @@ export async function bootEngine({
 	const gameData = new GameData(
 		createGameDataServices(cache, {
 			tableAliases: gameProfile({ gameType }).tableAliases,
+			isPlainIcon: (ref) => isPlainIcon({ gameType }, ref),
 			hasFeature: hf,
 			// Store trigger text needs the TLK and the script runtime; both belong to this
 			// function, so the factory gets a thunk (GameData services have no runtime).

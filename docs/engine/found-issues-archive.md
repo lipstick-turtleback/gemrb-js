@@ -8,6 +8,19 @@ Findings fixed from 2026-12-22 on, newest first. The 850 older sections, back to
 `git show eb7337ec3:docs/engine/found-issues-archive.md`. An id in a comment that is not listed here is in that version.
 Do not use its ids again: new findings need new names.
 
+## 2027-01-02T09:00Z · The signs in the stone of Icewind Dale II's panel (owner request)
+
+| id         | sev | port location                                                                                                   | oracle cite           | finding                                                                                                                                                                             | status                                                                                |
+| ---------- | --- | --------------------------------------------------------------------------------------------------------------- | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| ICONRULE-1 | P4  | `finer-pictures` `drawing/window-art.js`, `game-profiles` `icon-outlines.js`, `core/GameData.js` `getAnySprite` | none: a port addition | The dark line of items in their slots also went around what is a part of the panel in Icewind Dale II, the formations and the signs of empty slots among them, so it looked cut out | fixed 2027-01-02, `icon-shadow.test.js`, `icon-outlines.test.js`, `iwd2-play.test.js` |
+
+## 2027-01-02T08:30Z · The main menu of Icewind Dale II (owner request)
+
+| id          | sev | port location                            | oracle cite                    | finding                                                                                                                                                                     | status                                       |
+| ----------- | --- | ---------------------------------------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| GAMEMODE-1  | P3  | `GUIScripts/iwd2/Start.js` `onLoad`      | `iwd2/Start.py:57`, `:106–158` | The main menu of Icewind Dale II offered IPX and TCP/IP as game modes, and nothing plays over a network. Upstream does the same                                             | fixed 2027-01-02, `r1969-iwd2-start.test.js` |
+| MENUTITLE-1 | P4  | `GUIScripts/iwd2/Start.js` `createTitle` | `iwd2/Start.py:53–56`          | The name of the engine in the main menu of Icewind Dale II was black with a white fringe, and its "s" looked like an 8: upstream prints a font of two layers without colors | fixed 2027-01-02, `r1969-iwd2-start.test.js` |
+
 ## 2027-01-02T08:00Z · The ends of the panel of Icewind Dale II (owner request)
 
 | id        | sev | port location                             | oracle cite        | finding                                                                                                                                                     | status                                                                                                |

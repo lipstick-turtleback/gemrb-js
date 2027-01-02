@@ -262,3 +262,31 @@ test("the soft shadow lies under the item, whose enlarged twin is made without i
 	assert.equal(drawn.length, 2, "for pictures of the plain game there is none");
 	undo();
 });
+
+test("ICONRULE-1: a part of the panel has no dark line, a thing in its slot has one", () => {
+	for (const shrunk of [false, true]) {
+		const { video, drawn, Button, sprite, shadows, iconScale } = stage({
+			iconScale: (_, w, h) => () => new Uint8Array(w * h * 16).fill(255),
+		});
+		const lined = [];
+		const line = (icon) => lined.push(icon);
+		const choice = { art: true };
+		const restore = installWindowArt(video, choice, () => {}, { Button, iconScale, shadows, line });
+		const [relief, thing] = [sprite(), sprite()];
+		const named = shrunk ? sprite() : relief;
+		if (shrunk) shadows.note(relief, named);
+		named.plain = true;
+		const count = (picture) => {
+			const slot = new Button(picture);
+			drawn.length = 0;
+			lined.length = 0;
+			slot.drawSelf(video);
+			return drawn.length + lined.length;
+		};
+		for (const art of [true, false]) {
+			choice.art = art;
+			assert.equal(count(thing) - count(relief), 1, `shrunk ${shrunk}, finer ${art}`);
+		}
+		restore();
+	}
+});

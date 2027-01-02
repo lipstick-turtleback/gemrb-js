@@ -6,10 +6,13 @@
 // corrections are data here, and the shared code asks for them by name, never for the game
 // (engine-docs mechanics/runtime/per-game-corrections.md; `npm run check:games`).
 
-import { profileFor } from "@gemrb-js/game-profiles";
+import { isPlainIcon as isPlainIn, profileFor } from "@gemrb-js/game-profiles";
 import { isBG2OrEE } from "../GUIScripts/GameCheck.js";
 
 export const gameProfile = (svc) => profileFor(svc?.gameType);
+
+/** Is this small picture a part of the panel in the running game, and no thing that lies on it (ICONRULE-1)? */
+export const isPlainIcon = (svc, resRef) => isPlainIn(gameProfile(svc), resRef);
 
 /** Does this game take the correction with that ledger id? */
 export const corrects = (svc, id) => gameProfile(svc).corrections.has(id);

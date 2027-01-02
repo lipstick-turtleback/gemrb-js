@@ -18,6 +18,7 @@ import { pstee } from "./pstee.js";
  * @property {boolean} [animationRates] use the game's movement INIs with its stock rate table
  * @property {ReadonlyArray<{resref: string, fontName: string, pxSize: number, lineHeight?: number}>} [extraFonts] fonts that fonts.2da does not list
  * @property {Readonly<Record<string, number>>} [faceSizes] TrueType face → its size in px, where fonts.2da's is wrong (TITLEFONT-1)
+ * @property {readonly string[]} [plainIcons] sets of icon-outlines.js that are a part of the panel here, without a dark line (ICONRULE-1)
  * @property {boolean} [smoothLetters] the game has picture fonts only: draw like letters in their places (OUTLINELETTERS-1)
  * @property {Record<string,number>} [dayParts] day and night token references
  * @property {boolean} [skillCaptions] take skill captions from skills.2da
@@ -120,6 +121,8 @@ import { pstee } from "./pstee.js";
 const NONE = Object.freeze({ corrections: new Set() });
 
 const PROFILES = Object.freeze({ bg2ee, bgee, iwdee, iwd2, pstee });
+
+export { ICON_SETS, isPlainIcon } from "./icon-outlines.js";
 
 /** @returns {GameProfile} the profile of the running game */
 export function profileFor(type) {

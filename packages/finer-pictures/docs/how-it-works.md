@@ -132,6 +132,20 @@ Paperdolls and icons always have a line; the switch is for the animated frames i
   made the shaft of a halberd visibly thinner. It follows the soft edge of the enlarged icon between the pixels: dark for one pixel of the game, then fading out over
   the next, 85% black. So it also covers the steps that an old [shadow](#soft-shadows) leaves beside thin things. Icons of at most 32 pixels, as spells are, have a thinner one.
   It belongs to the enlarged twin and goes when that goes; until the twin is there, the line follows the icon's own pixels.
+- **Which icons have a line** (owner request, ICONRULE-1). The question is whether the picture is a thing that lies in a slot, or a part of the panel with edges of its own:
+
+  | Kind                                                                             | BG1:EE, BG2:EE, IWD:EE | Icewind Dale II                       |
+  | -------------------------------------------------------------------------------- | ---------------------- | ------------------------------------- |
+  | Items and weapons, ammunition, what an item can do                               | line                   | line                                  |
+  | Spells and abilities                                                             | thin line              | thin line                             |
+  | Signs of empty slots (`STON…`): weapon, shield, bag, spell, song, ability, armor | line                   | none: a relief in the stone           |
+  | Formations (`FORM…`), dots of feats (`GUIPFC`)                                   | line                   | none: a relief in the stone           |
+  | Health bars (`GUIHITPT`), patches of color (`COLGRAD`), the clock (`CDIAL`)      | line                   | none: they fill a place made for them |
+  | Pictures on buttons (the action bar's own), anything larger than 80 pixels       | none                   | none                                  |
+
+  A new kind has a line until a game says otherwise. The sets are in `packages/game-profiles/src/icon-outlines.js`, and the
+  [profile](../../engine-docs/mechanics/runtime/per-game-corrections.md) of a game lists its own (`plainIcons`). The engine marks the pictures (`plain`), and the drawing here knows neither games nor names.
+
 - It hardly shows on the nearly black slots, and clearly on the parchment of the spell books.
 - `?iconlines=0` leaves both out, for pictures of the plain game (`npm run release:check`).
 

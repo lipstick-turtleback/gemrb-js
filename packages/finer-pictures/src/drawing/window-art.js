@@ -111,6 +111,8 @@ function watchIcons(video, Button, shadows) {
 	return {
 		has: (sprite) => icons.has(sprite),
 		isSingle: (sprite) => singles.has(sprite),
+		/** A part of the panel has its own edges; a dark line around it looks cut out (owner request, ICONRULE-1). */
+		isPlain: (sprite) => Boolean((shadows.originalOf(sprite) ?? sprite).plain),
 		wholeOf: (sprite) => wholes.get(sprite),
 		firstOf: (sprite) => seconds.get(sprite),
 		restore() {
@@ -202,7 +204,8 @@ export function installWindowArt(video, choice, arrived, parts) {
 		const twin = twinOf(parted?.clean ?? shown, icons.has(shown));
 		// At its own size a cut edge is hard, so the original stays until the twin is there, whose edge is soft.
 		if (parted && twin) blit.call(this, parted.soft, ...rest);
-		if (single && parts.line !== null) lineUnder(parted?.clean ?? shown, twin, ...rest);
+		if (single && parts.line !== null && !icons.isPlain(sprite))
+			lineUnder(parted?.clean ?? shown, twin, ...rest);
 		if (whole && twin) drawnWhole = sprite;
 		return blit.call(this, twin ?? sprite, ...rest);
 	};

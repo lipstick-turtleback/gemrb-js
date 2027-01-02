@@ -46,6 +46,8 @@ The shared code never asks for the game. It asks for the correction by its id, o
   there (`placeOnPlank`, PLANK-1). The middle of the letters is asked of the font: halfway between that of a capital and that of a small letter.
   `tools/chu-planks.mjs` measures the art of IWD:EE and writes the list.
 - `plainFonts`: the font a label gets in place of the one its file names (PLAINLABEL-1).
+- `plainIcons`: the sets of small pictures that are a part of the panel in this game (ICONRULE-1). The finer pictures draw no dark line around them;
+  the [table](../../../finer-pictures/docs/how-it-works.md#outlines-and-glow) has every kind and game.
 - `pageFont`: the font of a large box of text, and how large such a box is (PAGETEXT-1).
 - `labelShifts`: how far a label moves to the middle of its plate (LABELPLATE-1), and `itemPlate`: where the name of an item goes (ITEMNAME-1).
 - `skillRoom`: the frames that the art paints around the skills on the level-up page. A class without skills gets the text on its weapons there,

@@ -17,18 +17,15 @@ import {
 import { BitOp } from "@gemrb-js/formats/core/globals.js";
 import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
 import { ButtonFlags, ButtonState } from "../../core/GUI/Button.js";
 import { ControlAction } from "../../core/GUI/Control.js";
 import { GEM_KEY } from "../../core/GUI/EventMgr.js";
 import { viewAddAlias } from "../../core/GUI/GUIScriptInterface.js";
-import { ModalShadow, WindowAction } from "../../core/GUI/Window.js";
+import { LabelFlags } from "../../core/GUI/Label.js";
+import { ModalShadow } from "../../core/GUI/Window.js";
 import { ACT } from "../../core/Scriptable/PCStatStruct.js";
-import {
-	controlSetVarAssoc,
-	setAnimation,
-	viewSetBackground,
-} from "../../plugins/GUIScript/GUIScript.js";
-import { showChoice } from "../CharGenCommon.js";
+import { setAnimation, viewSetBackground } from "../../plugins/GUIScript/GUIScript.js";
 import { createButton, createWindowLabel } from "../GUIClasses.js";
 
 /** Start.py:12–13 — the quicksave, once the save list is scanned, and the menu. */
@@ -42,6 +39,17 @@ const ALIAS = "STARTWIN";
 /** Start.py:39, :41, :55 — the two runtime-created views' ids, verbatim. */
 const ANIM_BUTTON = 0xfff0001;
 const VERSION_LABEL = 0xfff0000;
+/** MENUTITLE-1: the copies behind the title, and its looks. */
+const OUTLINE_LABEL = 0xfff0010;
+const TITLE_Y = 8;
+const TITLE_COLOR = new Color(236, 200, 120, 255);
+const TITLE_OUTLINE = new Color(20, 16, 12, 255);
+const TITLE_EDGES = [
+	[-1, -1],
+	[1, -1],
+	[-1, 1],
+	[1, 1],
+];
 /** Start.py:46–53 — the authored control ids on GUICONN window 0. */
 const PROTOCOL_BUTTON = 0x00;
 const QUIT_GAME_BUTTON = 0x01;
@@ -51,7 +59,7 @@ const LOAD_GAME_BUTTON = 0x07;
 const OPTIONS_BUTTON = 0x08;
 const JOIN_GAME_BUTTON = 0x0b;
 /** Start.py:80–90 strrefs, verbatim. */
-const TEXT_PROTOCOL = [15413, 13967, 13968]; // index == "Last Protocol Used"
+const TEXT_SINGLE_PLAYER = 15413;
 const TEXT_NEW_GAME = 13963;
 const TEXT_LOAD_GAME = 13729;
 const TEXT_QUICK_LOAD = 33508;
@@ -85,6 +93,26 @@ function setStatus(control, state) {
 
 function setText(button, svc, ref) {
 	button?.setText?.(svc.getString?.(ref) ?? "");
+}
+
+/**
+ * The name and version over the menu (Start.py:53–56).
+ * Port deviation (owner request, rule 25; MENUTITLE-1): upstream prints REALMS2, a font of two layers, without colors, so the
+ * letters were black with a white fringe, and its small "s" looks like an 8. Here they are of STONEBIG, the font of
+ * the game's titles, in gold. It has no outline of its own, so four dark copies lie behind, readable by day and night.
+ */
+function createTitle(window, svc) {
+	const font = svc.getFont?.("STONEBIG") ?? null;
+	const text = svc.GEMRB_VERSION ?? ""; // GemRB.Version upstream (FA-44)
+	const align = IE_FONT_SINGLE_LINE | IE_FONT_ALIGN_CENTER;
+	const print = (id, dx, dy, color) => {
+		const label = createWindowLabel(window, id, dx, TITLE_Y + dy, 800, 30, font, text, align);
+		label.setFlags(LabelFlags.UseColor, BitOp.OR);
+		label.setColors(color, TITLE_OUTLINE);
+	};
+	print(VERSION_LABEL, 0, 0, TITLE_COLOR); // a later label lies behind an earlier one
+	for (const [i, [dx, dy]] of TITLE_EDGES.entries())
+		print(OUTLINE_LABEL + i, dx, dy, TITLE_OUTLINE);
 }
 
 /**
@@ -134,24 +162,14 @@ export function onLoad(svc) {
 	const optionsButton = startWindow.getControl(OPTIONS_BUTTON);
 	const quitGameButton = startWindow.getControl(QUIT_GAME_BUTTON);
 
-	// :53–56 — the version label, real BAM font "REALMS2" (bg2's START uses "REALMS").
-	let versionLabel = startWindow.getControl(VERSION_LABEL);
-	if (!versionLabel) {
-		versionLabel = createWindowLabel(
-			startWindow,
-			VERSION_LABEL,
-			0,
-			0,
-			800,
-			30,
-			svc.getFont?.("REALMS2") ?? null,
-			svc.GEMRB_VERSION ?? "", // GemRB.Version upstream (FA-44)
-			IE_FONT_SINGLE_LINE | IE_FONT_ALIGN_CENTER,
-		);
-	}
-	versionLabel?.setText?.(svc.GEMRB_VERSION ?? ""); // :56 — GemRB.Version upstream (FA-44)
+	// :53–56 — the version label.
+	if (!startWindow.getControl(VERSION_LABEL)) createTitle(startWindow, svc);
 
-	setStatus(protocolButton, ButtonState.ENABLED); // :57
+	// Port deviation (owner request, rule 25; GAMEMODE-1): upstream opens a window with IPX and TCP/IP here (:57, :95,
+	// :106–158), and nothing plays over a network. The mode is always Single Player, and the button is out of use.
+	svc.setVar("Last Protocol Used", 0);
+	setStatus(protocolButton, ButtonState.DISABLED);
+	setText(protocolButton, svc, TEXT_SINGLE_PLAYER);
 	setStatus(newGameButton, ButtonState.ENABLED);
 	setStatus(loadGameButton, ButtonState.ENABLED);
 
@@ -172,8 +190,6 @@ export function onLoad(svc) {
 	setStatus(optionsButton, ButtonState.ENABLED);
 	setStatus(quitGameButton, ButtonState.ENABLED);
 
-	// :78–84 — the protocol button names the last-used connection type.
-	refreshProtocol(startWindow, svc);
 	setText(newGameButton, svc, TEXT_NEW_GAME); // :85–90
 	setText(loadGameButton, svc, TEXT_LOAD_GAME);
 	setText(quickLoadButton, svc, TEXT_QUICK_LOAD);
@@ -186,83 +202,13 @@ export function onLoad(svc) {
 
 	newGameButton?.setAction?.(ControlAction.Click, () => newGamePress(svc)); // :93
 	quitGameButton?.setAction?.(ControlAction.Click, () => quitPress(svc)); // :94
-	protocolButton?.setAction?.(ControlAction.Click, () => protocolPress(svc)); // :95
 	optionsButton?.setAction?.(ControlAction.Click, () => optionsPress(svc)); // :96
 	loadGameButton?.setAction?.(ControlAction.Click, () => loadPress(svc)); // :97
 	quickLoadButton?.setAction?.(ControlAction.Click, () => quickLoadPress(svc)); // :98
 
 	startWindow.focus?.(); // :99
 	svc.loadMusicPL?.("Theme.mus"); // :100 — one argument upstream, no flag
-	// :102 — OnFocus(RefreshProtocol): the window-level GainedFocus action.
-	startWindow.setEventHandler?.(WindowAction.GainedFocus, (win) => refreshProtocol(win, svc));
 	return startWindow;
-}
-
-/**
- * RefreshProtocol (iwd2/Start.py:147–158) — rename the protocol button from the
- * "Last Protocol Used" variable.
- * @param {object} window the start menu
- * @param {object} svc the GUI-script facade
- */
-export function refreshProtocol(window, svc) {
-	const protocolButton = window?.getControl?.(PROTOCOL_BUTTON);
-	if (!protocolButton) {
-		Log(LogLevel.ERROR, "iwd2/Start", "the start window has no protocol button");
-		return;
-	}
-	const last = svc.getVar("Last Protocol Used") ?? 0;
-	// :151–156 — 0 single player, 1 IPX, 2 TCP/IP; anything else leaves the label as it is.
-	if (last >= 0 && last < TEXT_PROTOCOL.length) {
-		protocolButton.setText?.(svc.getString?.(TEXT_PROTOCOL[last]) ?? "");
-	}
-}
-
-/**
- * ProtocolPress (iwd2/Start.py:106–145) — the connection-type dialog. The port has no
- * multiplayer transport, so the window is built faithfully and the two network radios
- * only record the variable; upstream's own comment already disables the unused buttons.
- * @param {object} svc the GUI-script facade
- */
-export function protocolPress(svc) {
-	const window = svc.loadWindow?.(1, WINDOW_PACK);
-	if (!window) {
-		Log(LogLevel.ERROR, "iwd2/Start", "{} window 1 (protocol) is unavailable", WINDOW_PACK);
-		return null;
-	}
-	// :109–118 — three authored buttons are unused: disabled and image-less.
-	for (const id of [2, 3, 9]) {
-		const button = window.getControl(id);
-		setStatus(button, ButtonState.DISABLED);
-		button?.setFlags?.(ButtonFlags.NO_IMAGE, BitOp.OR);
-	}
-	const singlePlayerButton = window.getControl(10); // :120–122
-	singlePlayerButton?.setFlags?.(ButtonFlags.RADIOBUTTON, BitOp.OR);
-	setText(singlePlayerButton, svc, TEXT_PROTOCOL[0]);
-	const ipxButton = window.getControl(0); // :124–126
-	ipxButton?.setFlags?.(ButtonFlags.RADIOBUTTON, BitOp.OR);
-	setText(ipxButton, svc, TEXT_PROTOCOL[1]);
-	const tcpButton = window.getControl(1); // :128–130
-	tcpButton?.setFlags?.(ButtonFlags.RADIOBUTTON, BitOp.OR);
-	setText(tcpButton, svc, TEXT_PROTOCOL[2]);
-	// :132–134 — the radios are the variable (0/1/2), refreshed on the way back.
-	const gs = svc.gs ?? svc;
-	const mode = svc.getVar?.("Last Protocol Used") ?? 0;
-	for (const [button, value] of [
-		[singlePlayerButton, 0],
-		[ipxButton, 1],
-		[tcpButton, 2],
-	]) {
-		if (button) controlSetVarAssoc(gs, button, "Last Protocol Used", value);
-	}
-	showChoice(window, "Last Protocol Used", mode);
-	const textArea = window.getControl(7); // :136–137
-	textArea?.setText?.(svc.getString?.(11316) ?? "");
-	const doneButton = window.getControl(6); // :139–142
-	setText(doneButton, svc, 11973);
-	doneButton?.setAction?.(ControlAction.Click, () => window.close());
-	doneButton?.setHotKey?.(GEM_KEY.ESCAPE, 0, false);
-	window.focus?.(); // :144
-	return window;
 }
 
 /** LoadPress (iwd2/Start.py:160–162). */

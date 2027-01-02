@@ -410,6 +410,18 @@ archer of the ready-made party showed it: her bow was in the second set of the i
 Owner request. The game ships its panel twice: `GUIW08` is 800 pixels wide, and `GUIW10` is the same with an ornament of 112 pixels at each end, for a
 screen of 1024. On a wider screen the ornaments only hide the world, so the port takes `GUIW08` at every size. No picture is cut: the narrow windows are the game's own, with finished edges.
 
+## 2027-01-02 · The main menu of Icewind Dale II (GAMEMODE-1, MENUTITLE-1)
+
+Owner request. Game Mode always says Single Player and is out of use, like Join Game: the port has no network play, and the window of protocols only kept a
+variable that nothing reads. That window is gone from the code. The name of the engine is gold with a dark outline, in `STONEBIG`. `REALMS2`, upstream's choice, was tried in
+color too, but its small "s" looks like an 8.
+
+## 2027-01-02 · Which icons have a dark line (ICONRULE-1)
+
+Owner request. A thing that lies in a slot has a line: items, weapons, spells, abilities. A part of the panel has edges of its own and looks cut out with one. The owner looked at BG1:EE, BG2:EE and
+IWD:EE and keeps the line on everything there. In Icewind Dale II six sets have none: signs of empty slots, formations, dots of feats, health bars, patches of color and the clock. The sets have one home,
+`icon-outlines.js` of the game profiles; the table of kinds and games is in `finer-pictures/docs/how-it-works.md`.
+
 ## 2027-01-02 · Visiting every area of Icewind Dale II
 
 Every area was entered with a party, its scripts ran, and what the log and the pictures said was looked into.
