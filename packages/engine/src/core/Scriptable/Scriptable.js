@@ -31,6 +31,7 @@ import {
 import { ieStrRef, ieVarsMap, makeVariable } from "@gemrb-js/formats/core/ie_types.js";
 import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import { error, log, logData } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { PluginMgr } from "@gemrb-js/formats/core/PluginMgr.js";
 import { Point, Region, SearchmapPoint } from "@gemrb-js/formats/core/Region.js";
 import {
 	defaultQueue,
@@ -285,10 +286,11 @@ export class StoredObjects {
 
 // global ID counter (Scriptable.cpp:29) — starts at 10000
 let globalActorCounter = 10000;
-/** Reset the global counter (test seam). */
+/** The next game counts anew, as a new process does upstream: who acts in which tick goes by the number (NEXTGAME-2). */
 export function resetGlobalActorCounter() {
 	globalActorCounter = 10000;
 }
+PluginMgr.Get().registerCleanup(resetGlobalActorCounter);
 
 /** Scriptable (Scriptable.h:240–420). */
 /** Rule-21 bound for ProcessActions' unbounded upstream loop (w10 SCR-8). */

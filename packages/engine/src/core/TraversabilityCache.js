@@ -185,6 +185,7 @@ class CachedActorsState {
 	}
 }
 
+// Lists of one update, kept to be used again. They are emptied after it: a character in them would hold its whole game.
 const actorsRemoved = [];
 const actorsUpdated = [];
 const actorsNew = new CachedActorsState();
@@ -280,6 +281,7 @@ export class TraversabilityCache {
 		for (let index = actorsRemoved.length - 1; index >= 0; index--)
 			cached.erase(actorsRemoved[index]);
 		cached.emplaceBack(actorsNew);
+		actorsNew.clear();
 		return true;
 	}
 

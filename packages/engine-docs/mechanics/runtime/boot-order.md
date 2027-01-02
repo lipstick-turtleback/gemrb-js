@@ -349,6 +349,8 @@ process exit, so the port has to reproduce both halves — and the one that matt
   thing registers a function with `PluginMgr.registerCleanup`, and `destroyInterface()` runs them (NEXTGAME-1). So go the missing `xpbonus.2da` and
   `difflvls.2da` (`GameData.cpp:1007–1042`), the silent areas (`Map.cpp:2222`), the colours of sparks (`Particles.cpp:32–54`), the special items, the store at the right, the stream of the INI trigger
   (`Triggers.cpp:4775–4788`) and the spell lists of IWD2 (`CREImporter.cpp:2797`).
+- **The characters are numbered anew** (`Scriptable.cpp:29`), and the tables of their rules are empty: a boot writes only the rows that its game has (NEXTGAME-2).
+  `tests/integration/one-game-after-another.test.js` plays four games twice in one process. Both times must be equal, and no closed game may stay in memory.
 - **`eng.dispose()` is the host-facing teardown** (idempotent): cache `dispose()` → `activeResourceCache
 = null` → `destroyInterface()`. Measured on the fixed tree: 172.2 MB heap + 242.4 MB AB booted for a
   campaign + 3 areas → **41.2 MB / 0.2 MB after `dispose()` and dropping the handle**, against a 37.0/0.1

@@ -251,7 +251,7 @@ test("a feat index outside 0–255 wraps to its low byte, because the enum is ui
 });
 
 test("dumpMaxValues logs every stat through the injected symbol table (Actor.cpp:5029–5038, #if 0)", () => {
-	// The field is `maximumValues` (MAXIMUM_VALUES, Actor.js:1024) — `maximum_values` is the
+	// The field is `maximumValues` (MAXIMUM_VALUES, Actor.js:1034) — `maximum_values` is the
 	// spelling of the dead `#if 0` body and exists nowhere in the port (W19-S3-03).
 	const a = new Actor({
 		loadSymbol: (table) => (table === "stats" ? { getValue: (i) => `stat${i}` } : null),

@@ -41,6 +41,7 @@ import {
 	randomOrientation,
 	reduceToHalf,
 } from "@gemrb-js/formats/core/Orientation.js";
+import { PluginMgr } from "@gemrb-js/formats/core/PluginMgr.js";
 import { Point, Region, SearchmapPoint, Size } from "@gemrb-js/formats/core/Region.js";
 import { Color, ColorBlack } from "@gemrb-js/formats/core/RGBAColor.js";
 import { roll as coreRoll, RAND } from "@gemrb-js/formats/core/RNG.js";
@@ -870,6 +871,15 @@ export const raceID2Name = {};
 // IWD2HitTable/BABClassMap (Actor.cpp:80–81), filled for 3ed games only (Actor.cpp:1908–1963).
 export const iwd2HitTable = new Map(); // ResRef -> [{ level, bab, apr }]
 export const babClassMap = {}; // classis (not id!) -> BAB table ResRef
+// Port addition (NEXTGAME-2): a boot only writes the rows its game has, so these start empty for each game.
+PluginMgr.Get().registerCleanup(() => {
+	for (const list of [featStats, featMax, csound]) list.fill(0);
+	for (let i = 0; i < vcMap.length; i++) vcMap[i] = i;
+	skillStatsTable.length = 0;
+	for (const map of [stat2SkillMap, raceID2Name, babClassMap])
+		for (const key of Object.keys(map)) delete map[key];
+	iwd2HitTable.clear();
+});
 
 // GetIWD2BoonBonus (Actor.cpp:5231–5245): iwd2 cleric kits casting a boon innate
 // (SPIN263–SPIN271) get +1 caster level.

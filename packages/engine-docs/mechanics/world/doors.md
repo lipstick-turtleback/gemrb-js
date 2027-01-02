@@ -446,7 +446,7 @@ CanDetectTrap()`, plus the unconditional `SetDisarmingTrap(globalID)`
   ported as `thieving.js tryDisarm` (`mechanics/characters/thieving.md`: strict `skill+roll >
 TrapRemovalDifficulty` after BG2 halving; success → `TRIGGER_DISARMED` 0x56
   - `Trapped=0` + DisarmDone under `DS_CONSOLE|DS_AREA` + XP +
-    reset-target-mode; failure → DisarmFail + `TRIGGER.disarmfailed` 0x5f (`core/Scriptable/Scriptable.js:196`,
+    reset-target-mode; failure → DisarmFail + `TRIGGER.disarmfailed` 0x5f (`core/Scriptable/Scriptable.js:197`,
     queued at `Highlightable.js:408`) and
     the trap **springs** via `TriggerTrap` (`Highlightable.cpp:314`), spending a
     non-reset trap (`Trapped=0`, `:68–69`) and appending entered 0x4c +

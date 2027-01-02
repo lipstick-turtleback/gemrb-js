@@ -543,3 +543,11 @@ Pictures of windows (`PVRZ`) are still unpacked on the page: 14 ms for the large
 - **They register with `PluginMgr`,** as `PLUGIN_CLEANUP` does in C++, and not in a second list. `xpBonusIgnore` and its like keep upstream's law within one game.
 - **The window scripts keep their variables:** each stands for a global of the Python module of the same name, which is set when its window opens. To gather them would
   move the port away from what it is compared with, and change nothing for the player.
+
+## 2027-01-02 — One game after another, measured
+
+- **Reading the variables was not enough.** The round before looked at each `let` and overlooked what a `const` holds. So the games themselves are compared now: four of them
+  play 300 ticks of a prepared moment, twice in one process, and position, statistics, belongings and the log must be equal. It found the numbering of the
+  characters (NEXTGAME-2).
+- **The same test asks the collector for each closed game.** One list for reuse held Icewind Dale II (CLOSEDHELD-1). Lists that are kept to save memory are emptied after use,
+  not before it.

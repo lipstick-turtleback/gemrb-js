@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// What is remembered of one game's files is forgotten before the next game (NEXTGAME-1).
+// What is remembered of one game's files is forgotten before the next game (NEXTGAME-1, NEXTGAME-2).
 import assert from "node:assert/strict";
 import test from "node:test";
 import { GameData } from "../src/core/GameData.js";
 import { destroyInterface } from "../src/core/Interface.js";
 import { Particles } from "../src/core/Particles.js";
+import { csound, featMax, iwd2HitTable, raceID2Name, vcMap } from "../src/core/Scriptable/Actor.js";
+import { Scriptable } from "../src/core/Scriptable/Scriptable.js";
 import { getRighthandStore, loadRighthandStore } from "../src/plugins/GUIScript/GUIScript.js";
 
 const table = (rows) => ({
@@ -58,5 +60,23 @@ test("the colours of sparks are read anew", () => {
 	destroyInterface();
 	new Particles(1, { loadTable });
 	assert.equal(read, 2);
+	destroyInterface();
+});
+
+test("characters are numbered anew, and the tables of their rules are empty", () => {
+	destroyInterface();
+	const first = new Scriptable(0).globalID;
+	assert.equal(new Scriptable(0).globalID, first + 1);
+	csound[3] = "x";
+	vcMap[5] = 9;
+	featMax[2] = 5;
+	raceID2Name[1] = "HUMAN";
+	iwd2HitTable.set("BAATNFGT", []);
+	destroyInterface();
+	assert.equal(new Scriptable(0).globalID, first);
+	assert.deepEqual(
+		[csound[3], vcMap[5], featMax[2], raceID2Name[1], iwd2HitTable.size],
+		[0, 5, 0, undefined, 0],
+	);
 	destroyInterface();
 });

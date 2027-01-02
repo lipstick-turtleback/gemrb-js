@@ -91,7 +91,7 @@ first row every time (AVT-1).
   or `rmax > 0xffff`. Ported (`mergeBloodColors`).
 - **walksnd.2da**: walk sound resref only — not animation geometry. The merge is
   ported (`mergeWalkSounds`, `Avatars.js:292`, called at `:183`); it fills
-  `walkSound`/`walkSoundCount`, which `playWalkSound` reads (`Actor.js:9403–9447`,
+  `walkSound`/`walkSoundCount`, which `playWalkSound` reads (`Actor.js:9413–9457`,
   `Actor.cpp:4720–4753`); [the walk-sound test](../../test/presentation/avatar-selection.walksnd.test.js)
   pins the merge's span, `*`, ieByte and refusal laws.
 - **stances.2da** (`:157–181`): row name = animID (exact match only), col0
@@ -181,7 +181,7 @@ switch statement for statement in `core/CharAnimations.js:addVHRSuffix`
 arms are live: `ATTACK*` indexes `Slash/Back/JabPrefix[WeaponType]`
 (`:2265–2277`, `CharAnimations.cpp:1925–1939`) and `SHOOT` indexes
 `RangedPrefix[RangedType]` (`:2331–2334`, `CharAnimations.cpp:2005–2008`), fed
-by the weapon `SetUsedWeapon`/`SetUsedShield` installed (`Actor.js:10517–10547`,
+by the weapon `SetUsedWeapon`/`SetUsedShield` installed (`Actor.js:10527–10557`,
 `Actor.cpp:10113–10169`). `READY` takes the two-handed `g13`:27 branch when
 `WeaponType` is `IE_ANI_WEAPON_2H` (`:2183–2192`,
 `CharAnimations.cpp:1994–2004`), and `HEAD_TURN` tosses upstream's coin

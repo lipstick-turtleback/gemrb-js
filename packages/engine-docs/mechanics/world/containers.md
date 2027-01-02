@@ -166,7 +166,7 @@ writer would rename and re-index it).
 STR bonus via `GetStrengthBonus(2, IE_STR, IE_STREXTRA)` (`mechanics/characters/stat-modifiers.md`),
 `LuckyRoll(1, 10, bonus, 0)`, fail iff `roll < LockDifficulty ||
 LockDifficulty == 100`; fail → `ContBashFail` display (FT_ANY, `GUIColors::XPCHANGE`, `Highlightable.cpp:160`),
-nothing else; success → `TRIGGER.unlocked` (0x57, `core/Scriptable/Scriptable.js:192`) queued **on the container**
+nothing else; success → `TRIGGER.unlocked` (0x57, `core/Scriptable/Scriptable.js:193`) queued **on the container**
 (unqualified `AddTrigger` lands on `this`, `:165`), `CONT_LOCKED` cleared
 (`SetContainerLocked(false)`, `Container.cpp:83–90`), the `ContBashDone` display (`FT_ANY`, no
 colour, `Container.cpp:144`),

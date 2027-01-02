@@ -3965,7 +3965,7 @@ const newMembers = () => ({
 	 * because `new Control()` here would need GUI/Control.js at module-evaluation time
 	 * across the Interface.js ↔ GUI/Control.js cycle (Control.js imports this module for
 	 * Interface::SetTimer) — the same reason Scriptable.js keeps such cross-module pieces
-	 * local (Scriptable.js:210).
+	 * local (Scriptable.js:211).
 	 */
 	itemDragDummy: null,
 	// Interface::QuitFlag / nextScript (Interface.h:346, :367). boot's loop consumes these through
