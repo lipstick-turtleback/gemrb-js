@@ -85,8 +85,9 @@ export class MUSImporter extends MusicMgr {
 		this.plPos = 0; // :66
 		this.plName = ""; // :67
 		if (isStar(name)) return false; // :68–70
-		// Port addition (QUIETLOG-1): what the SONGLIST.2DA of the Enhanced Editions names where there is no song.
-		if (/^missing(\.mus)?$/i.test(name)) {
+		// Port addition (QUIETLOG-1): what the SONGLIST.2DA of the Enhanced Editions names where there is no song,
+		// and the row BLANK of the MUSIC.2DA of Icewind Dale II, whose file was never shipped.
+		if (/^(missing|mx0000)(\.mus)?$/i.test(name)) {
 			Log(LogLevel.MESSAGE, "MUSImporter", "No song here");
 			return false;
 		}

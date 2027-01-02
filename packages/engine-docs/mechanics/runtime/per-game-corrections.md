@@ -23,14 +23,14 @@ A correction that holds for every game belongs to none of them: it is written in
 
 `games/index.js` picks the profile by the type of the running game. Games without a profile keep the upstream layout.
 
-| File       | Content                                                                                                                            |
-| ---------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `ee.js`    | what follows from the controls of a page and so holds for every Enhanced Edition, and helpers for the others                       |
-| `bg2ee.js` | the measured places of BG2:EE                                                                                                      |
-| `bgee.js`  | the measured places of BG1:EE, and its numbers of texts                                                                            |
-| `iwdee.js` | independent portraits, book grids, dialog insets, options and string numbers for IWD:EE                                            |
-| `iwd2.js`  | the script heading, missing scroll bar images, the smooth letters of its picture fonts, the margin of its texts and its action bar |
-| `pstee.js` | the fonts and rule corrections that Planescape: Torment EE shares; its windows are PST's own                                       |
+| File       | Content                                                                                                                                                     |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ee.js`    | what follows from the controls of a page and so holds for every Enhanced Edition, and helpers for the others                                                |
+| `bg2ee.js` | the measured places of BG2:EE                                                                                                                               |
+| `bgee.js`  | the measured places of BG1:EE, and its numbers of texts                                                                                                     |
+| `iwdee.js` | independent portraits, book grids, dialog insets, options and string numbers for IWD:EE                                                                     |
+| `iwd2.js`  | the script heading, missing scroll bar images, the smooth letters of its picture fonts, the margin of its texts, its action bar and the labels of its shops |
+| `pstee.js` | the fonts and rule corrections that Planescape: Torment EE shares; its windows are PST's own                                                                |
 
 The [IWD2 review](../../../../docs/engine/archive/audits/audit-iwd2-window-content-2026-12-27.md) identified two exceptions.
 CHUImporter.cpp:305–309 uses the supplied font. Only GUIREC 11 control 0x0fffffff substitutes NORMAL for GBTNSTD.

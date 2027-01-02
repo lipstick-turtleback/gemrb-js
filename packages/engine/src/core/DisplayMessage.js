@@ -199,6 +199,9 @@ export class StrRefs {
 	}
 }
 
+/** The least brightness of a name in the log, of 255 (NAMEDARK-1). */
+const NAME_LIGHT = 120;
+
 /** DisplayMessage (DisplayMessage.h:65). */
 export class DisplayMessage {
 	/** The missing-`getDictionary` report fires once per instance, not once per roll. */
@@ -290,11 +293,15 @@ export class DisplayMessage {
 					// cache. Writing through the shared entry brightened it for every later
 					// user of that major color (r1855).
 					const c = new Color(pal16[4].r, pal16[4].g, pal16[4].b, pal16[4].a);
-					// work around too-dark results (dark horizons cmleat4).
-					if (c.r + c.g + c.b < 75) {
-						c.r = 75;
-						c.g = 75;
-						c.b = 75;
+					// Port deviation (rule 25; NAMEDARK-1): upstream lifts only what is nearly black, to a grey of 75 that
+					// cannot be read on the black of the log. Here every name keeps its tint and gets light enough.
+					const light = 0.3 * c.r + 0.59 * c.g + 0.11 * c.b;
+					if (light < NAME_LIGHT) {
+						const lift = (part) =>
+							Math.round(part + ((255 - part) * (NAME_LIGHT - light)) / (255 - light));
+						c.r = lift(c.r);
+						c.g = lift(c.g);
+						c.b = lift(c.b);
 					}
 					speaker_color = c;
 				}

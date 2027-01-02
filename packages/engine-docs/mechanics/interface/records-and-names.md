@@ -141,7 +141,7 @@ own font and pictures. Port deviations (rule 25), all in the script of the windo
 - **The page for portraits of one's own**, in character creation and in the game: where there is no portrait to list, the
   explanations fill their boxes in the size of the message log. Beside a list they stay small (PORTTEXT-1). In the game the
   page shows the portrait in use until another is picked; upstream leaves its frames empty (PORTNOW-1).
-- **A row of a store list** is centred on its icon; the file puts the text at the top (STOREROW-1).
+- **A row of a store list** is centred on its icon; the file puts the text at the top (STOREROW-1, and STOREROW-2 for Icewind Dale II).
 - **The two weights on a shop's backpack** are centred in its painted panel, which is smaller than the button (STOREPACK-1).
 - **Item and cure descriptions in a shop** keep 10 px from the parchment's border at the sides and 12 px at the top (STOREPARCH-1).
 - **A spell's title** is centred on the whole plate. The file has two labels there and only the left

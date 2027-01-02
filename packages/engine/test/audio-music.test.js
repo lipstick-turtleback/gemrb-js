@@ -301,6 +301,7 @@ test("missing playlist or star names fail OpenPlaylist (:68–76, :202)", () => 
 	const { importer } = importerStub();
 	assert.equal(importer.openPlaylist("nope.mus"), false);
 	assert.equal(importer.openPlaylist("*"), false, ":68 IsStar");
+	assert.equal(importer.openPlaylist("MX0000.mus"), false, "the blank row of IWD2");
 	assert.equal(importer.switchPlayList("nope.mus", true), -1, ":202 error");
 });
 

@@ -67,13 +67,14 @@ import { createButtonLabel, ITM_ACTIONS, setEncumbranceLabels } from "./Inventor
 import { insetParchment } from "./StatDetails.js";
 
 /**
- * A list row's name label. Port deviation (rule 25; STOREROW-1): the Enhanced Editions author
+ * A list row's name label. Port deviation (rule 25; STOREROW-1): the Enhanced Editions and IWD2 author
  * these labels level with the row's icon but with the text at the top (alignment 16), so a
  * one-line name sat above the middle of its picture. The text is centred on the row.
  */
 export function rowName(svc, win, id) {
 	const label = win.getControl(id);
-	if (label && isAnyEE(svc)) label.setAlignment(IE_FONT_ALIGN_LEFT | IE_FONT_ALIGN_MIDDLE);
+	if (label && (isAnyEE(svc) || corrects(svc, "STOREROW-1")))
+		label.setAlignment(IE_FONT_ALIGN_LEFT | IE_FONT_ALIGN_MIDDLE);
 	return label;
 }
 
@@ -245,14 +246,17 @@ export function infoWindow(svc, entry, item) {
 	const identified = Boolean(entry.Flags & IE_INV_ITEM.IDENTIFIED);
 	const pst = isPST(svc);
 	// :1528–1536 — which label carries the name differs per family
-	const [nameId, fakeId] = hasBG2Pages(svc)
-		? [0x10000000, 0x10000007]
-		: pst
-			? [0x0fffffff, 0x10000000]
-			: [0x10000007, 0x10000000];
+	// Port deviation (rule 25; STORENAME-1): in IWD2 the second label is red and says that an item is not identified.
+	const names = corrects(svc, "STORENAME-1");
+	const [nameId, fakeId] =
+		hasBG2Pages(svc) || names
+			? [0x10000000, 0x10000007]
+			: pst
+				? [0x0fffffff, 0x10000000]
+				: [0x10000007, 0x10000000];
 	// :1538–1542 — Window.AliasControls: the text area, Done and description-icon ids
 	const alias = pst ? { INFTA: 4, INFBTN: 3, INFIMG: 6 } : { INFTA: 5, INFBTN: 4, INFIMG: 7 };
-	win.getControl(fakeId)?.setText(""); // :1544–1545 fake label
+	win.getControl(fakeId)?.setText(names && !identified ? svc.getString(17108) : ""); // :1544–1545 fake label
 	// :1547–1555 — the description bam, only in BG1, BG2/EE and PST
 	if (isBG1(svc) || hasBG2Pages(svc) || pst) {
 		const button = win.getControl(alias.INFIMG);

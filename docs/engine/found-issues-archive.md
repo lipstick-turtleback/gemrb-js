@@ -8,6 +8,22 @@ Findings fixed from 2026-12-22 on, newest first. The 850 older sections, back to
 `git show eb7337ec3:docs/engine/found-issues-archive.md`. An id in a comment that is not listed here is in that version.
 Do not use its ids again: new findings need new names.
 
+## 2027-01-02T23:58Z · The docks of Targos, house by house
+
+Found by playing Icewind Dale II from the ship to the gate of the town: every house of the docks, the tunnel, Magdar, Reig and the shop.
+
+| id          | sev | port location                                                                        | oracle cite                           | finding                                                                                                                                                                 | status                                                         |
+| ----------- | --- | ------------------------------------------------------------------------------------ | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| FOGTEETH-1  | P2  | `core/FogRenderer.js` `drawFogCellVertices`                                          | `core/FogRenderer.cpp:191–232`        | The straight edge of what the party sees was a row of teeth, one for each cell. All games; upstream's own fault: it means to halve the middle of a cell and never does. | fixed 2027-01-02, `fog-vertices.test.js`, live                 |
+| NAMEDARK-1  | P3  | `core/DisplayMessage.js`                                                             | `core/DisplayMessage.cpp:23–28`       | The names of dark-clothed speakers could not be read on the black of the log.                                                                                           | fixed 2027-01-02, `r1855-displaymessage-speaker-color.test.js` |
+| RAGETEXT-1  | P3  | `core/Scriptable/Actor.js` `panic`                                                   | `core/Scriptable/Actor.cpp:4078–4129` | "Morale Failure: Berserk" filled the log, a line at every check, while a creature raged.                                                                                | fixed 2027-01-02, `batch215-morale.test.js`                    |
+| STORENAME-1 | P3  | `GUIScripts/GUISTORE.js`; `game-profiles/src/iwd2.js`                                | `GUIScripts/GUISTORE.py`              | In IWD2's shops the name of an item was drawn in red, in the place that says "NOT IDENTIFIED".                                                                          | fixed 2027-01-02, `r1755-s6-05-store-info-window.test.js`      |
+| STOREROW-2  | P4  | `GUIScripts/GUISTORE.js` `rowName`                                                   | n/a (window files)                    | The names in the lists of IWD2's shops stood above the middle of their icons, as in the Enhanced Editions before STOREROW-1.                                            | fixed 2027-01-02, live                                         |
+| QUIETLOG-3  | P4  | `core/GameData.js`, `core/Scriptable/Actor.js`, `plugins/MUSImporter/MUSImporter.js` | n/a (log)                             | Warnings for what IWD2 has on purpose left out: the sound table of a creature, `itemanim`, `xpbonus` and the song of silence, MX0000.                                   | fixed 2027-01-02, `audio-music.test.js`                        |
+
+Looked at and right: the goblins of Targos hardly hurt anybody because their files give them a luck of −3 at the docks and −1 or −2 in the
+town (`10GOB*`, `11GOB*`, `12GOB*`); no other creature but a handful has any.
+
 ## 2027-01-02T23:55Z · The book, the bag and the action bar of Icewind Dale II
 
 Found by using every button of the spell book, and by giving items away and wearing them at the docks of Targos.

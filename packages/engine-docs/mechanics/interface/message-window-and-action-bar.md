@@ -153,6 +153,11 @@ from a full BG2EE install, which ships the `GUIW10` art.
 Enhanced Editions took suffix `9`, the art of the wide packs, and the frame was cut at the right edge
 (MWIN-ART-1). An unnamed pack is now logged as an error.
 
+## The colour of a name (port deviation)
+
+The name of a speaker has the colour of the clothes. Upstream makes only the darkest a grey of 75. Here every name has a brightness of
+at least 120 of 255 and keeps its tint (NAMEDARK-1), in every game.
+
 ## The Enhanced Editions' log style (port deviation)
 
 Owner directive 2026-12-23, measured on `tests/pictures/originals/bg2-ee` 01 and 07. GemRB prints `NORMAL` at

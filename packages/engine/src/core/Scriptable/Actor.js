@@ -3772,7 +3772,10 @@ export class Actor extends Movable {
 		}
 		const s = this.svc();
 		if (this.InParty) s.game?.selectActor(this, false, 0 /* SELECT_NORMAL */);
-		if (extraFeedback) {
+		// Port deviation (rule 25; RAGETEXT-1): this kind of panic has no state of its own, so upstream says it again at every
+		// check while it lasts.
+		const raging = mode === PanicMode.Berserk && this.BaseStats[IE.IE_CHECKFORBERSERK] !== 0;
+		if (extraFeedback && !raging) {
 			s.displaymsg?.displayConstantStringName(
 				HCStrings.MoraleBerserk + mode - 1,
 				GUIColors.WHITE,
@@ -7665,7 +7668,9 @@ export class Actor extends Movable {
 			sound.ref = own.length ? own[RAND(0, own.length - 1)] : "";
 			return true;
 		}
-		const { tab, prefix } = this.getSoundTable();
+		// Port deviation (QUIETLOG-1): most creatures have their sounds in their own file, and no table. Its absence
+		// stays a message of the loader, not a warning.
+		const { tab, prefix } = this.getSoundTable(true);
 		if (!tab) return false;
 		let idx = 0;
 		const V = Verbal;

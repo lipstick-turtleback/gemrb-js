@@ -319,3 +319,16 @@ game opened straight from a save never sees that page. The row is now in the pro
 
 **The book of Icewind Dale II follows the original** where upstream's page is unfinished: the left arrow reaches the first book, a new
 page begins at its top, and the name of a spell does what its picture does.
+
+## 2027-01-02 · A smooth edge of the light (FOGTEETH-1), and names that can be read (NAMEDARK-1)
+
+**The edge of the light.** With raw geometry each cell of the fog is a fan of four triangles around its middle. Upstream's comment says that
+the middle must be halved, "as it would be too dark". Its mask of filled points starts with the middle already in it, so the branch that
+halves is never reached (`FogRenderer.cpp:196–226`), and every cell of a straight edge has a dark peak. The port halves the middle along one
+edge and keeps it dark at a corner, where it lies on the diagonal. Then the darkness is one even slope in both cases. All games.
+
+**Names in the log.** The colour of a name comes from the clothes. Upstream lifts only what is nearly black, and only to a grey of 75. The
+port gives every name a least brightness of 120 and keeps its tint.
+
+**The first fights of Icewind Dale II are easy on purpose.** A whole warehouse of goblins took six hit points from the party, which looked
+like a fault in the rolls. It is in the files: the goblins of Targos have bad luck, and luck lowers every die they throw.

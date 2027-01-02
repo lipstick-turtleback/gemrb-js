@@ -31,8 +31,8 @@ test("GetSpeakerColor returns the actor's default name and major color (DisplayM
 	};
 	const { name, color } = dm.getSpeakerColor(speaker);
 	assert.equal(name, "Imoen");
-	// 10+10+10 < 75 → the too-dark workaround brightens the copy.
-	assert.deepEqual([color.r, color.g, color.b, color.a], [75, 75, 75, 0xff]);
+	// NAMEDARK-1: a dark colour is made light enough to read
+	assert.deepEqual([color.r, color.g, color.b, color.a], [120, 120, 120, 0xff]);
 });
 
 test("GetSpeakerColor does not mutate the cached palette entry (r1855, Interface.h:402)", () => {
@@ -44,24 +44,24 @@ test("GetSpeakerColor does not mutate the cached palette entry (r1855, Interface
 		getBase: () => 0,
 	};
 	const first = dm.getSpeakerColor(speaker);
-	assert.deepEqual([first.color.r, first.color.g, first.color.b], [75, 75, 75]);
+	assert.deepEqual([first.color.r, first.color.g, first.color.b], [120, 120, 121]);
 	// The service's palette entry is untouched, so a second speaker of the same major
 	// color is adjusted from the original values, not from a mutated cache.
 	assert.deepEqual([rows[4].r, rows[4].g, rows[4].b], [1, 2, 3]);
 	const second = dm.getSpeakerColor(speaker);
-	assert.deepEqual([second.color.r, second.color.g, second.color.b], [75, 75, 75]);
+	assert.deepEqual([second.color.r, second.color.g, second.color.b], [120, 120, 121]);
 	assert.notEqual(second.color, first.color, "each call answers its own Color");
 });
 
 test("GetSpeakerColor keeps a bright major color as-is and falls back without one", () => {
-	const bright = messenger({ getPalette16: () => palette(200, 10, 10) });
+	const bright = messenger({ getPalette16: () => palette(200, 150, 10) });
 	const speaker = {
 		Type: ScriptableType.ST_ACTOR,
 		getDefaultName: () => "Bright",
 		getBase: () => 0,
 	};
 	const { color } = bright.getSpeakerColor(speaker);
-	assert.deepEqual([color.r, color.g, color.b], [200, 10, 10]);
+	assert.deepEqual([color.r, color.g, color.b], [200, 150, 10]);
 
 	// No palette service at all → the upstream default 0x80,0,0.
 	const bare = messenger({ getPalette16: undefined });
@@ -96,4 +96,15 @@ test("GetSpeakerColor answers an empty name for other scriptables, and a zero co
 	const none = dm.getSpeakerColor(null);
 	assert.equal(none.name, "");
 	assert.deepEqual([none.color.r, none.color.g, none.color.b, none.color.a], [0, 0, 0, 0]);
+});
+
+test("NAMEDARK-1: a dark name keeps its tint, and a light one is left alone", () => {
+	const speaker = { Type: ScriptableType.ST_ACTOR, getDefaultName: () => "X", getBase: () => 0 };
+	const of = (r, g, b) =>
+		messenger({ getPalette16: () => palette(r, g, b) }).getSpeakerColor(speaker).color;
+	const green = of(20, 70, 20);
+	assert.ok(green.g > green.r && green.r === green.b, "still green");
+	assert.ok(Math.abs(0.3 * green.r + 0.59 * green.g + 0.11 * green.b - 120) <= 1);
+	const light = of(200, 160, 90);
+	assert.deepEqual([light.r, light.g, light.b], [200, 160, 90]);
 });

@@ -44,7 +44,10 @@ For drawing, `FogRenderer` chooses geometry only when BAM rendering was not
 forced and the video driver reports raw-geometry support. Edge cells and
 diagonal smoothing construct triangle fans with twelve colors, use alpha 128
 for half-transparent fog, and submit them to that same driver's
-`DrawRawGeometry` with `BLENDED`. Viewport-edge fuzz uses the geometry path
+`DrawRawGeometry` with `BLENDED`. **Port deviation (rule 25, FOGTEETH-1):** along a single edge the
+middle of the fan has half the darkness. Upstream says so in a comment but its mask never lets it
+happen (`FogRenderer.cpp:196–226`), and a straight edge looks like a saw. At a corner the middle lies on the
+dark diagonal and stays full. Viewport-edge fuzz uses the geometry path
 when available and fog BAMs otherwise (`FogRenderer.cpp:38–44,191–289,334–341`,
 `Video.h:148,187–191`).
 

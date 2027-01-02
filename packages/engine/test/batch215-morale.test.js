@@ -131,3 +131,18 @@ test("Panic queues the flee/wander/berserk action and sets STATE_PANIC (Actor.cp
 	assert.equal(c.BaseStats[IE.IE_CHECKFORBERSERK], 3);
 	assert.equal(c.BaseStats[IE.IE_STATE_ID] & IE.STATE_PANIC, 0);
 });
+
+test("RAGETEXT-1: a creature in a rage says so once, not at every morale check", () => {
+	const said = [];
+	const a = mkActor(
+		{},
+		{
+			displaymsg: { displayConstantStringName: (text) => said.push(text) },
+			generateAction: (text) => ({ text }),
+		},
+	);
+	a.addActionInFront = () => {};
+	a.panic(null, PanicMode.Berserk, true);
+	a.panic(null, PanicMode.Berserk, true);
+	assert.equal(said.length, 1);
+});

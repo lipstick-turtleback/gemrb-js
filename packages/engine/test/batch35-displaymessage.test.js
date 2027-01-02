@@ -70,7 +70,7 @@ test("getSpeakerColor actor major color + dark clamp (DisplayMessage.cpp:143–1
 	const actor = { Type: ScriptableType.ST_ACTOR, getDefaultName: () => "Bob", getBase: () => 5 };
 	const { name, color } = dm.getSpeakerColor(actor);
 	assert.equal(name, "Bob");
-	assert.equal(color.r, 75, "too-dark clamped to 75");
+	assert.equal(color.r, 120, "a dark one is made light enough (NAMEDARK-1)");
 	assert.equal(dm.getSpeakerColor(null).name, "");
 });
 

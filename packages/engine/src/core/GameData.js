@@ -971,7 +971,7 @@ export class GameData {
 	 * the table use the highest column. A missing table is ignored forever. */
 	getXPBonus(bonusType, level) {
 		if (xpBonusIgnore) return 0;
-		const xpBonus = this.loadTable("xpbonus");
+		const xpBonus = this.loadTable("xpbonus", true); // QUIETLOG-1: IWD2 has none
 		if (!xpBonus) {
 			xpBonusIgnore = true;
 			return 0;
@@ -1335,7 +1335,7 @@ export class GameData {
 	getItemAnimation(itemRef) {
 		if (this._ignoreItemAnim) return 0;
 		if (this.itemAnims.size === 0) {
-			const table = this.loadTable("itemanim");
+			const table = this.loadTable("itemanim", true); // QUIETLOG-1: only some games have it
 			if (!table) {
 				this._ignoreItemAnim = true;
 				return 0;

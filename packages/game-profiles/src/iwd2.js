@@ -7,7 +7,14 @@ const NO_CARD = "The game draws this itself, on every video card.";
 
 /** @type {import("./index.js").GameProfile} */
 export const iwd2 = Object.freeze({
-	corrections: new Set(["ITEMART-1", "DESCTEXT-1", "WHOLELINES-1", "SCROLLTEXT-1"]),
+	corrections: new Set([
+		"ITEMART-1",
+		"DESCTEXT-1",
+		"WHOLELINES-1",
+		"SCROLLTEXT-1",
+		"STORENAME-1",
+		"STOREROW-1",
+	]),
 	defaultActions: [14, 16, 28], // Defend, the first weapon and what the other hand holds
 	textRoom: [6, 4, 2, 4],
 	textMargins: { GUIJRNL: { "2:5": [6, 0] } }, // the name of the chapter, in one line over its entries
