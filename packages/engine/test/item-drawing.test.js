@@ -44,6 +44,16 @@ test("a drawing stands in the middle of its place, whatever its margins and hots
 	}
 });
 
+test("ARTTWICE-1: a page filled twice has its drawing where it was", () => {
+	const button = new Button(new Region(66, 200, 280, 336));
+	button.pictureList = [picture([60, 70, 20, 30], 0)];
+	centerDrawing(button);
+	const first = { ...button.frame };
+	centerDrawing(button);
+	assert.deepEqual({ ...button.frame }, first);
+	assert.notEqual(first.x, 66);
+});
+
 test("an item without a drawing leaves the control alone", () => {
 	const button = new Button(new Region(1, 2, 3, 4));
 	button.pictureList = [picture([0, 0, 0, 0], 0)];

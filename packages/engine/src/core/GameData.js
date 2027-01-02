@@ -1414,7 +1414,7 @@ export class GameData {
 	/** GetFactoryResource (GameData.cpp:310–360) — verified, unit-tested (gamedata.test.js). */
 	getFactoryResource(resName, type, silent = false) {
 		if (!resName) {
-			Log(LogLevel.WARNING, "GameData", "GetFactoryResource refused an empty resref");
+			Log(LogLevel.MESSAGE, "GameData", "GetFactoryResource refused an empty resref");
 			return null;
 		}
 		const objectIndex = this.factory.isLoaded(resName, type);

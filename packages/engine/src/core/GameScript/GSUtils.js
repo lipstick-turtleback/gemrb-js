@@ -1073,9 +1073,7 @@ export function clickCore(sender, me, speed, runtime) {
 		sender.releaseCurrentAction();
 		return;
 	}
-	const gc = runtime.gameControl;
-	gc?.onMouseDown(me, 0);
-	gc?.onMouseUp(me, 0);
+	runtime.gameControl?.clickMap(me); // SCRIPTCLICK-1
 	sender.releaseCurrentAction();
 }
 

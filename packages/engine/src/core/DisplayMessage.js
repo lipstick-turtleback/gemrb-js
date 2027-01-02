@@ -537,10 +537,16 @@ export class DisplayMessage {
 
 	/**
 	 * DisplayMsgCentered (DisplayMessage.cpp:391–398). Port deviation (rule 25; GOTITEM-1): `item` is named after a text that
-	 * ends in a colon, as "The Party Has Gained An Item:" does in the Enhanced Editions. Upstream leaves the line open.
+	 * ends in a colon, as "The Party Has Gained An Item:" does in the Enhanced Editions. Upstream leaves the line open. An
+	 * item without a name is a helper of the scripts, such as the one that keeps the teachers of the tutorial alive: nobody
+	 * is told of it (NAMELESS-1).
 	 */
 	displayMsgCentered(strIdx, type, color = GUIColors.LIGHTGREY, item = null) {
 		if (!this.services.hasFeedback?.(type)) return;
+		if (item && this.services.getItemName?.(item) === "") {
+			Log(LogLevel.DEBUG, "DisplayMessage", "{} has no name to show", item.ItemResRef);
+			return;
+		}
 		if (this.services.hasFeature?.(GFFlags.ONSCREEN_TEXT)) {
 			this.services.setDisplayText?.(strIdx, 120);
 		} else {

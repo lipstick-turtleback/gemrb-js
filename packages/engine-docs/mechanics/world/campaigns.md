@@ -40,6 +40,12 @@ In BD0120 Imoen leaves the party, and her things go into a chest, which later st
 party's bags go into `PlayerChest00`, whose content follows from camp to camp. Both are work of [`TakeCreatureItems` and
 `MoveContainerContents`](containers.md#chests-that-take-takeitems-1). Pinned by `tests/integration/sod-passage.test.js`.
 
+## The tutorial (TUTORIAL-1)
+
+`STARTARE.2DA` names its area in the row `START_AREA_TUTORIAL`: TU0015 in BG1:EE, AR0015 in BG2:EE. IWD:EE names TU0015 too but has
+no such area, so the menu offers the tutorial only where the file of the area is there (`GameCheck.js` `hasTutorial`). BG1:EE has the
+button on its title page, BG2:EE under Single Player.
+
 ## Not done
 
 - `d_sdd117`, which the opening names, is not in the data.

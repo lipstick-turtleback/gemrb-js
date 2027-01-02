@@ -1688,6 +1688,12 @@ export function createResourceCache(
 				"PLT",
 				() => {
 					const bytes = scheduler.getBytesSync(ref, extToType("plt"));
+					// Port addition (QUIETLOG-1): the Enhanced Editions keep the same empty picture under every PLT
+					// name, and the figure itself as a BAM. GameData::GetAnySprite goes on to that one.
+					if (bytes && String.fromCharCode(...bytes.subarray(0, 3)) === "BAM") {
+						logger.message("Boot", "{}.PLT holds a BAM, no figure", ref);
+						return null;
+					}
 					return bytes ? parsePlt({ name: ref, bytes }) : null;
 				},
 				true,
@@ -3370,7 +3376,7 @@ export async function bootEngine({
 		hasFeature: hf,
 		// core->config.UseAsLibrary (InterfaceConfig.js:177) is a bool every reader tests
 		// as a value: Inventory's SanitizeCharges early return (Interface.cpp:3264),
-		// readItem's IWD gold roll (:3248), Actor's party regrouping (Actor.js:11327),
+		// readItem's IWD gold roll (:3248), Actor's party regrouping (Actor.js:11337),
 		// Scriptable's "None" script slot (r2060, one-law sweep).
 		useAsLibrary: Boolean(config.UseAsLibrary),
 		// Actor.cpp:284 — projectileImmunity.resize(GetHighestProjectileNumber())
@@ -3926,7 +3932,7 @@ export async function bootEngine({
 			const known = Flags & IE_INV_ITEM.IDENTIFIED;
 			const itm = gameData.getItem(ItemResRef, true);
 			const name = itm && getString(known ? itm.ItemNameIdentified : itm.ItemName);
-			return name || (itm && getString(itm.ItemNameIdentified)) || ItemResRef;
+			return name || (itm ? getString(itm.ItemNameIdentified) : ItemResRef) || "";
 		},
 		getMessageTextArea: (which = 0) => asControl("MsgSys", which, TextArea),
 		// DisplayMarkupString (DisplayMessage.cpp:139–144) appends into the MsgSys
@@ -4722,8 +4728,7 @@ export async function bootEngine({
 		selectActor: (whom, type) => coreGameControl.selectActor(whom, type),
 		resetTargetMode: () => coreGameControl.resetTargetMode(),
 		shouldRun: (actor) => coreGameControl.shouldRun(actor),
-		onMouseDown: (me, mod) => coreGameControl.onMouseDown(me, mod),
-		onMouseUp: (me, mod) => coreGameControl.onMouseUp(me, mod),
+		clickMap: (me) => coreGameControl.clickMap(me),
 		// GameControl::DrawSelf's outline passes (GameControl.cpp:465–553, 583–585)
 		outlineInfoPoints: () => coreGameControl.outlineInfoPoints(),
 		outlineDoors: () => coreGameControl.outlineDoors(),
@@ -6498,7 +6503,7 @@ export async function bootEngine({
 			/** Local wall-clock hour (iwd2/Start.py:33 `datetime.now()`). Port addition:
 			 * Python's calendar call has no C++ counterpart, and "time" is one of the
 			 * closed platform boundaries (platform-interface.md) — the precedent inside
-			 * the engine is Interface.js's `Date.now()` timer clock (Interface.js:4491). */
+			 * the engine is Interface.js's `Date.now()` timer clock (Interface.js:4492). */
 			getLocalHour: () => new Date().getHours(),
 			/** GemRB.GetSprite (GUIScript.cpp:3520–3564) — the binding the GUI scripts call
 			 * as `GetSprite(resref[, grad, cycle, frame, size])`. A **method**, because
@@ -8496,6 +8501,7 @@ export async function bootEngine({
 			// (Interface.cpp:2613's `game = std::move(newGame)` uses the same call on a load).
 			gameReset: () => {
 				gameRef.game?.reset?.();
+				if (gameRef.game) gameRef.game.isOver = true;
 			},
 			worldmapReset: () => setWorldMap(null), // :2497
 			timer, // :2502 GSUpdate(true)

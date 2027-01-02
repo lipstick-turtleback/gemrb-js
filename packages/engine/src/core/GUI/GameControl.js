@@ -2247,6 +2247,25 @@ export class GameControl extends View {
 		return true;
 	}
 
+	/**
+	 * The click of a script (ClickLButtonObject and its family) on a place of the map. Port deviation (SCRIPTCLICK-1):
+	 * ClickCore hands the place on the map over as one on the screen (GSUtils.cpp:285–287), so the click landed elsewhere.
+	 * The tutorial of Baldur's Gate selects who speaks with it. Afterwards the real pointer counts again.
+	 */
+	clickMap({ Pos, Button, repeats }) {
+		const scale = this.getScalePercent();
+		const at = new Point(Pos.x - this.viewport.origin.x, Pos.y - this.viewport.origin.y);
+		const { x, y } =
+			scale === 100
+				? this.convertPointToScreen(at)
+				: new Point(Math.ceil((at.x * 100) / scale), Math.ceil((at.y * 100) / scale));
+		const pointer = this.screenMousePos;
+		const me = { x, y, button: Button, buttonStates: 0, repeats, deltaX: 0, deltaY: 0 };
+		this.onMouseDown(me, 0);
+		this.onMouseUp(me, 0);
+		this.onMouseOver(pointer);
+	}
+
 	/** OnMouseUp (GameControl.cpp:2266–2383). */
 	onMouseUp(point, eventOrMod) {
 		const { me, mod } = this.#mouseArgs(point, eventOrMod);

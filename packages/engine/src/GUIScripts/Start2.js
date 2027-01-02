@@ -14,7 +14,7 @@ import { viewAddAlias } from "../core/GUI/GUIScriptInterface.js";
 import { ModalShadow } from "../core/GUI/Window.js";
 import { corrects, gameProfile, textRef } from "../games/index.js";
 import { setSprites, viewSetBackground } from "../plugins/GUIScript/GUIScript.js";
-import { hasTOB, isBG2Demo, isBG2EE, isBG2OrEE, isBlackPits } from "./GameCheck.js";
+import { hasTOB, hasTutorial, isBG2Demo, isBG2EE, isBG2OrEE, isBlackPits } from "./GameCheck.js";
 import { createWindowLabel } from "./GUIClasses.js";
 
 const next = (svc, script) => () => svc.setNextScript(script);
@@ -122,13 +122,16 @@ function singlePlayerPress(window, svc) {
 		button(window, svc, 2, 0, null)?.setDisabled(true);
 	} else if (!isBG2Demo(svc)) {
 		const soa = svc.getVar("oldgame") === 1;
-		button(window, svc, 2, soa ? textRef(svc, 33093) : textRef(svc, 71175), () => {
-			if (soa) tutorial(svc);
-			else {
-				svc.setVar("PlayMode", 0);
-				svc.setNextScript("GUILOAD");
-			}
-		});
+		// Port deviation (TUTORIAL-1): upstream offers the tutorial in every game.
+		if (soa && !hasTutorial(svc)) button(window, svc, 2, 0, null)?.setDisabled(true);
+		else
+			button(window, svc, 2, soa ? textRef(svc, 33093) : textRef(svc, 71175), () => {
+				if (soa) tutorial(svc);
+				else {
+					svc.setVar("PlayMode", 0);
+					svc.setNextScript("GUILOAD");
+				}
+			});
 	}
 	button(
 		window,
@@ -179,13 +182,13 @@ export function newSingle(svc, window = null) {
 }
 
 /** Tutorial and PlayPress (Start2.py:140–162). */
-function tutorial(svc) {
+export function tutorial(svc) {
 	const window = svc.loadWindow(5, "START");
 	if (!window) {
 		Log(LogLevel.ERROR, "Start2", "Tutorial window is unavailable");
 		return;
 	}
-	window.getControl(1)?.setText(svc.getString(44200));
+	window.getControl(1)?.setText(svc.getString(textRef(svc, 44200)));
 	button(
 		window,
 		svc,

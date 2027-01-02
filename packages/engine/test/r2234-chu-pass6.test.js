@@ -261,7 +261,8 @@ test("BG:EE gets its own start window, before the ToB check (Start.py:78–111, 
 	assert.equal(win.getControl(4).text, "S13731", "exit");
 	assert.equal(win.getControl(6).text, "S24338");
 	assert.equal(win.getControl(0).text, "S24346");
-	for (const id of [3, 6, 9, 11]) assert.equal(win.getControl(id).state, 4 /* LOCKED */, `${id}`);
+	for (const id of [9, 11]) assert.equal(win.getControl(id).state, 4 /* LOCKED */, `${id}`);
+	for (const id of [3, 6]) assert.notEqual(win.getControl(id).state, 4, `${id} works (TUTORIAL-1)`);
 	assert.ok(win.getControl(0x0fff0000), "the version label");
 });
 

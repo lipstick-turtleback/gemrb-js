@@ -140,7 +140,7 @@ open by design and one is gated:
 A load into a running game replaces it, as `LoadGame` does in GemRB, all or none (`Interface.cpp:2512–2625`). The engine's
 `loadSavedGame` (`boot.js:8770`) keeps the one `Game` object and empties it only after every file of the save has been read (RELOAD-1).
 A failure is logged as `Unable to load game.` and thrown on, so that the flag pump drops the queued follow-up actions
-(`Interface.js:4131–4132`). The page restarts its session for a load instead.
+(`Interface.js:4132–4133`). The page restarts its session for a load instead.
 
 The one genuine platform constraint is unchanged ([older boot plan](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/plans/boot-plan.md)
 § "The central wiring problem"): file reads are async, so area resources must be

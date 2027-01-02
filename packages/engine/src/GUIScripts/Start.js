@@ -16,7 +16,7 @@ import { buttonSetPicture } from "../plugins/GUIScript/GUIScript.js";
 import { hasTOB, isAnyEE, isBG2Demo, isBG2EE, isBGEE, usesBG2GUI } from "./GameCheck.js";
 import { createButton, createWindowLabel } from "./GUIClasses.js";
 import { RES } from "./ieRestype.js";
-import { addVersionLabel, setSingleLoadMode } from "./Start2.js";
+import { addVersionLabel, setSingleLoadMode, tutorial } from "./Start2.js";
 
 const CAMPAIGN_BUTTON = 100;
 
@@ -294,7 +294,13 @@ export function runStartBG1EE(svc) {
 		return c;
 	};
 	// :84–87 — "not implemented yet (tutorial, pit, credits, DLCs)"
-	for (const id of [3, 6, 9, 11]) control(id)?.setState(ButtonState.LOCKED);
+	for (const id of [9, 11]) control(id)?.setState(ButtonState.LOCKED);
+	// Port addition (TUTORIAL-1): upstream locks these two, which look alive.
+	control(6)?.setAction(ControlAction.Click, () => {
+		selectCampaign(false, svc);
+		tutorial(svc);
+	});
+	control(3)?.setAction(ControlAction.Click, () => svc.playMovie?.("ENDCRDIT", 1));
 	control(6)?.setText(svc.getString(24338)); // tutorial
 	control(3)?.setText(svc.getString(24410)); // credits
 	const exit = control(4);

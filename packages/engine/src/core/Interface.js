@@ -2345,7 +2345,8 @@ function wholePartyLeft(game) {
 export function gameLoop({ game = null, gameControl = null, timer = null } = {}) {
 	setUpdateScripts(gameControl ? !(gameControl.getDialogueFlags() & DF.FREEZE_SCRIPTS) : false); // Interface.cpp:1899–1903
 	const doUpdate = gsUpdate(updateScriptsValue, timer); // Interface.cpp:1905
-	if (game) {
+	// A game that is over has no party: it would be taken for one that has died (GAMEGONE-1).
+	if (game && !game.isOver) {
 		// Port deviation (owner directive 2026-12-23, The Black Pits): upstream follows the party only
 		// while someone is selected (Interface.cpp:1908). A party raised and carried off by a script has
 		// no selection left, and the player would be left looking at the area everyone is gone from.

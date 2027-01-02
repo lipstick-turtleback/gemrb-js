@@ -48,3 +48,16 @@ test("a line that upstream leaves out comes from the game's own list, and no oth
 	classic.loadTable("strings", (name) => (name === "strings" ? table(strings, "-1") : null));
 	assert.equal(classic.get(HCStrings.WeaponIneffective), 0xffffffff);
 });
+
+test("NAMELESS-1: nobody is told of a helper item without a name", () => {
+	const said = [];
+	const messages = new DisplayMessage({
+		getString: () => "The Party Has Lost An Item: ",
+		hasFeedback: () => true,
+		getItemName: ({ ItemResRef }) => (ItemResRef === "MONHP1" ? "" : ItemResRef),
+		displayMessage: (line) => said.push(line),
+	});
+	for (const ItemResRef of ["MONHP1", "SW1H04"])
+		messages.displayMsgCentered(HCStrings.LostItem, 0, undefined, { ItemResRef });
+	assert.deepEqual(said, ["The Party Has Lost An Item: SW1H04"]);
+});

@@ -188,10 +188,13 @@ const paintedParts = (button) =>
 		.map((picture) => paintedPart(picture))
 		.filter(Boolean);
 
+const places = new WeakMap();
+
 /**
  * Port deviation (owner request, rule 25; ITEMART-1): the large drawing of an item in the middle of its control. Its files
  * have empty margins of any size, and the hotspot of some is a corner, so the drawing stood in another place for each item.
- * The button centers the hotspots of its pictures (Button.cpp:200–204); the control moves by what is missing.
+ * The button centers the hotspots of its pictures (Button.cpp:200–204); the control moves by what is missing, always from
+ * the place it had at first: the page of an item is filled again in the same window once it is identified (ARTTWICE-1).
  */
 export function centerDrawing(button) {
 	const parts = paintedParts(button);
@@ -199,7 +202,8 @@ export function centerDrawing(button) {
 	const middle = (from, to) =>
 		Math.trunc((Math.min(...parts.map((p) => p[from])) + Math.max(...parts.map((p) => p[to]))) / 2);
 	button.setFlags(ButtonFlags.CENTER_PICTURES, BitOp.OR);
-	const { x, y, w, h } = button.frame;
+	const { x, y, w, h } = places.get(button) ?? button.frame;
+	places.set(button, { x, y, w, h });
 	button.setFrame(new Region(x - middle(0, 2), y - middle(1, 3), w, h));
 }
 

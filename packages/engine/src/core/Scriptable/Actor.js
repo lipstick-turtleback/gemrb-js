@@ -1380,6 +1380,14 @@ function partyAttackRecord(attacker, time, target = null) {
 }
 
 /**
+ * HARMLESS-1. Port deviation (data over GemRB, which adds the bonuses all the same, Actor.cpp:7590-7600): a weapon without
+ * dice and without a bonus of its own does no damage, however strong or skilled its bearer is. IESDP says so of the
+ * extended header of ITM V1, and the original Icewind Dale II does the same. The teachers of the tutorial of Baldur's Gate fight with such swords.
+ */
+export const isHarmlessWeapon = (header, wi) =>
+	header.DiceThrown === 0 && header.DamageBonus === 0 && !wi?.launcherDmgBonus;
+
+/**
  * The non-critical half of the hit comparison (Actor.cpp:7601–7615), extracted so its law can be
  * pinned without a live weapon chain (r2210, R20-TEST-01):
  *
@@ -2094,7 +2102,8 @@ export class Actor extends Movable {
 				break;
 			default:
 				// Actor.cpp:5277–5279 — non-innate unhandled types log before the average
-				if (spelltype !== IE_SPL.INNATE) {
+				// Port deviation (QUIETLOG-1): type 0 is that of the spells behind buttons, such as finding traps.
+				if (spelltype !== IE_SPL.INNATE && spelltype !== 0) {
 					Log(
 						LogLevel.WARNING,
 						"Actor",
@@ -8891,6 +8900,7 @@ export class Actor extends Movable {
 		const md = this.modifyWeaponDamage(wi, target, damage, critical);
 		damage = md.damage;
 		critical = md.critical; // Actor.cpp:7686 — the by-ref out-param, not the roll
+		if (isHarmlessWeapon(hittingheader, wi)) damage = 0;
 		if (this.third && target.getStat(IE.IE_MC_FLAGS) & IE.MC_INVULNERABLE) {
 			Log(LogLevel.COMBAT, "Actor", "Attacking invulnerable target, nulifying damage!"); // Actor.cpp:7688
 			damage = 0;

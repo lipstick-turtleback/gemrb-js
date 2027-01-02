@@ -85,6 +85,11 @@ export class MUSImporter extends MusicMgr {
 		this.plPos = 0; // :66
 		this.plName = ""; // :67
 		if (isStar(name)) return false; // :68–70
+		// Port addition (QUIETLOG-1): what the SONGLIST.2DA of the Enhanced Editions names where there is no song.
+		if (/^missing(\.mus)?$/i.test(name)) {
+			Log(LogLevel.MESSAGE, "MUSImporter", "No song here");
+			return false;
+		}
 
 		const path = `${this.gamePath}/${musicsubfolder}/${name}`; // :71
 		Log(LogLevel.MESSAGE, "MUSImporter", `Loading ${path}...`); // :72

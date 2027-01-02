@@ -96,3 +96,10 @@ test("the view follows a party that was carried off with nobody selected (port d
 	assert.deepEqual(run(["OH8100", ""]), [], "a member between areas does not count as gone");
 	assert.deepEqual(run([]), []);
 });
+
+test("GAMEGONE-1: a game that is over runs no scripts, so its empty party does not count as dead", () => {
+	const calls = [];
+	const game = { ...gameStub([], calls), isOver: true };
+	gameLoop({ game, gameControl: gcStub(0), timer: timerStub(calls) });
+	assert.deepEqual(calls, ["timer:update"]);
+});

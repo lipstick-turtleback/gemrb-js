@@ -466,3 +466,20 @@ test("Unusable: MinLevel and ability requirements return CantUseItem (Actor.cpp:
 	);
 	CFGCache.checkAbilities = true;
 });
+
+test("HARMLESS-1: a weapon without dice and bonus does no damage, whatever the bearer adds", () => {
+	for (const [dice, sides, bonus, launcher, expected] of [
+		[0, 2, 0, 0, 0], // the practice swords of the tutorial: 0d2
+		[0, 0, 0, 0, 0],
+		[0, 0, 0, 2, 12], // the bow has a bonus of its own
+		[0, 0, 1, 0, 12],
+		[1, 6, 0, 0, 12],
+	]) {
+		const { ctx, used } = attackCtx({ modifyResult: { damage: 12, critical: true } });
+		const [weapon] = ctx.weaponInfo;
+		Object.assign(weapon.extHeader, { DiceThrown: dice, DiceSides: sides, DamageBonus: bonus });
+		weapon.launcherDmgBonus = launcher;
+		Actor.prototype.performAttack.call(ctx, 1);
+		assert.equal(used[0].damage, expected, `${dice}d${sides}+${bonus}, launcher ${launcher}`);
+	}
+});

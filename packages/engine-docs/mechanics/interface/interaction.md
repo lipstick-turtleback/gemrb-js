@@ -75,7 +75,7 @@ the previous cursor in place. The whole decision is pinned by
 
 EA table: `includes/ie_stats.h:20–40` (PC 2, CHARMED 6, GOODBUTRED 28, NEUTRAL 128, EVILCUTOFF
 200, ENEMY 255). Our mirror is not a helper: the same two tests are written inline twice, in
-`performActionOn` (`GameControl.js:2569`) and in the cursor update (`:2926–2935`) —
+`performActionOn` (`GameControl.js:2588`) and in the cursor update (`:2926–2935`) —
 `type >= IE.EA_EVILCUTOFF || type === IE.EA_GOODBUTRED` → attack, `type > IE.EA_CHARMED` →
 talk, else party — exactly as upstream duplicates them (`GameControl.cpp:1441`, `:2591`).
 `actor.allegiance` is set to `cre.ea` (u8 @ CRE 0x270) at area boot.
@@ -221,7 +221,7 @@ The canvas keeps `cursor: none` so the browser's arrow cannot double the engine 
 (`plugins/SDLVideo/SDLVideo.cpp:29`; the proxy's `showCursor` sets the host cursor,
 `packages/sdl/src/web/video.js:122–123`). Doors, containers and discovered traps keep their engine outline
 rules (`GameControl.cpp:466–554`), and so does a hovered clickable information or
-travel region — that is `GameControl.outlineInfoPoints` (`core/GUI/GameControl.js:2491`,
+travel region — that is `GameControl.outlineInfoPoints` (`core/GUI/GameControl.js:2510`,
 a marked owner-requested port addition to `GameControl.cpp:466–484`), not a host outline.
 
 GemRB's ordinary movement click queues a `MoveToPoint` through
@@ -469,6 +469,12 @@ queued `WA_*` action actually running in `Contract`/`MoveNearerTo`. Those need
 a live area and an input device; `packages/engine-docs/test/world/doors.md`'s test pins the
 door share through the same synthetic seam. A real click end-to-end stays a
 host/e2e concern (rule 8: e2e is skipped until full code parity).
+
+## The click of a script (SCRIPTCLICK-1)
+
+`ClickLButtonObject` and its family press the mouse on a place of the map. Upstream hands that place over as one of the screen
+(`GSUtils.cpp:261`). The port's `GameControl.clickMap` turns it into the place on the screen first, at any zoom, and afterwards the
+real pointer counts again. The tutorial of Baldur's Gate selects with it who is to act.
 
 ## Lists and items in a page (PAGESTILL-1, WHEELLIST-1, DRAGTWICE-1, DRAGDROP-1)
 

@@ -459,3 +459,15 @@ Icewind Dale II that emptied the weight and drew the figure twice. The host now 
 
 **No painted first letter at all (owner request, PLAINSTART-2).** Until now three games switched it off in their profiles.
 It is off in the text area itself, and only a test turns it on.
+
+## 2027-01-02 · The tutorial, played from the title page to its end (TUTORIAL-1, HARMLESS-1, SCRIPTCLICK-1)
+
+The owner reported the tutorial as broken. It was played with real clicks in BG1:EE and BG2:EE, every lesson to the last words and
+back to the main menu. IWD:EE names an area for a tutorial that it does not have, so the button now asks for the area's file, and
+the game gets none.
+
+**A weapon that does nothing (HARMLESS-1).** GemRB adds the bonuses of strength to a weapon of 0d2. The game's own practice fight
+then kills the hero it should teach. The note in IESDP and the data agree, so the port leaves GemRB here (rule 25).
+
+**Clicks of a script (SCRIPTCLICK-1).** Upstream passes a place on the map where one on the screen is expected. The port turns one
+into the other in `GameControl`, which knows the view and its zoom.

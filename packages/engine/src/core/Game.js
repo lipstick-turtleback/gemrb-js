@@ -146,14 +146,14 @@ export class Game extends Scriptable {
 	}
 
 	/**
-	 * A fresh Game's field set (Game.cpp:69–130; the port cited Interface.cpp:2735–2805 — the
-	 * slottype block — until R15-6, r2105). Kept as one method because
-	 * {@link Game#reset} builds the same state in the same object: the port keeps a single
-	 * Game instance — every service, actor and the script runtime hold it by reference —
-	 * where upstream *replaces* the object (`game = std::move(newGame)`,
-	 * Interface.cpp:2613; `game.reset()`, :2496). Port addition, decisions.md 2026-12-16.
+	 * A fresh Game's field set (Game.cpp:69–130). One method because {@link Game#reset} builds the same state in the same
+	 * object, where upstream makes a new one (Interface.cpp:2613; `game.reset()`, :2496): decisions.md 2026-12-16.
+	 * `isOver` (port addition, GAMEGONE-1): the player has left the game, where upstream has no Game object any more.
+	 *
+	 * One instance, since every service, actor and the script runtime hold it by reference.
 	 */
 	#initGame(services) {
+		this.isOver = false;
 		// Interface.cpp:2735–2805. Resource-free games may configure inventory manually.
 		const slots = services.gameData?.loadTable?.("slottype", true);
 		this.slotTable =
