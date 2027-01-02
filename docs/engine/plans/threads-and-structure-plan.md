@@ -8,8 +8,8 @@ An Apple computer; a slower one takes longer in the same proportions. `npm run p
 | a check for speed                 | done  |
 | finding ways on a thread          | done  |
 | reading and unpacking on a thread | done  |
-| `bootEngine` by subject           | next  |
-| the action bar by subject         | open  |
+| `bootEngine` by subject           | begun |
+| the action bar by subject         | next  |
 | one object for a running game     | open  |
 
 ## Where the time goes
@@ -54,8 +54,8 @@ Already on threads: enlarging pictures, finding shadows, mixing sound.
    runs two crowded places with every `npm test` and compares a tick with a piece of work that never changes: 4.6 of it in Trademeet, 72 with
    the old defect, 15 allowed.
 2. **Take `bootEngine` apart.** It is one function of 6,834 lines with 231 names of its own, and `boot.js` was changed in 153 commits in three
-   weeks, more than any other file. By subject (resources, actor services, windows, sound, saves), each part gets what it needs as
-   arguments and can be tested alone.
+   weeks, more than any other file. Begun: 23 modules in `engine/src/boot/`, each with one function that gets what it
+   needs by name. `bootEngine` has 5,008 lines left; the largest blocks are the object it returns, the `Game`, the view of the area and the script engine.
 3. **One object for a running game.** About 500 variables at the top of modules and 141 functions that set such things stand in for GemRB's
    globals. That is why a page can hold one game only, and why tests have to reset things. Move them into one context, a subsystem at a
    time, with a ratchet that only falls, as `check:ie-numbers` has.

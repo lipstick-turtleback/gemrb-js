@@ -6,7 +6,6 @@
 // resolution, the refusal that happens *before* Create (so a user's INI survives), the short
 // write that is no longer ignored, and the movie tail (:2244–2246) that carries the seam.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
@@ -27,6 +26,7 @@ import {
 	setFontConfigResRefs,
 } from "../src/core/Interface.js";
 import { Table } from "../src/core/Table.js";
+import { bootSource } from "./boot-source.js";
 
 // a registered MovieFont — PlayMovie needs GetFont(MovieFontResRef) non-null (:2195–2196)
 await loadFonts({
@@ -246,7 +246,7 @@ test("boot's saveConfig supplier forwards the gamedata seam (W19-S1-02 wiring)",
 	// Source-level on purpose: boot is the composition root, so the closure's argument list is the
 	// wiring. Without `gamedata`, every GUIOPT/movie save now refuses (and says so) instead of
 	// truncating the INI; with it, the whitelist resolves exactly like Interface.cpp:2404–2406.
-	const boot = readFileSync(new URL("../src/boot.js", import.meta.url), "utf8");
+	const boot = bootSource;
 	const calls = [...boot.matchAll(/saveConfig\(\{([^}]*)\}/g)].map((m) => m[1]);
 	// r2152 (RV58-2): the facade and the engine seam share one supplier, `guiSaveConfig`.
 	assert.ok(calls.length >= 1, `expected the boot supplier, found ${calls.length}`);

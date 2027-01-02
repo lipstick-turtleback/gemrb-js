@@ -34,6 +34,7 @@ import {
 import { Actor } from "../src/core/Scriptable/Actor.js";
 import { getLevelUpNews } from "../src/GUIScripts/LevelUp.js";
 import { resolveGUIScriptFunction } from "../src/plugins/GUIScript/ScriptModules.js";
+import { bootSource } from "./boot-source.js";
 
 const TABLES = {
 	id2ClassName: { 1: "FIGHTER", 2: "MAGE", 3: "MAGE_FIGHTER" },
@@ -121,7 +122,7 @@ test("LVL34-4: CanLevelUp's demo refusal and its injected game arms", () => {
 });
 
 test("LVL34-4: boot injects the game flags at all three canLevelUp seams", () => {
-	const src = readFileSync(new URL("../src/boot.js", import.meta.url), "utf8");
+	const src = bootSource;
 	const seams = src
 		.split("\n")
 		.filter((l) => /canLevelUp\((?:pc|actor), gameData, classTables/.test(l));

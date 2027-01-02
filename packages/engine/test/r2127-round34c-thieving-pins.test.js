@@ -20,10 +20,10 @@
 // untruncated dword. Unreachable in retail content (max door 150, container 101) but the
 // parameter type is the law.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { GFFlags, Highlightable, IE } from "../src/index.js";
 import { getPlayerStat } from "../src/plugins/GUIScript/GUIScript.js";
+import { bootSource } from "./boot-source.js";
 
 const noFeature = () => false;
 
@@ -48,7 +48,7 @@ test("THF34-1: GetPlayerStat narrows a wrapped-negative stat to its signed form"
 test("THF34-1: boot's pickpocket seam is the ported GetPlayerStat, not the raw stat read", () => {
 	// The binding is the only place the narrowing happens (GUIScript.cpp:6152), so the seam
 	// must call it. `getCreatureStat` alone (the pre-fix call) skips the cast.
-	const src = readFileSync(new URL("../src/boot.js", import.meta.url), "utf8");
+	const src = bootSource;
 	const line = src.split("\n").find((l) => l.includes("pickpocket: (pc) =>"));
 	assert.ok(line, "the store seam still names a pickpocket reader");
 	assert.match(line, /guiGetPlayerStat\(/, "the seam goes through GetPlayerStat's narrowing");

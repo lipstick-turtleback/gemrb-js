@@ -44,6 +44,7 @@ import {
 	putActor,
 	serializeCre,
 } from "../src/plugins/CREImporter/CREImporter.js";
+import { bootSource } from "./boot-source.js";
 
 // The law under test may not exist at all on the pre-fix tree; a namespace read keeps the module
 // importable so each *behaviour* fails rather than the whole file (the pre-fix measurement below).
@@ -333,7 +334,7 @@ test("CACHE28-6: a boot exposes an idempotent dispose that runs the whole teardo
 test("CACHE28-2/5: the teardown drops the boot's private module roots", () => {
 	// Both slots are module-private, so the shape is what a headless test can pin; the byte
 	// measurement lives in the audit (`grb-tmp/round28/teardown-retention/p20-*`).
-	const boot = readFileSync(new URL("../src/boot.js", import.meta.url), "utf8");
+	const boot = bootSource;
 	const handle = boot.slice(boot.indexOf("dispose() {", boot.indexOf("getWindowPack:")));
 	assert.match(
 		handle,

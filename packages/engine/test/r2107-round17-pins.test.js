@@ -24,6 +24,7 @@ import { Highlightable } from "../src/core/Scriptable/Highlightable.js";
 import { Store } from "../src/core/Store.js";
 import { Video } from "../src/core/Video/Video.js";
 import { WindowFlags, WindowManager } from "../src/index.js";
+import { bootSource } from "./boot-source.js";
 
 const quiet = {
 	warning() {},
@@ -79,7 +80,7 @@ test("R17-TH-01 wiring: the live map-services literal supplies roll (boot.js)", 
 	// The defect was absence in the one production bag, not in the call sites — a boot with no
 	// area cannot reach it, so the pin is on the literal that builds it. Removing the key must
 	// fail here rather than silently returning every trap check to 0.
-	const boot = readFileSync(new URL("../src/boot.js", import.meta.url), "utf8");
+	const boot = bootSource;
 	const literal = boot.match(
 		/mapServices: \{[\s\S]{0,4000}?roll: \(dice, size, add\) => interfaceRoll/,
 	);

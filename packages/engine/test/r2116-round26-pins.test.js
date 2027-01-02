@@ -8,6 +8,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import { DiffMode } from "@gemrb-js/formats/core/ie_types.js";
+import { bootSource } from "./boot-source.js";
 
 const root = new URL("../../../", import.meta.url);
 /** @param {string} rel repo-relative path */
@@ -121,7 +122,7 @@ test("R26-T2: the Difficulty triggers add in ieDword", () => {
 });
 
 test("SV-1: writeGame is given the engine's screen size, not the 640×480 default", () => {
-	const src = source("packages/engine/src/boot.js");
+	const src = bootSource;
 	const bag = src.slice(src.indexOf("writeGame: (folder) => {"));
 	const body = bag.slice(0, bag.indexOf("Object.assign(saveGames.services"));
 	assert.match(body, /const screen = engineScreenSize\(\);/u);
@@ -155,7 +156,7 @@ test("PORT26-PT-2: the blood overlay is clamped before the button sees it", () =
 });
 
 test("DLG26-3: both dialog seams go through CloseContinueWindow", () => {
-	const src = source("packages/engine/src/boot.js");
+	const src = bootSource;
 	assert.match(
 		src,
 		/continueDialog: \(\) => GUIWORLDGui\.CloseContinueWindow\(\{ dictionary: dialogDictionary \}\),/u,

@@ -4,7 +4,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 import { GFFlags } from "@gemrb-js/formats/core/globals.js";
 import {
@@ -21,6 +20,7 @@ import {
 	setGameFeatures,
 } from "../src/core/Interface.js";
 import { setVideoDriver, Video } from "../src/core/Video/Video.js";
+import { bootSource } from "./boot-source.js";
 
 test("InitVideo throws without a driver (:1087–1089)", () => {
 	setVideoDriver(null);
@@ -118,7 +118,7 @@ test("audio members are constructed (:1144–1148)", () => {
 test("the split InitAudio steps are the live law: boot runs them, not a hand-rolled copy", () => {
 	// r1736 (wave-13 S1-15): InitVideo/InitAudio were dead code while boot hand-rolled a
 	// weaker version. The driver/music-list steps are now shared, and boot must call them.
-	const src = readFileSync(new URL("../src/boot.js", import.meta.url), "utf8");
+	const src = bootSource;
 	for (const call of [
 		"initVideo({ config, getDriver: () => video })",
 		"initAudioDriver({",

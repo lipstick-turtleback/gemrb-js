@@ -15,7 +15,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import {
@@ -25,6 +24,7 @@ import {
 } from "../src/GUIScripts/CommonTables.js";
 import { getClassRowName, getKitRowName } from "../src/GUIScripts/GUICommon.js";
 import { installPythonBindings } from "../src/plugins/GUIScript/GUIScript.js";
+import { bootSource } from "./boot-source.js";
 
 /* ------------------------------------------------------------- GetString --- */
 
@@ -48,7 +48,7 @@ test("GETSTRING-1: the binding forwards upstream's optional flag word", () => {
 test("GETSTRING-2: the facade passes a flag word, never `undefined`", () => {
 	// The seam used to be `getString: (ref) => getString(ref)`, which handed the core an
 	// undefined `options` and lost "Strref On" on a game without ALL_STRINGS_TAGGED.
-	const source = readFileSync(new URL("../src/boot.js", import.meta.url), "utf8");
+	const source = bootSource;
 	const code = source.replaceAll(/\/\*[\s\S]*?\*\//g, "").replaceAll(/\/\/.*$/gm, "");
 	assert.match(code, /getString: \(ref, flags = STRING_FLAGS\.NONE\) => getString\(ref, flags\)/);
 	assert.doesNotMatch(code, /getString: \(ref\) => getString\(ref\)/);

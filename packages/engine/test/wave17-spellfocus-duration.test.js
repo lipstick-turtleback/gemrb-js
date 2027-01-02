@@ -13,7 +13,6 @@
 // per-call `spldurat` load stays a closure. boot spreads the result into both service bags.
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
 	buildSpellTables,
@@ -26,6 +25,7 @@ import {
 	SPLExtHeader,
 	Spell,
 } from "../src/index.js";
+import { bootSource } from "./boot-source.js";
 
 const hdr = (o) => Object.assign(new SPLExtHeader(), o);
 const fx = (o) => Object.assign(new Effect(), o);
@@ -200,7 +200,7 @@ test("the splfocus save bonus reads the caster's school stat (Spell.cpp:163–18
 /* ------------------------------------------------------------------- the wiring */
 
 test("boot spreads the three seams into both service bags", () => {
-	const boot = readFileSync(new URL("../src/boot.js", import.meta.url), "utf8");
+	const boot = bootSource;
 	assert.match(boot, /buildSpellTables\(\{/u, "boot builds the SpellTables once");
 	assert.match(
 		boot,

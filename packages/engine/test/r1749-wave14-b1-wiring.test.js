@@ -10,7 +10,6 @@
 //  S2-07 boot's audio steps go through their InitAudio laws (Interface.cpp:1096–1149)
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
-import fs from "node:fs";
 import test from "node:test";
 import { GFFlags } from "@gemrb-js/formats/core/globals.js";
 import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
@@ -28,6 +27,7 @@ import { GameControl } from "../src/core/GUI/GameControl.js";
 import { gsUpdate } from "../src/core/Interface.js";
 import { Actor, pcf_stat, skillStatsTable } from "../src/core/Scriptable/Actor.js";
 import { IE } from "../src/index.js";
+import { bootSource } from "./boot-source.js";
 
 function captureLogs() {
 	const lines = [];
@@ -203,7 +203,7 @@ test("r1749/S2-04: GSUpdate refuses to report a frozen clock as advanced", () =>
 });
 
 test("r1749/S2-07: boot's audio steps run through the InitAudio laws", () => {
-	const boot = fs.readFileSync(new URL("../src/boot.js", import.meta.url), "utf8");
+	const boot = bootSource;
 	assert.match(boot, /initAudioSoundChannels\(\{/);
 	assert.match(boot, /initAudioMusicManager\(\{\s*\n\s*makeMusicMgr:/);
 	assert.match(boot, /initAudioResdata\(\{/);

@@ -11,14 +11,10 @@
 // order that the fix corrected, so neither can regress silently.
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import test from "node:test";
 
 import { buildFxOpcodes } from "../src/plugins/FXOpcodes/handlers.js";
-
-const SRC = new URL("../src/", import.meta.url).pathname;
-const read = (rel) => readFileSync(join(SRC, rel), "utf8");
+import { bootSource } from "./boot-source.js";
 
 /** A tracker target: the handler only needs an area object and a parameter. */
 function target(calls) {
@@ -62,7 +58,7 @@ test("W19-S1-01: with the context already complete, Reveal:Tracks calls SetTrack
 });
 
 test("W19-S1-01: boot registers the FX plugin after the fill-in loop, beside IWD/PST", () => {
-	const boot = read("boot.js");
+	const boot = bootSource;
 	const build = boot.indexOf("buildFxOpcodes(fxctx)");
 	assert.ok(build > 0, "boot.js still builds the FX plugin");
 	// Every key the loop copies must already be on fxctx when the plugin is built. The last

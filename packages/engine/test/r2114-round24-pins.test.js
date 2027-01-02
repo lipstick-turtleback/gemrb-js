@@ -15,7 +15,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
@@ -27,6 +26,7 @@ import {
 } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { CREKnownSpell, IE_SPELL_TYPE_WIZARD, Spellbook } from "../src/core/Spellbook.js";
 import { moveToNewArea, setWorldMapControl } from "../src/GUIScripts/GUIMACommon.js";
+import { bootSource } from "./boot-source.js";
 
 // ---------------------------------------------------------------------------------------------
 // TRAVEL24-F1 — the journey clock and message do not depend on CreateMovement's answer.
@@ -118,7 +118,7 @@ test("MEMO24-F1: a full spell level logs the refusal (rule-12 port addition)", (
 // ---------------------------------------------------------------------------------------------
 // SAVELOAD24-F3 — the active-load guard is per Interface, not per process.
 test("SAVELOAD24-F3: the load guard tests this Interface, not the process-wide game holder", () => {
-	const boot = readFileSync(new URL("../src/boot.js", import.meta.url), "utf8");
+	const boot = bootSource;
 	const guard = boot.match(/function requireActiveLoad\(resource\) \{[\s\S]{0,400}?\n\t\}/);
 	assert.ok(guard, "requireActiveLoad moved; re-derive this pin");
 	assert.match(guard[0], /interfaceClosed/, "it reads the boot closure's own lifetime");

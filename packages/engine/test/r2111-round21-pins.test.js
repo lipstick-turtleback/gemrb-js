@@ -12,6 +12,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import { GameControl } from "../src/core/GUI/GameControl.js";
+import { bootSource } from "./boot-source.js";
 
 test("AUD-F2: the music dispatch folds case like strnicmp", () => {
 	const src = readFileSync(
@@ -39,7 +40,7 @@ test("FOG21-F1: EnableFogDither changes the static DebugFlags every reader reads
 });
 
 test("AUD-F1/LC-F1/F2: source laws that the runtime reads through other modules", () => {
-	const boot = readFileSync(new URL("../src/boot.js", import.meta.url), "utf8");
+	const boot = bootSource;
 	const playSound = boot.match(
 		/playSound: \(ref, channel, pos = null\) => \{[\s\S]{0,900}?\n\t\t\},/,
 	);
