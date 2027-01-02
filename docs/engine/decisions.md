@@ -394,3 +394,13 @@ needs a second roll that hits too. The original engine does it so (read in `_ref
 
 **Small things of the same round.** A fallen hero of Icewind Dale II, whose hit points the game stops at 1, has no grey portrait once raised (RAISEDGREY-2). A price stays together with its
 coins in the lists of a shop (PRICEWRAP-1). The speed of fatigue was compared with the original engine and is the same: one point for every four hours without rest.
+
+**Creatures in narrow places (NARROW-1).** A large creature whose own place is too narrow for upstream's rule is led as a small one. The harpies of Shaengarne Ford showed it: one of two
+never moved. The original engine asks for more than the own tile only from a personal space of five on (read in `_refs_/iwd2r`). Upstream's sizes do not carry that number, so the rule
+changes only for those who could not move at all.
+
+**Fists that kill (FISTDEATH-1), and a quieter log (ATTACKLOG-1).** A blow with bare hands puts the living to sleep at 1 HP; undead and whoever cannot sleep die of it, as in the original
+engine. And the message window names the target of an attacker once, not at every new attack command of its script.
+
+**The weapon sets of a character file (CHRSETS-1).** `CHR V2.2` lists the four weapon sets in pairs, and the port now reads and writes them so. Upstream takes the eight words in a row. The
+archer of the ready-made party showed it: her bow was in the second set of the inventory and in the third of the action bar.

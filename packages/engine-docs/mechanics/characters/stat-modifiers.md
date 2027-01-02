@@ -56,7 +56,7 @@ Consequences (the whole design falls out of this):
    re-applied, and the next tick restores the pre-effect value.
 3. `Actor::AddEffects(EffectQueue&&)` (`Actor.cpp:2705–2721`) is the load path:
    ResetStats → AddAllEffects → RefreshEffects. It is ported as
-   `Actor.addEffects` (`Actor.js:5418–5437`). The save _writer_ is not in the
+   `Actor.addEffects` (`Actor.js:5438–5457`). The save _writer_ is not in the
    port yet — `SaveGame.js` is the slot object only and `SaveGameMgr.js` holds
    no serializer — so when it lands it must serialize the queue, never the
    modified stats.
@@ -183,7 +183,7 @@ back to `BaseStats[IE_TOHIT /*7*/]` (`ie_stats.h:224`; `SetBase`
 in `GetTotal()` (`:202–205`, the sum itself at `:207–214`), and the hit check
 adds the total to the d20 roll: `roll + rollMod > defense` (`Actor.cpp:7613`)
 — **bonus form**, bigger is better. The port runs that same expression
-(`resolveNonCriticalAttack`, `Actor.js:1474–1487`; called at `Actor.js:8891`), which under
+(`resolveNonCriticalAttack`, `Actor.js:1474–1487`; called at `Actor.js:8911`), which under
 `ReverseToHit` reduces to the classic `d20 + AC > THAC0` form because every
 bonus in the total arrives **negated** — see "ReverseToHit and the
 THAC0/APR import" below.
@@ -219,7 +219,7 @@ _is_ `BaseStats[IE_TOHIT /*7*/]`, which `SetBase` writes
 `RefreshTotal` (`:262–274`), the six bonus setters (`:294–314`),
 `HandleFxBonus` (`:369–378`) — and the CRE importer seeds it with the
 record's signed THAC0 byte (`ToHit.SetBase(parsed.thac0)`,
-`CREImporter.js:672`). `Actor.getToHit` (`Actor.js:2631–2710`) ends with the
+`CREImporter.js:681`). `Actor.getToHit` (`Actor.js:2631–2710`) ends with the
 generic fold, negated under `ReverseToHit` exactly as `Actor::GetToHit`
 (`Actor.cpp:7110`, fold at `Actor.cpp:7178–7180`). Neither the oracle nor the port has
 a `HandleGenericBonus`: the generic line goes through the ordinary
@@ -401,7 +401,7 @@ sees real creature numbers. **The whole saves+resists+luck block is read
 the `| 0` read law, deviation 1), where a `SetBase` runtime write would
 pass through `ClampStat` (`Actor.cpp:2566`; its signed bypass `:2520`
 keeps negatives from being maximized either way). Seeding therefore uses
-the import-time raw write (`CREImporter.js:1081–1092`, a `signedByte` per stat, no `ClampStat`), which also mirrors
+the import-time raw write (`CREImporter.js:1090–1101`, a `signedByte` per stat, no `ClampStat`), which also mirrors
 upstream's `Modified` sync (normally done by the first `resetStats` pass,
 `Actor.cpp:2900+` — we seed both arrays so combat before the first tick
 already sees the values). Ground truth on the BG2 demo disc (AR0601):
@@ -512,9 +512,9 @@ fumble handling (`Actor.cpp:7552–7582,7617–7623`).
 
 ## MC_LARGE_CREATURE alternative damage dice (round 50)
 
-**Where.** `performAttack`'s dice block (`Actor.js:8775–8786`); the CRE importer
+**Where.** `performAttack`'s dice block (`Actor.js:8795–8806`); the CRE importer
 writes the flags dword into `BaseStats[IE_MC_FLAGS]` (slot 215, `ie_stats.h:514`)
-raw (`CREImporter.js:608`), mirroring `str->ReadDword(act->BaseStats[IE_MC_FLAGS])`
+raw (`CREImporter.js:617`), mirroring `str->ReadDword(act->BaseStats[IE_MC_FLAGS])`
 (`plugins/CREImporter/CREImporter.cpp:829`). The weapon header carries the
 alt triplet (`altDiceSides`/`altDiceThrown`/`altDamageBonus`, Item.h, read
 in `ITMImporter.cpp`) through the ext header (`ITMImporter.js:33,38`).
@@ -639,6 +639,10 @@ already lands there: `convertDamageType` maps weapon header damageType 5 →
   `core->ApplyEffect` (the global next-tick queue);
 - finally `damage = Modified[IE_HITPOINTS] − 1` — the blow is clamped so the
   target survives at exactly 1 HP.
+
+**Port deviation (rule 25; FISTDEATH-1).** Undead die of the blow, and so do elves under the third edition and all who are immune to
+opcode 39. Upstream leaves them awake at 1 HP, and no fist could ever kill them. The original engine of Icewind Dale II has these
+exceptions in its damage effect.
 
 The dedupe is `HasEffectWithParamPair` → `HasOpcodeWithParamPair`
 (EffectQueue.cpp:1799–1823): MATCH_OPCODE + **MATCH_LIVE_FX** (the

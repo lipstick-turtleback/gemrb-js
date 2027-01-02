@@ -235,6 +235,10 @@ pages, the inventory and the effects (`CREImporter.cpp:2683–2791`).
 - **Effects** are always V2 (`CREImporter.cpp:1853`), and items keep the flag bits below `ACQUIRED` (`CREImporter.cpp:2007–2008`).
 - **Unedited records round-trip byte for byte.** The reader keeps the fixed part verbatim, including
   the bytes the oracle skips. A record exported from an actor has zeros there, like upstream's.
+- **Weapon sets in `CHR V2.2` (port deviation, CHRSETS-1).** The eight quick weapon words are four pairs: main hand, off hand. The
+  shipped `llchar1.CHR` has `43, −1, 45, −1`, a mace and, in the second set, a staff. Upstream reads the eight in a row, so the staff
+  went to the third set: the action bar showed it there, and the inventory marked the wrong set as chosen. Its own reader of saved
+  games takes them in pairs (`GAMImporter.cpp:360–369`).
 - **`CHR V2.2` (port deviation, CHR22-HDR-1).** Upstream declares a `0x21c`-byte header (`CREImporter.cpp:531–535`) and
   then writes `0x224` bytes, so its own export cannot be read back. The port stores `0x224`, which is also
   where IESDP's CHR V2.2 page puts the CRE.

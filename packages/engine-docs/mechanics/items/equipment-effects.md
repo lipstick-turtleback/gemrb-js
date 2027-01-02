@@ -78,7 +78,7 @@ The records themselves were stamped at import: `SourceType = 1` (item) and
 `SourceRef` = the item resref (`ITMImporter.cpp:357–365`). Port:
 `Item.getEffectBlock` (`core/Item.js:365`) stamps `InventorySlot`,
 `CasterLevel`, `CasterID` and `SourceFlags` on each record and fixes
-`Projectile`/`Pos` per target; `Inventory.addSlotEffects` (`core/Inventory.js:1411–1443`)
+`Projectile`/`Pos` per target; `Inventory.addSlotEffects` (`core/Inventory.js:1414–1446`)
 calls it with usage −1 and the slot index. `CasterLevel` is
 `itemCasterLevel(services)`, i.e. the `ITEM_CASTERLEVEL` misc rule — not a
 hardcoded 10 (r1689 W10-ITEM-15).
@@ -287,7 +287,7 @@ SetDeflectionBonus(p1 − natural)` — i.e. armor can never lift AC
   `GetDefense` case / IWD2-only). Headers 6/7/8 flip between two classes by
   the victim's `getResistance` (`:4757–4772`), and resistances are ported —
   the same `getResistance` is `convertDamageType`'s local
-  (`Actor.js:4981–4984`, the 6/7/8 cases at `:4728–4740`), so the flip
+  (`Actor.js:5001–5004`, the 6/7/8 cases at `:4728–4740`), so the flip
   is live rather than an initial conversion. Weapon-style bonuses (`WSB::ACBase/ACMissile`, `:7255–7268`),
   `WEAPON_BYPASS` (`:7272–7282`) and the invisibility/DEX terms
   (`:7284–7311`) are **ported** in `Scriptable/Actor.js`'s `getDefense`
@@ -432,9 +432,9 @@ Port answers:
   `SetBaseHP(Actor*, ieDword)` stores `0xFFFFFFF6`. Because the array is a plain JS array the value
   stays negative, so **every consumer whose C++ line compares or adds an `ieDword` must fold it**:
   `Actor::Heal`'s `stat_t newHp = BaseStats + hp` and `GetHpAdjustment`'s `<= 0` guard
-  (`Actor.js:1768, 7108`), `MaximumHpModifier`'s `BASE_GET(...) <= 0` (`FXOpcodes/handlers.js:5851`)
+  (`Actor.js:1768, 7128`), `MaximumHpModifier`'s `BASE_GET(...) <= 0` (`FXOpcodes/handlers.js:5851`)
   and `GemRB.LeaveParty`'s `GetBase(IE_HITPOINTS) > 0` (`GUIScript.js:2067`) each take `>>> 0` first.
-  The HP paths that already folded (`Actor.js:4520–4862`, `Rest.js:18`, `ScriptLinks.js:394–396`)
+  The HP paths that already folded (`Actor.js:4520–4868`, `Rest.js:18`, `ScriptLinks.js:394–396`)
   were verified in the same pass. Making the storage itself unsigned is the cleaner law and would
   retire the folds, but it needs an oracle pass over every HP reader (~45 sites) — see
   [`audit-signed-unsigned-2026-12-15.md`](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-signed-unsigned-2026-12-15.md).

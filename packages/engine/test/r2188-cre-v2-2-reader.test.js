@@ -134,7 +134,8 @@ test("PST-SAVE-2: a CHR V2.2 header reads IWD2's 8 + 9 quick slots (CREImporter.
 	bytes.set(header);
 	bytes.set(cre, 0x224);
 	const stats = importCharacter({ name: "x.chr", bytes }, services(), 1).PCStats;
-	assert.deepEqual([...stats.QuickWeaponSlots].slice(0, 8), [10, 11, 12, 13, 14, 15, 16, 17]);
+	// CHRSETS-1: the file has pairs of main hand and off hand; the off hands are kept from the fifth place on
+	assert.deepEqual([...stats.QuickWeaponSlots].slice(0, 8), [10, 12, 14, 16, 11, 13, 15, 17]);
 	assert.deepEqual([...stats.QuickItemSlots].slice(0, 3), [30, 31, 32]);
 	assert.deepEqual(stats.QuickSpells.slice(0, 3), ["SPWI101", "SPIN101", "SPSO101"]);
 	assert.deepEqual([...stats.QuickSpellBookType].slice(0, 3), [6, 0xff, 0xfe]);

@@ -628,6 +628,40 @@ test("Damage — stunning damage sleeps a zero-min-hp target instead of killing 
 	);
 });
 
+test("FISTDEATH-1: fists kill undead, and those who cannot sleep", () => {
+	const reg = new OpcodeRegistry();
+	reg.registerOpcodes(buildFxOpcodes());
+	reg.init({ ...BG2_EFFECTS_IDS, 103: "Protection:Opcode" });
+	const gd = gameDataWithDmginfo();
+	const applied = [];
+	const services = {
+		rand: (lo) => lo,
+		resolveEffect: (ref) => reg.resolveEffect(ref),
+		damageInfo: () => gd.readDamageTypeTable(),
+		applyEffect: (f) => applied.push(f),
+	};
+	const struck = (stats, svc = services, prepare = () => {}) => {
+		const a = mkActor(svc, { [IE.IE_HITPOINTS]: 5, [IE.IE_MAXHITPOINTS]: 10, ...stats });
+		prepare(a);
+		a.damage(8, DAMAGE.DAMAGE_STUNNING, null);
+		return a.getStat(IE.IE_HITPOINTS) | 0;
+	};
+	assert.equal(struck({}), 1, "the living fall asleep");
+	assert.ok(struck({ [IE.IE_GENERAL]: IE.GEN_UNDEAD }) <= 0, "undead");
+	assert.equal(struck({ [IE.IE_RACE]: 2 }), 1, "an elf of the second edition");
+	assert.ok(struck({ [IE.IE_RACE]: 2 }, { ...services, third: true }) <= 0, "an elf of the third");
+	const ward = (a) =>
+		a.fxqueue.addEffect(
+			fx({
+				Opcode: reg.resolveEffect({ name: "Protection:Opcode", opcode: -1 }),
+				Parameter2: reg.resolveEffect({ name: "State:Helpless", opcode: -1 }),
+				TimingMode: FX_DURATION.INSTANT_PERMANENT,
+			}),
+		);
+	assert.ok(struck({}, services, ward) <= 0, "whoever is immune to sleep");
+	assert.equal(applied.length, 2, "only the sleepers sleep");
+});
+
 test("Damage — EE special flags: drain to caster, cap to caster's missing hp (Actor.cpp:4517–4563)", () => {
 	const gd = gameDataWithDmginfo();
 	const services = {

@@ -960,7 +960,10 @@ export class Inventory {
 
 	/** Whether this creature has the weapon slot: its quick slot is not 0xffff (Inventory.cpp:648–651). */
 	#hasQuickSlot(slot) {
-		return !this.Owner?.getQuickSlot || this.Owner.getQuickSlot(slot - SLOT_MELEE) !== 0xffff;
+		// Port deviation (rule 25; CHRSETS-1): upstream asks by the distance from the first slot, which names a wrong set
+		// where a set has two slots.
+		const set = Inventory.getWeaponQuickSlot(slot);
+		return !this.Owner?.getQuickSlot || this.Owner.getQuickSlot(set) !== 0xffff;
 	}
 
 	/** AddSlotItemRes (Inventory.cpp:1652–1671) — create from resref, remainder to ground. */

@@ -387,7 +387,7 @@ the 15-second limit every 25 iterations (`PathFinder.cpp:308–339,430–470,550
 - Open list = **priority queue** ordered by `f + g/1000` (tie-break
   prefers deeper nodes); closed = hash of cells expanded.
 - Start = the actor's own pixel truncated to a searchmap cell (`smptSource`,
-  `PathFinder.cpp:322`; port `new SearchmapPoint(src)`, `core/PathFinder.js:430`).
+  `PathFinder.cpp:322`; port `new SearchmapPoint(src)`, `core/PathFinder.js:406`).
   A blocked start is **not** relocated — the mover's footprint is subtracted
   from the traversability it reads, so its own stamps never block it. End =
   `AdjustPositionDirected`
@@ -486,6 +486,11 @@ Line endpoints clamp to the last tile origin. `RandomFly` turns by one
 orientation or keeps its heading, then uses a single line endpoint for
 20 steps (`PathFinder.cpp:212–271`, `Movable.cpp:117–130`,
 `Actions.cpp:5809–5824`).
+
+**Who stands too narrow (port deviation, rule 25; NARROW-1).** From size three on, upstream wants the tiles around a creature free
+as well (radius = size − 2). Some creatures were placed where they have no such room, for example a harpy among the rocks of AR2100. They
+could never leave, and only said that they attack. In the original engine a creature of that size needs its own tile alone. The port
+leads a creature that does not fit at its own place as one of size two; all others keep upstream's rule.
 
 ## 6. Blocking / personal space
 

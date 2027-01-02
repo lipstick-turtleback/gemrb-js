@@ -386,6 +386,15 @@ export function findSpellType(name, level, clsMask, kit, services) {
 // InitSpellbook call (:423–425) has the same "the importer installs the resolver" shape.
 setFindSpellTypeResolver(findSpellType);
 
+/** The quick weapon slots as a character file lists them. */
+const WEAPON_SLOTS_IN_FILE = [0, 1, 2, 3];
+/**
+ * Port deviation (rule 25; CHRSETS-1): Icewind Dale II writes its four weapon sets as pairs, main hand and off hand.
+ * Upstream reads its saved games so (GAMImporter.cpp:360–369), but the eight slots of a character file in a row, and
+ * each set but the first lands in the place of another.
+ */
+const WEAPON_SETS_IN_FILE = [0, 4, 1, 5, 2, 6, 3, 7];
+
 const BG_CHR_HEADER_SIZE = 0x64;
 /**
  * Port deviation: upstream declares 0x21c (CREImporter.cpp:533) but WriteChrHeader then writes
@@ -943,10 +952,10 @@ export function importCreature(
 		if (actorName) actor.setName(actorName, 0);
 		const stats = actor.PCStats;
 		// SetupSlotCounts (:477–501): IWD2 has 8 weapon and 9 spell quick slots
-		const weapons = iwd2 ? 8 : 4;
+		const weapons = iwd2 ? WEAPON_SETS_IN_FILE : WEAPON_SLOTS_IN_FILE;
 		const spells = iwd2 ? 9 : 3;
-		for (let i = 0; i < weapons; i++) stats.QuickWeaponSlots[i] = header.readWord();
-		for (let i = 0; i < weapons; i++) stats.QuickWeaponHeaders[i] = header.readWord();
+		for (const i of weapons) stats.QuickWeaponSlots[i] = header.readWord();
+		for (const i of weapons) stats.QuickWeaponHeaders[i] = header.readWord();
 		for (let i = 0; i < spells; i++) stats.QuickSpells[i] = header.readResRef();
 		if (iwd2) {
 			for (let i = 0; i < spells; i++) stats.QuickSpellBookType[i] = header.readByte();
@@ -1517,14 +1526,14 @@ export function putCharacter(actor, services = {}, encoding = "windows-1252") {
 	if (!stats) throw new BinaryFormatError("Cannot write character without PC statistics");
 	const name = tlkStringFromString(actor.getShortName(), { encoding }).subarray(0, 32);
 	const headerSize = iwd2 ? IWD2_CHR_HEADER_SIZE : BG_CHR_HEADER_SIZE;
-	const weapons = iwd2 ? 8 : 4; // SetupSlotCounts (:477–501)
+	const weapons = iwd2 ? WEAPON_SETS_IN_FILE : WEAPON_SLOTS_IN_FILE; // SetupSlotCounts (:477–501)
 	const spells = iwd2 ? 9 : 3;
 	const header = new ByteWriter();
 	writeFixed(header, signature, 8);
 	header.bytes(name).pad(32 - name.length);
 	header.u32(headerSize).u32(cre.length);
-	for (let i = 0; i < weapons; i++) header.u16(stats.QuickWeaponSlots[i]);
-	for (let i = 0; i < weapons; i++) header.u16(stats.QuickWeaponHeaders[i]);
+	for (const i of weapons) header.u16(stats.QuickWeaponSlots[i]);
+	for (const i of weapons) header.u16(stats.QuickWeaponHeaders[i]);
 	for (let i = 0; i < spells; i++) header.resRef(stats.QuickSpells[i] ?? "");
 	if (iwd2) {
 		// innates (0xff) and songs (0xfe) are stored as book 0 here (:565–572)

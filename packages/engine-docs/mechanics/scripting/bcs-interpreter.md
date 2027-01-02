@@ -285,7 +285,7 @@ Sections 8–21 began as round notes written against the retired simulation. The
   `core/Scriptable/Movable.js:366–374` and it runs **before** any search is
   filed, which is what makes the opcode behave: `FindPath` answers an empty
   path for a same-pixel or same-tile request (`PathFinder.cpp:320,327`;
-  `PathFinder.js:432`), and an empty path is _no movement_, not a stop with a
+  `PathFinder.js:438`), and an empty path is _no movement_, not a stop with a
   head-turn (`Movable.js:527,537`). Pins: `r1449-walkto-guards.test.js:78` (the
   limb) and `find-path.test.js:234` (the empty route). The mover-side law has
   its home in [movement and pathfinding](../world/movement-and-pathfinding.md);

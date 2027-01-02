@@ -4686,7 +4686,13 @@ export class Actor extends Movable {
 		// stunning damage on a zero-min-hp target sleeps instead of killing
 		// (Actor.cpp:4499–4514; Modified[] is ieDword, so `<= 0` means == 0)
 		if (this.BaseStats[IE.IE_HITPOINTS] >>> 0 <= damage >>> 0) {
-			if (this.Modified[IE.IE_MINHITPOINTS] === 0 && damagetype & DAMAGE.DAMAGE_STUNNING) {
+			// Port deviation (rule 25; FISTDEATH-1): upstream keeps undead and those who cannot sleep at 1 hp for ever. The
+			// original engines let them die of a fist.
+			if (
+				this.Modified[IE.IE_MINHITPOINTS] === 0 &&
+				damagetype & DAMAGE.DAMAGE_STUNNING &&
+				this.#canBeKnockedOut()
+			) {
 				const below1hp = (damage - this.BaseStats[IE.IE_HITPOINTS] + 1) >>> 0;
 				const sleepRef = { name: "State:Helpless", opcode: -1 };
 				const sleep = this.fxqueue?.hasEffectWithParamPair(sleepRef, 0, 0) ?? null;
@@ -4970,6 +4976,20 @@ export class Actor extends Movable {
 		}
 
 		return true;
+	}
+
+	/** Port addition (FISTDEATH-1): whether a stunning blow puts this creature to sleep and not to death. */
+	#canBeKnockedOut() {
+		if (this.getStat(IE.IE_GENERAL) === IE.GEN_UNDEAD) return false;
+		const s = this.svc();
+		// elven progeny never sleeps under the third edition (FXOpcodes.cpp:2211–2215)
+		const race = this.getStat(IE.IE_RACE);
+		if (s.third && (race === 2 || race === 3)) return false;
+		const sleep = s.resolveEffect?.({ name: "State:Helpless", opcode: -1 }) ?? -1;
+		return !["Protection:Opcode", "Protection:Opcode2"].some((name) => {
+			const ward = s.resolveEffect?.({ name, opcode: -1 }) ?? -1;
+			return ward >= 0 && this.fxqueue?.hasEffectWithParam(ward, sleep);
+		});
 	}
 
 	/** SetBaseHP (Actor.cpp:1142–1145). */

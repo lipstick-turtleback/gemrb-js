@@ -138,7 +138,7 @@ and resets the map stencil viewport (`door-verify.test.js`). The engine plays th
   rules in this order — `TRAVEL ⇒ |PASSABLE`; `DOOR_IMPASSABLE|ACTOR ⇒ &~PASSABLE`; and
   `DOOR_OPAQUE` makes the value **become** `SIDEWALL`, discarding PASSABLE and both door bits.
   `RadiusFixupEntry` (`PathFinder.h:200–210`) composes the same rules a second time for a circle
-  of ≤ 2. The port is those two 256-entry tables (`core/PathFinder.js:616–629`), pinned by
+  of ≤ 2. The port is those two 256-entry tables (`core/PathFinder.js:622–635`), pinned by
   [`doors.fixup.test.js`](../../test/world/doors.fixup.test.js) against a recomputation of
   the three rules, not against the port's own constants.
 - **Line of sight**: only `SIDEWALL` stops a ray — and it stops it through the fixup above, not

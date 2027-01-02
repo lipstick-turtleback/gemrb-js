@@ -278,6 +278,7 @@ export class StoredObjects {
 		this.LastTargetPos = new Point(-1, -1); // ResetCastingState, Scriptable.cpp:60,933–938.
 		this.LastTarget = 0;
 		this.LastTargetPersistent = 0;
+		this.LastTargetNamed = 0; // whom the log named as attacked; a port addition (ATTACKLOG-1)
 		this.LastSpellOnMe = 0xffffffff;
 	}
 }

@@ -1583,12 +1583,17 @@ export function attackCore(sender, target, flags, runtime) {
 	if (!(flags & AC.NO_SOUND) && !sender.CurrentActionTicks && !runtime.gameControl?.inDialog?.()) {
 		// if the target changed, scream and display the attack message
 		if (target.getGlobalID() !== sender.objects.LastTargetPersistent) {
-			runtime.displaymsg?.displayConstantStringAction(
-				HCStrings.ActionAttack,
-				GUIColors.WHITE,
-				sender,
-				target,
-			); // GSUtils.cpp:1606
+			// Port deviation (rule 25; ATTACKLOG-1): LastTargetPersistent is set only by who reaches the target, so a
+			// creature behind a fence filled the log with the same line. The original engine keeps whom it named last.
+			if (target.getGlobalID() !== sender.objects.LastTargetNamed) {
+				sender.objects.LastTargetNamed = target.getGlobalID();
+				runtime.displaymsg?.displayConstantStringAction(
+					HCStrings.ActionAttack,
+					GUIColors.WHITE,
+					sender,
+					target,
+				); // GSUtils.cpp:1606
+			}
 			attacker.playWarCry(5);
 		}
 	}

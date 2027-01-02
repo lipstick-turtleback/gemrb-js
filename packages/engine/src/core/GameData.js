@@ -614,14 +614,12 @@ export class GameData {
 			if (!this.RtRows.has(itm.ItemResRef.toLowerCase())) {
 				const item = this.getItem(itm.ItemResRef, true);
 				if (!item) {
-					// Interface.cpp:3425. Port deviation (QUIETLOG-7): a table that names an item which does not exist is an
-					// error; a creature that carries one is how the game was shipped (the slimes of Icewind Dale II).
+					// Interface.cpp:3425. Port deviation (QUIETLOG-7): an error upstream, but the games were shipped so. In
+					// Icewind Dale II the slimes carry such an item, and RNDTRES.2DA names 00CIShiC, which nobody made.
 					this.#log(
-						loop ? "error" : "message",
+						"message",
 						"Interface",
-						loop
-							? `Nonexistent random item (bad table entry) detected: ${itm.ItemResRef}`
-							: `Item ${itm.ItemResRef} is not in the game: left out`,
+						`Item ${itm.ItemResRef}, named by a ${loop ? "treasure table" : "creature"}, is not in the game: left out`,
 					);
 					return false;
 				}

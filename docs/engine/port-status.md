@@ -12,7 +12,7 @@ The percentages say how much of GemRB's structure is here. They do not say how w
 
 ## At a glance
 
-- **Beyond GemRB:** **349 differences**, each with a ledger row and a test: see [`beyond-gemrb.md`](beyond-gemrb.md).
+- **Beyond GemRB:** **353 differences**, each with a ledger row and a test: see [`beyond-gemrb.md`](beyond-gemrb.md).
 - **Realistic structural coverage:** **97.3%** (139,291 / 143,162 must-port LOC).
 - **Remaining structural work:** **3,871 LOC** across 47 partial files.
 - **Pending work queue:** 8 items (1 P0 · 1 P1 · 1 P2 · 5 P3).
@@ -70,8 +70,8 @@ How much of each upstream function body's *shape* the port carries: branch point
 | `core/System/VFS.cpp` | **26.5%** | 99% | 815 |
 | `plugins/TTFImporter/TTFFontManager.cpp` | **33%** | 99% | 165 |
 | `plugins/SDLVideo/SDL20Video.cpp` | **46.1%** | 90% | 1,204 |
-| `core/PathFinder.cpp` | **47.1%** | 99% | 1,034 |
 | `plugins/FXOpcodes/FXOpcodes.cpp` | **48%** | 99% | 8,712 |
+| `core/PathFinder.cpp` | **48.1%** | 99% | 1,034 |
 | `plugins/IWDOpcodes/IWDOpcodes.cpp` | **50.6%** | 99% | 3,374 |
 | `core/Interface.cpp` | **51.7%** | 99% | 4,289 |
 | `core/Game.cpp` | **52%** | 99% | 2,705 |
