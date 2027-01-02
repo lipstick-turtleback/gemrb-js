@@ -151,6 +151,27 @@ test("GetArmorSound: IWDSound uses a_lthr/a_chain/a_plate with 1-8 (:11779–117
 	}
 });
 
+test("PLATESTEP-1: a game without ARM_04G and ARM_04H has no silent steps in plate", () => {
+	const drawn = (shipped) => {
+		const exists = (ref) => /^ARM_04[A-F]?$/i.test(ref) || shipped;
+		const actor = { ...armorCtx("4"), services: { gameData: { exists } } };
+		const sounds = new Set();
+		for (let seed = 1; seed <= 400; seed++) {
+			seedInstance(seed);
+			sounds.add(Actor.prototype.getArmorSound.call(actor));
+		}
+		return [...sounds].sort().join(" ");
+	};
+	const six = "ARM_04 ARM_04a ARM_04b ARM_04c ARM_04d ARM_04e ARM_04f";
+	assert.equal(drawn(false), six);
+	assert.equal(drawn(true), `${six} ARM_04g ARM_04h`);
+	assert.equal(
+		Actor.prototype.getArmorSound.call(armorCtx("S")),
+		"",
+		"armor that looks like nothing",
+	);
+});
+
 // ── PlayCritDamageAnimation (:2420) ─────────────────────────────────────────
 
 test("PlayCritDamageAnimation: the crits table row feeds AddAnimation(qf(row,0), -1, 45, ONCE|BLEND) (:2424–2429)", () => {

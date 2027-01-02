@@ -6961,6 +6961,13 @@ export class Actor extends Movable {
 			if (armorCode === "3") return `A_CHAIN${suffixes[idx]}`;
 			return `A_PLATE${suffixes[idx]}`; // 4
 		}
+		// Nor does any game have steps for the animation codes of a few creatures' armor, such as "SD".
+		if (!"234".includes(armorCode)) return "";
+		// Port deviation (rule 25; PLATESTEP-1): Baldur's Gate: Enhanced Edition has no ARM_04G and ARM_04H, and upstream's
+		// draw (:11864) makes every fifth or so of its steps in plate silent. Only what the game has is drawn.
+		const gameData = this.services?.gameData;
+		if (maxChar === 8 && gameData && !gameData.exists("ARM_04G", SClassID.IE_WAV_CLASS_ID, true))
+			maxChar = 6;
 		// generate a 1 letter suffix or emulate an empty string
 		const suffixes = "abcdefgh";
 		const idx = RAND(0, maxChar);

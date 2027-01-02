@@ -444,6 +444,12 @@ an AudioWorklet and gets messages, not shared memory: that needs response header
 engine's driver hardly changed. The page is the one that decides who owns a channel; a report about a sound that no longer plays there is ignored. Chunks go over once and stay until the page
 has dropped them, so sounds in use take memory twice.
 
+## 2027-01-02 · The tour of the areas walks with a party
+
+Owner question: why are areas checked without a party? `npm run areas:tour` went with the hero a new game opens with. In Durlag's Tower a basilisk turned that hero to stone, nobody was left, and
+37 areas were "visited" by no one. Now the five of the prepared saves go along (`--alone` leaves them out), and a party that is lost ends that game, so the next area gets a new one. All 37 areas
+were visited again and have no complaints. The tour also found steps in plate armor without a sound (PLATESTEP-1): the port asks the game how many it has, where upstream takes eight for granted.
+
 ## 2027-01-02 · The README, the web page and the gallery name both Icewind Dales (owner request)
 
 - The README, the player's guide, the welcome screen and the manifest say that Icewind Dale: Enhanced Edition and Icewind Dale II can be played. The
