@@ -14,6 +14,7 @@
 
 import { splitGamePath } from "@gemrb-js/formats/core/Resources/game-path.js";
 import { BlobRandomAccessFile } from "./blob-sync.js";
+import { setBlobSourceId } from "./block-cache.js";
 import { consoleLog } from "./console-log.js";
 
 const CHUNK = 8 * 1024 * 1024;
@@ -199,7 +200,7 @@ export class CachedFilesystem {
 			const task = this.lastCopy
 				.then(() => this.inner.open(relPosix))
 				.then((src) => this.#store(key, src))
-				.then(() => this.#indexStored(key))
+				.then(() => this.#indexStored(key, file.source))
 				.catch((err) =>
 					this.log(
 						"warning",
@@ -288,7 +289,7 @@ export class CachedFilesystem {
 		return { files: files.length - skipped.length, bytes: totalBytes, skipped };
 	}
 
-	async #indexStored(key) {
+	async #indexStored(key, source = null) {
 		if (!this.syncIndex) return;
 		const dir = await this.#dir();
 		// Called after a successful store, so a rejection here is a real failure,
@@ -297,7 +298,10 @@ export class CachedFilesystem {
 			this.log("debug", `cache index ${key} failed: ${err?.name ?? ""} ${err?.message ?? err}`);
 			return null;
 		});
-		if (handle) this.syncIndex.set(key, await handle.getFile());
+		if (!handle) return;
+		const copy = await handle.getFile();
+		if (source) setBlobSourceId(copy, source);
+		this.syncIndex.set(key, copy);
 	}
 
 	existsSync(relPosix) {

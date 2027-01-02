@@ -14,6 +14,7 @@ import test from "node:test";
 import { createLooseTextReader } from "../src/boot.js";
 import { hasMod, hasTobEx, hasWideScreenMod } from "../src/GUIScripts/GameCheck.js";
 import { SV } from "../src/plugins/GUIScript/GUIScript.js";
+import { bootSource } from "./boot-source.js";
 
 const source = (rel) => readFileSync(new URL(`../../../${rel}`, import.meta.url), "utf8");
 
@@ -89,7 +90,7 @@ test("W17-S6-10: HasMod answers from weidu.log through the wired reader (GameChe
 });
 
 test("W17-S6-10: a real boot wires readTextFile, and the pack law asks through the facade", () => {
-	const boot = source("packages/engine/src/boot.js");
+	const boot = bootSource;
 	assert.match(
 		boot,
 		/readTextFile: createLooseTextReader\(filesystem\)/,

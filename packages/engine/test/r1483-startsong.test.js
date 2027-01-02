@@ -23,12 +23,12 @@
 //     (row 0 of the demo's songlist is "****"), so a starred row became a playlist name.
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 import { isStar } from "@gemrb-js/formats/core/ie_types.js";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { actionLinksBatch } from "../src/core/GameScript/ActionLinks.js";
 import { ScriptRuntime } from "../src/core/GameScript/GameScript.js";
+import { bootSource } from "./boot-source.js";
 
 const handlers = Object.fromEntries(actionLinksBatch.map(([n, f]) => [n, f]));
 
@@ -119,7 +119,6 @@ test("a booted engine has a loaded music list and the StartSong seams", { skip }
 
 	// structural guard: every runtimeOptions key boot passes must exist on the runtime, so a
 	// constructor that forgets to copy one can never make an action silently dead again.
-	const bootSource = readFileSync(new URL("../src/boot.js", import.meta.url), "utf8");
 	const start = bootSource.indexOf("runtimeOptions: {");
 	const open = bootSource.indexOf("{", start);
 	let depth = 0;

@@ -16,10 +16,7 @@
 //              walk, so the world-map position and the autosave happen even when nobody is eligible.
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
 import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
@@ -33,6 +30,7 @@ import { AreaMap } from "../src/core/Map.js";
 import { CT } from "../src/core/Scriptable/Scriptable.js";
 import { Table } from "../src/core/Table.js";
 import { Actor, GameData } from "../src/index.js";
+import { bootSource } from "./boot-source.js";
 
 function captureLogs(fn) {
 	const lines = [];
@@ -54,7 +52,6 @@ function captureLogs(fn) {
 
 // Two PST-shaped rows: a `-1` mcol (the "row = stat" sentinel) and a stat name that does not resolve.
 // Column order is the real one (`unhardcoded/bg2ee/itemuse.2da`): label, STAT, FILE, MCOL, VCOL, WHICH.
-const SRC = join(dirname(fileURLToPath(import.meta.url)), "..", "src");
 
 const ITEMUSE_2DA = [
 	"2DA V1.0",
@@ -168,7 +165,7 @@ test("USE52-3: the item-services bag carries the opcode table, like the equippin
 	// seam; the item-use path did not, so an `EFFECT_PRESET_TARGET` effect stayed SELF. The bag is
 	// built inline in `bootEngine`, so this guards the wiring itself: a refactor that drops the name
 	// turns this red before the target override silently stops running again.
-	const boot = readFileSync(join(SRC, "boot.js"), "utf8");
+	const boot = bootSource;
 	const bag = boot.match(/itemServices:\s*\{[\s\S]*?\n\t\t\},/);
 	assert.ok(bag, "the itemServices literal is still in boot.js");
 	assert.match(bag[0], /opcodeFlags:\s*\(op\)\s*=>\s*registry\.getOpcodeFlags\(op\)/);

@@ -54,6 +54,11 @@ class HttpSyncFile {
 		this.size = size;
 	}
 
+	/** Its name in the block cache. */
+	get source() {
+		return this.url;
+	}
+
 	#range(start, end) {
 		const res = xhrSync(this.url, [start, end - 1]);
 		if (res.status !== 206 && res.status !== 200)

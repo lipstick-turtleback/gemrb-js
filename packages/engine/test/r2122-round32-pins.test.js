@@ -8,13 +8,13 @@
 // different law).
 //
 // TT30-5: `Interface.cpp:1537` builds the tooltip background only `if (!tooltipBG.IsEmpty() &&
-// !config.UseAsLibrary)`, the same rule the Start script (`boot.js:2864`) and the fog renderer
+// !config.UseAsLibrary)`, the same rule the Start script (`boot.js:1224`) and the fog renderer
 // (`:3056`) already follow. The port ignored the flag: latent, since no shipped caller sets it.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import { View } from "../src/core/GUI/View.js";
+import { bootSource } from "./boot-source.js";
 
 test("TT30-4: SetTooltip trims exactly WHITESPACE_STRING, not JS's trim set", () => {
 	const view = new View();
@@ -39,7 +39,7 @@ test("TT30-4: SetTooltip trims exactly WHITESPACE_STRING, not JS's trim set", ()
 test("TT30-5: a library host builds no tooltip background", () => {
 	// The guard is what a headless test can see (the art path needs a BAM); it mirrors the two other
 	// `!config.UseAsLibrary` gates in the same boot.
-	const boot = readFileSync(new URL("../src/boot.js", import.meta.url), "utf8");
+	const boot = bootSource;
 	assert.match(
 		boot,
 		/if \(tooltipBackRef && !config\.UseAsLibrary\) \{/,

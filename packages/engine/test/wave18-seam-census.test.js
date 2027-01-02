@@ -22,6 +22,7 @@ import { join } from "node:path";
 import test from "node:test";
 
 import { AnimCode, AvatarStruct, CharAnimations, WeaponType } from "../src/index.js";
+import { bootSource } from "./boot-source.js";
 
 const SRC = new URL("../src/", import.meta.url).pathname;
 const read = (rel) => readFileSync(join(SRC, rel), "utf8");
@@ -62,7 +63,7 @@ function ctxReads() {
 
 /** Everything boot puts on `fxctx`: the literal, the fxServices fill-in list, later writes. */
 function bootSupplied() {
-	const boot = read("boot.js");
+	const boot = bootSource;
 	const start = boot.indexOf("const fxctx = {");
 	const end = boot.indexOf("\n\t};", start);
 	assert.ok(start > 0 && end > start, "boot.js still builds the fxctx literal");
@@ -108,7 +109,7 @@ test("the CharAnimations services bag supplies every name CharAnimations.js read
 		].map((m) => m[1]),
 	);
 	// Boot's bag is the argument literal of the `createCharAnimationsFactory(cache…, {` call.
-	const boot = read("boot.js");
+	const boot = bootSource;
 	const call = boot.search(/createCharAnimationsFactory\(cache\.[^\n]*\{\n/);
 	assert.ok(call > 0, "boot.js still constructs the CharAnimations factory");
 	const bagStart = boot.indexOf("{\n", call);
@@ -122,7 +123,7 @@ test("the CharAnimations services bag supplies every name CharAnimations.js read
 	);
 	assert.ok(supplied.size >= 5, `bag parse found ${supplied.size} keys — the literal moved`);
 	// `getAvatarStruct`/`getAvatarsCount` are instance-bag seams: boot hands them to the actor,
-	// projectile and map bags (boot.js:3555–3556), and the factory installs its own copies on
+	// projectile and map bags (boot/actor-services.js:192–193), and the factory installs its own copies on
 	// itself (CharAnimations.js:2273–2274). They are not part of this bag upstream either.
 	const INSTANCE_BAG = new Set(["getAvatarStruct", "getAvatarsCount"]);
 	const missing = [...reads].filter((n) => !supplied.has(n) && !INSTANCE_BAG.has(n));

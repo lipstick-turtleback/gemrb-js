@@ -37,6 +37,7 @@ import {
 	installPythonBindings,
 	PY_BINDINGS,
 } from "../src/plugins/GUIScript/GUIScript.js";
+import { bootSource } from "./boot-source.js";
 
 const arm = "2DA V1.0\n0\n        A       B\nROW1    1       2\nROW2    3       4\n";
 // `getImage` is the SpriteFromPy ImageMgr seam (PythonConversions.cpp:94–107): a resref
@@ -382,7 +383,7 @@ test("every PY_BINDINGS entry resolves to a function or a real guiScriptSvc seam
 	// The facade is `{ ...dialogGuiSvc(), ... }`, so a seam may be defined in either builder;
 	// this smoke check accepts any property/method definition in boot.js, and the EE-gated
 	// test in r1749 asserts the authoritative version against the booted facade.
-	const bootSrc = readFileSync(new URL("../src/boot.js", import.meta.url), "utf8");
+	const bootSrc = bootSource;
 	const seams = new Set([...bootSrc.matchAll(/^\t+([A-Za-z_]\w*)\s*[:(,]/gm)].map((m) => m[1]));
 	const svc = facade();
 	for (const [name, impl] of Object.entries(PY_BINDINGS)) {

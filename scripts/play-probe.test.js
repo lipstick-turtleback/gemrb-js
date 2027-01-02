@@ -1,14 +1,21 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { lateReads, median, picturesIn } from "../tools/play-probe.mjs";
+import {
+	filesOfLines,
+	lateReads,
+	median,
+	partOf,
+	partsIn,
+	picturesIn,
+} from "../tools/play-probe.mjs";
 
 test("a profile is cut into its drawn pictures, the slowest first", () => {
 	const node = (id, functionName, ...children) => ({ id, callFrame: { functionName }, children });
 	const profile = {
 		nodes: [
 			node(1, "(root)", 2, 5),
-			node(2, "frameBody", 3),
+			node(2, "drawFrame", 3),
 			node(3, "draw", 4),
 			node(4, "draw"),
 			node(5, "idle"),
@@ -50,4 +57,39 @@ test("the middle time is not moved by one slow picture", () => {
 	const times = [3, 900, 2, 4, 3];
 	assert.equal(median(times), 3);
 	assert.deepEqual(times, [3, 900, 2, 4, 3], "the list stays as it is");
+});
+
+test("a profile is summed by part of the program, and its longest work without a pause is named", () => {
+	const node = (id, functionName, lineNumber, ...children) => ({
+		id,
+		callFrame: { functionName, lineNumber },
+		children,
+	});
+	const profile = {
+		nodes: [
+			node(1, "(root)", -1, 2, 5),
+			node(2, "tick", 2, 3, 4),
+			node(3, "slice", -1), // the browser's own, asked for by tick
+			node(4, "read", 4),
+			node(5, "(idle)", -1),
+		],
+		samples: [2, 3, 5, 4, 5],
+		timeDeltas: [0, 1000, 2000, 9000, 1000, 500],
+	};
+	const lines = filesOfLines(
+		"\n// packages/engine/src/core/Scriptable/Actor.js\nfunction tick() {}\n// ../node_modules/fflate/esm/browser.js\nread",
+	);
+	const { parts, stretches } = partsIn(profile, ({ lineNumber }) => lines[lineNumber] ?? "");
+	assert.deepEqual(Object.fromEntries(parts), {
+		"engine core/Scriptable": 3,
+		idle: 9.5,
+		fflate: 1,
+	});
+	assert.deepEqual(
+		stretches.map(({ ms }) => ms),
+		[3, 1],
+	);
+	assert.equal(stretches[0].by.get("tick"), 3, "with what it calls");
+	assert.equal(partOf("packages/platform-web/src/block-cache.js"), "platform-web");
+	assert.equal(partOf("../../node_modules/fflate/esm/browser.js"), "fflate");
 });

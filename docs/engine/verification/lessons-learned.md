@@ -1887,3 +1887,9 @@ nearest row below a number, so nothing was missing and nothing was logged, and e
 
 Prevention: when a table is lent to another game, compare it with that game's own files for every number in use, not for a sample. For a lookup
 that falls back, count the numbers that fell.
+
+**2027-01-02: a shortcut that switched itself off.** Two getters in a list that is read thousands of times a tick made its "nothing can have changed"
+test always fail (SVCSETTLE-1). Everything stayed right and became ten times as dear, and 12,000 tests have no opinion on that.
+
+Prevention: a shortcut with a condition says so when the condition cannot hold (`settleServices` throws). What a tick costs is a test of its own
+(`tests/integration/engine-speed.test.js`), against a yardstick and not in milliseconds.

@@ -5,7 +5,6 @@
 // Audit: docs/engine/archive/audits/audit-round57-load-idempotence-2026-12-16.md
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
 	EventMgr,
@@ -14,6 +13,7 @@ import {
 	registerInterfaceHotKeys,
 	resetInterfaceHotKeys,
 } from "../src/index.js";
+import { bootSource } from "./boot-source.js";
 
 // `RegisterHotKeyCallback(ToggleConsole, ' ', GEM_MOD_CTRL)` (Interface.cpp:670).
 const CTRL_SPACE = (GEM_MOD.CTRL << 16) | 0x20;
@@ -76,7 +76,7 @@ test("LI57-5: the console hotkey is registered once per EventMgr, never appended
 });
 
 test("LI57-1: no load-path statement decodes the area and discards the result", () => {
-	const source = readFileSync(new URL("../src/boot.js", import.meta.url), "utf8");
+	const source = bootSource;
 	// A bare call at statement position is the shape that wasted 0.71 ms per load.
 	const discarded = [...source.matchAll(/^[\t ]*parseAreEntities\(/gm)];
 	assert.deepEqual(

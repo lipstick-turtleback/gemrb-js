@@ -483,3 +483,45 @@ apart for each, and three pictures of each game on the welcome screen.
   twice. Each picture lists the games that used it instead, and deleting one game's pictures spares those of the others.
 - **The saves are listed without an engine** from the manifest that `SaveFilesystem` writes. Deleting one takes the same lock
   as saving and changes the revision, so a window with the older list cannot write over it.
+
+## 2027-01-02 — What belongs on a thread, measured
+
+**Owner question:** is it worth moving more of the engine to threads, and what should be rebuilt for speed and upkeep?
+
+- **The measurement found a defect first (SVCSETTLE-1).** Two getters among the services of all actors took more than half of
+  every frame. With them gone, a frame in Trademeet (98 creatures) takes 6.7 ms instead of 24.2, and in Saradush 8.8 instead of 19.5.
+- **What to do next, with the numbers:** [threads and structure](plans/threads-and-structure-plan.md).
+
+## 2027-01-02 — What a tick costs is a test
+
+**Owner request:** carry out the improvements of the [threads and structure plan](plans/threads-and-structure-plan.md), one by one.
+
+`tests/integration/engine-speed.test.js` ticks two crowded places in Node.js and compares the quickest round with a fixed piece of work, so the
+limit does not depend on the computer. The limits are about three times today's cost: a small loss passes, a lost shortcut does not.
+`npm run probe -- parts` shows where the time of a picture goes. `-- slow` had found no pictures since the drawing function got a new name.
+
+## 2027-01-02 — Ways are found on two threads
+
+The port had GemRB's threads for this (`PathFinderScheduler.cpp:181–231`), and no page started them. It does now: `dist/path-worker.js`, twice.
+
+- **Two, not up to eight** (`InterfaceConfig.cpp:28–36`). GemRB's threads share the map; each of ours has a copy of it, sent again when it changes.
+- **An order starts a tick later,** as in GemRB: the way is asked for at the end of one tick and taken in the next. Until then a walker keeps to its old way.
+- **Everything else finds ways at once, as before:** Node.js, the picture check, and a page whose threads do not start. The log says so then.
+- One order to walk used to stop the page for 60 ms in Trademeet. Now none of it is on the page (`tests/integration/ways-on-threads.test.js`).
+
+## 2027-01-02 — The browser unpacks ahead
+
+The plan asked for a worker that reads and unpacks. The browser has one: `DecompressionStream` works away from the page's thread, and
+`fetch` does as well. So `webCompression` only keeps what was unpacked ahead until the engine's own `inflateSync` asks for the same bytes, and nothing in
+the engine changed. The bytes are compared whole, not by a checksum, and each result is given away once, because a reader may write into it.
+Pictures of windows (`PVRZ`) are still unpacked on the page: 14 ms for the largest.
+
+## 2027-01-02 — `bootEngine` comes apart, by subject
+
+`boot.js` had 9,233 lines and was changed more often than any other file. 3,400 of them are now in 23 modules under `engine/src/boot/`.
+
+- **Moved, not rewritten.** Each part is the old text inside a function `create…(boot)`. It takes by name what exists by then, and reads as `boot.x` what comes or
+  changes later. Those are getters in `bootEngine`, so the order of the boot is the same.
+- **A part that changes a variable gets a setter beside the getter** (`createLoading`: the running save). Two were missed at first, and 101 tests said so.
+- **Everything exported from `boot.js` still is.** Tests that pin the text of the boot read all parts together (`packages/engine/test/boot-source.js`).
+- There is no upstream file to mirror here: in GemRB this is the constructor of `Interface` and its globals.

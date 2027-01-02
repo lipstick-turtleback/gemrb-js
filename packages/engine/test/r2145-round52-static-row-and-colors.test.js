@@ -63,8 +63,7 @@ test("QSLOT50-3: a class row is assigned into the static DefaultButtons (Actor.c
 		a.createStats();
 		assert.notDeepEqual(DefaultButtons.slice(0, 3), [11, 11, 11], "precondition: not the test row");
 		a.services.classcount = 10;
-		a.services.guiBTDefaults = { 2: row(11) };
-		a.services.otherGUIButtons = [];
+		a.services.getActionButtonTables = () => ({ guiBTDefaults: { 2: row(11) } });
 
 		a.initButtons(2, true);
 		assert.deepEqual(
@@ -81,7 +80,7 @@ test("QSLOT50-3: SetActionButtonRow copies, so later static writes do not move a
 		const a = new Actor({});
 		a.createStats();
 		a.services.classcount = 10;
-		a.services.guiBTDefaults = { 2: row(11) };
+		a.services.getActionButtonTables = () => ({ guiBTDefaults: { 2: row(11) } });
 		a.initButtons(2, true);
 		DefaultButtons[0] = 99; // someone else's later class write
 		assert.equal(a.PCStats.QSlots[0], 11, "the actor owns its copy of the row");
@@ -94,8 +93,10 @@ test("QSLOT50-3: a class with no matching OtherGUIButtons row keeps the static a
 		// non-player class inherits the last row written — that is upstream's behaviour, not a bug.
 		const services = {
 			classcount: 10,
-			guiBTDefaults: { 2: row(22) },
-			otherGUIButtons: [{ clss: 200, buttons: row(33) }],
+			getActionButtonTables: () => ({
+				guiBTDefaults: { 2: row(22) },
+				otherGUIButtons: [{ clss: 200, buttons: row(33) }],
+			}),
 		};
 		const a = new Actor(services);
 		a.createStats();

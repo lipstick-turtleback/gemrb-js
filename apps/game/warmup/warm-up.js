@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Reads ahead what a game will need: the art of its windows, and the figures, spells and words of those who are near.
 import { mainLogger, parseChu, SClassID, talkBackgroundNames } from "@gemrb-js/engine";
+import { webCompression } from "@gemrb-js/platform-web/compression";
 import {
+	bringer,
 	FIRST_MOVES,
 	fightersNear,
 	LAST_MOVES,
@@ -83,7 +85,12 @@ export function warmUp(eng, pack) {
 			() => eng.game.pcs.flatMap(files.spells),
 			() => movesOf(fighters(), loadMove, LAST_MOVES),
 		],
-		willNeed: (ref, type) => eng.scheduler.willNeed(ref, type),
+		willNeed: bringer({
+			willNeed: (ref, type) => eng.scheduler.willNeed(ref, type),
+			loaded: (ref, type) => eng.gameData.factory.isLoaded(ref, type) !== -1,
+			read,
+			unpackAhead: webCompression.unpackAhead,
+		}),
 		area: () => eng.game.getCurrentArea(),
 		idle,
 		later,

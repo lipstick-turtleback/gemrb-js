@@ -7,11 +7,11 @@
 //             (GUIScript.cpp:8018–8030 merges first and builds the action last).
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 import { parseDlg } from "@gemrb-js/formats/plugins/DLGImporter/DLGImporter.js";
 import { DialogHandler } from "../src/core/DialogHandler.js";
 import { consolidateLoot } from "../src/plugins/GUIScript/GUIScript.js";
+import { bootSource } from "./boot-source.js";
 
 test("LANEA-F1: a corrupt DLG leaves the handler with no dialog, and says why", () => {
 	// The importer still throws — that is its own contract for direct callers.
@@ -35,7 +35,7 @@ test("LANEA-F1: a corrupt DLG leaves the handler with no dialog, and says why", 
 });
 
 test("LANEA-F1 wiring: boot's dialog loader catches the importer's throw", () => {
-	const boot = readFileSync(new URL("../src/boot.js", import.meta.url), "utf8");
+	const boot = bootSource;
 	const loader = boot.match(/loadDialog: \(ref\) => \{[\s\S]{0,1200}?\n\t\t\t\},/);
 	assert.ok(loader, "the dialog loader moved; re-derive this pin");
 	assert.match(loader[0], /try \{\s*return importDialog\(/, "importDialog must be wrapped");

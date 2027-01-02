@@ -6,6 +6,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { bootSource } from "./boot-source.js";
 
 const root = new URL("../../../", import.meta.url);
 
@@ -180,7 +181,7 @@ test("TIM25-F4/F5, SPAWN-R25-F4, CLK25-05/06: the corrected cites are in place",
 		"IE_AMBI_LOOPING is Ambient.h:17",
 	);
 	assert.match(
-		source("packages/engine/src/boot.js"),
+		bootSource,
 		/GlobalID, 0 when nothing spawned \(Map\.cpp:2859/u,
 		"CreateCreature returns the GlobalID, as Map::SpawnCreature does",
 	);

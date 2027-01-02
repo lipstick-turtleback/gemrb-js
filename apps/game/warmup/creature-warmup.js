@@ -113,6 +113,26 @@ export function* movesOf(all, load, moves) {
 }
 
 /**
+ * Bring a file into memory and, if it is packed, unpack it away from the page's thread (UNPACKAHEAD-1).
+ * @param {{ willNeed: (ref: string, type: number) => Promise<void> | null, loaded: (ref: string, type: number) => boolean,
+ *   read: (ref: string, type: number) => Uint8Array | null, unpackAhead: (stream: Uint8Array) => Promise<void> }} services
+ * @returns {(ref: string, type: number) => Promise<void> | null} null when nothing is left to wait for
+ */
+export function bringer({ willNeed, loaded, read, unpackAhead }) {
+	const unpack = (ref, type) => {
+		const bytes = read(ref, type);
+		const packed = bytes && String.fromCharCode(...bytes.subarray(0, 4)) === "BAMC";
+		return packed ? unpackAhead(bytes.subarray(12)) : null; // after the signature and the length
+	};
+	return (ref, type) => {
+		if (type !== SClassID.IE_BAM_CLASS_ID) return willNeed(ref, type);
+		if (loaded(ref, type)) return null;
+		const coming = willNeed(ref, type);
+		return coming ? coming.then(() => unpack(ref, type)) : unpack(ref, type);
+	};
+}
+
+/**
  * Look around every second and do what is new, while the browser promises enough time for one more file.
  * @param {object} services `plans`, functions that give the pieces of work for the present fighters, the most urgent
  *   first: a name, by which each is done once, what to do, which may return more pieces, and the file it reads, if any;

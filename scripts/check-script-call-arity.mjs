@@ -124,7 +124,7 @@ export const KNOWN_OVERFLOWS = new Map([
 	// Empty by construction: every site the map ever held was a facade seam dropping its second
 	// argument — `svc.getSpell(ref, true)` in GUIScripts/Spellbook.js:430,:446,:524, and
 	// `svc.loadTable(name, silent)` in GUIScripts/CommonTables.js:5, which turned out to be a
-	// *comment* (see `stripComments`). The Spellbook sites were real, and boot.js:6565–6566 now
+	// *comment* (see `stripComments`). The Spellbook sites were real, and boot/gui-script-services.js:451–452 now
 	// honours the explicit argument instead of dropping it, which is what the ratchet asks for —
 	// "fix the seam and delete its row". The map stays exported so the next overflow is a
 	// deliberate, reviewable entry rather than a silently tolerated one.
@@ -779,6 +779,19 @@ function callers(dir) {
 	return out.sort();
 }
 
+/** The source of `FACADE_FILE` with that of its parts, as if they were one file: what a part is given (`boot.x`) is named `x` there. */
+export function readFacade() {
+	const file = join(ROOT, FACADE_FILE);
+	const folder = file.replace(/\.js$/, "");
+	const parts = readdirSync(folder).map((name) =>
+		readFileSync(join(folder, name), "utf8")
+			.replaceAll('from "./', 'from "./boot/')
+			.replaceAll('from "../', 'from "./')
+			.replace(/\bboot\.(?=\w)/g, ""),
+	);
+	return [readFileSync(file, "utf8"), ...parts].join("\n");
+}
+
 /** Reads what `FACADE_FILE` imports, by path or by the name of a package; null when there is no such module. */
 export function moduleReader() {
 	const beside = dirname(join(ROOT, FACADE_FILE));
@@ -795,7 +808,7 @@ export function moduleReader() {
 
 function main() {
 	const bindings = readFileSync(join(ROOT, BINDINGS_FILE), "utf8");
-	const facadeText = readFileSync(join(ROOT, FACADE_FILE), "utf8");
+	const facadeText = readFacade();
 	const readModule = moduleReader();
 	const facade = facadeArities(facadeText, readModule);
 	const arities = bindingArities(bindings, facadeText, readModule);

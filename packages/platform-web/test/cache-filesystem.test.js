@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
+import { BlobRandomAccessFile } from "../src/blob-sync.js";
+import { blockCache } from "../src/block-cache.js";
 import {
 	CachedFilesystem,
 	cacheKey,
@@ -223,6 +225,29 @@ test("sync reads: OPFS hits come from the prepareSync index; misses read the sou
 		await next.prepareSync();
 		assert.deepEqual([...next.openSync("data/a.bif").readSync(3, 1)], [13]);
 		assert.equal(sourceReads, 1);
+	} finally {
+		restore();
+	}
+});
+
+test("COPYBLOCKS-1: what was read of the original is still there when its copy takes over", async () => {
+	const restore = installBlobXhr();
+	try {
+		const bytes = new Uint8Array([10, 11, 12, 13]);
+		const root = fakeDir();
+		const inner = innerFs({ "data/a.bif": bytes });
+		const original = new BlobRandomAccessFile(mockBlob(bytes), "a");
+		inner.openSync = () => original;
+		const fs = new CachedFilesystem(inner, { namespace: "n", root: async () => root });
+		await fs.prepareSync();
+		await fs.openSync("data/a.bif").willNeed(0, 4);
+		await fs.settle();
+		const copy = fs.openSync("data/a.bif");
+		assert.equal(fs.stats.hits, 1, "the copy is in use");
+		const before = blockCache.stats.fetches;
+		assert.equal(copy.willNeed(0, 4), null);
+		assert.deepEqual([...copy.readSync(0, 4)], [...bytes]);
+		assert.equal(blockCache.stats.fetches, before, "nothing is read twice");
 	} finally {
 		restore();
 	}

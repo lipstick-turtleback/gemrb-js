@@ -355,12 +355,12 @@ video seam (a 100×80 frame, a 60×40 MOS at (30,40), two PCs and two notes).
 
 ## DI seams (no globals, rule 11)
 
-| GemRB global                               | JS seam                                                                                                                                               |
-| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `core->HasFeature(GREY_DISABLED_CONTROLS)` | `window.manager.services.hasFeature` (Button.cpp:113)                                                                                                 |
-| `GetGame()->GetGameTime()` draw clock      | `window.manager.services.getMilliseconds` (Button DidDraw)                                                                                            |
-| `gamedata->GetTextFont()` label fallback   | engine-injected `services.getButtonFont` (boot wires `Interface.getButtonFont`, `boot.js:7020`) via `CHUImporter.GetButton` (CHUImporter.cpp:250,278) |
-| `core->GetGUIFPS()` cycle advance          | `Interface.update`'s game-state step → `globalColorCycle.advanceTime` (`Interface.js:5020` ≡ Interface.cpp:1062)                                      |
+| GemRB global                               | JS seam                                                                                                                                                                  |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `core->HasFeature(GREY_DISABLED_CONTROLS)` | `window.manager.services.hasFeature` (Button.cpp:113)                                                                                                                    |
+| `GetGame()->GetGameTime()` draw clock      | `window.manager.services.getMilliseconds` (Button DidDraw)                                                                                                               |
+| `gamedata->GetTextFont()` label fallback   | engine-injected `services.getButtonFont` (boot wires `Interface.getButtonFont`, `boot/gui-script-services.js:912`) via `CHUImporter.GetButton` (CHUImporter.cpp:250,278) |
+| `core->GetGUIFPS()` cycle advance          | `Interface.update`'s game-state step → `globalColorCycle.advanceTime` (`Interface.js:5020` ≡ Interface.cpp:1062)                                                         |
 
 ## Window anchors — `Window::SetPosition` (Window.cpp:262–282)
 

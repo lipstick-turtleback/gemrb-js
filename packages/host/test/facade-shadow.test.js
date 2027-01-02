@@ -127,7 +127,7 @@ function memberNames(body) {
 const SHADOWED = ["game", "gs", "loadGame", "loadWindow", "saveConfig"];
 
 test("the host bags carry no member that shadows an engine GUI-script binding", () => {
-	const boot = stripComments(read("packages/engine/src/boot.js"));
+	const boot = stripComments(read("packages/engine/src/boot/gui-script-services.js"));
 	const host = stripComments(read("packages/host/src/windows.js"));
 	const bindings = stripComments(read("packages/engine/src/plugins/GUIScript/GUIScript.js"));
 

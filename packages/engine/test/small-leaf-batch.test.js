@@ -83,7 +83,9 @@ test("CreateStats (Actor.cpp:6562) / SetActionButtonRow (Actor.cpp:9155) / InitB
 	// InitButtons: QSlots[0] == 0xff -> load the class default row (GUIBTDefaults[cls])
 	a.PCStats.QSlots[0] = 0xff;
 	a.services.classcount = 10;
-	a.services.guiBTDefaults = { 2: new Array(GUIBT_COUNT).fill(42) };
+	a.services.getActionButtonTables = () => ({
+		guiBTDefaults: { 2: new Array(GUIBT_COUNT).fill(42) },
+	});
 	a.initButtons(2, false);
 	assert.equal(a.PCStats.QSlots[0], 42, "fighter default row loaded");
 	// already-initialized (QSlots[0] != 0xff) and not forced -> no-op

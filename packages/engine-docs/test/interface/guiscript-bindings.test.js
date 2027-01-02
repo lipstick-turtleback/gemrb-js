@@ -22,9 +22,12 @@ import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { PY_BINDINGS } from "@gemrb-js/engine/plugins/GUIScript/GUIScript.js";
-import { bindingArities, moduleReader } from "../../../../scripts/check-script-call-arity.mjs";
+import {
+	bindingArities,
+	moduleReader,
+	readFacade,
+} from "../../../../scripts/check-script-call-arity.mjs";
 
-const FACADE_FILE = new URL("../../../engine/src/boot.js", import.meta.url);
 const PORT_FILE = new URL("../../../engine/src/plugins/GUIScript/GUIScript.js", import.meta.url);
 const ORACLE = new URL(
 	"../../../../_refs_/gemrb-master/gemrb/plugins/GUIScript/GUIScript.cpp",
@@ -186,7 +189,7 @@ test("the arity gate resolves all three entry shapes: 276 of the 279 names carry
 	);
 
 	// Second half: with `boot.js` as the facade, the 65 aliases resolve through their seam.
-	const facadeSource = readFileSync(FACADE_FILE, "utf8");
+	const facadeSource = readFacade();
 	const withFacade = bindingArities(portSource, facadeSource, moduleReader());
 	assert.equal(withFacade.size, 276, "276 of the 279 names");
 	assert.deepEqual(

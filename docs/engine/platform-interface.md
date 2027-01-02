@@ -87,7 +87,9 @@ each time, up to 1 MiB (READBLOCK-1).
 An open file may offer `willNeed(offset, length)`, a hint as `POSIX_FADV_WILLNEED`: the engine will read this range soon. Both web
 readers then bring its blocks into the block cache with an asynchronous read, and a read that comes sooner reads for itself.
 The engine passes the hint from a resource name to the bytes of its archive (`ResourceManager.willNeed`, READAHEAD-1), never waits
-for it, and works the same on a host without it.
+for it, and works the same on a host without it. The browser's own copy of a file shares the blocks of the original (COPYBLOCKS-1).
+`webCompression.unpackAhead(stream)` unpacks a zlib stream on a thread of the browser's own (`DecompressionStream`); the next `inflateSync` of
+the same bytes takes the result. 32 MiB at most wait to be taken (UNPACKAHEAD-1).
 One-time import: `CachedFilesystem.importAll()` copies the whole install (except `movies/`,
 `music/`) into OPFS and writes a `__tree.json` manifest (paths, types, sizes, source mtimes);
 `ImportedFilesystem`
@@ -217,10 +219,10 @@ On Node, call `pathFinderWorkerFactory(module)` of
 `import.meta.resolve("@gemrb-js/engine/core/PathFinderWorker.js")`. Browser hosts can call
 `pathFinderWorkerFactory(workerURL)` from `@gemrb-js/platform-web/pathfinder-worker`
 with the absolute or page-relative URL of a module bundle made from
-`@gemrb-js/platform-web/pathfinder-worker-entry` (this repo ships no such bundle — the host's
-bundler emits one from that entry, which imports the same engine worker). Both sides use the
+`@gemrb-js/platform-web/pathfinder-worker-entry` (the page's is `apps/game/dist/path-worker.js`). Both sides use the
 same portable route solver.
-Call `scheduler.stop()` when the host tears down the game. A host without a
+`bootEngine` takes the factory as `createPathFinderWorker`, with `PathfinderThreadsCount` in its config, and `close()` stops the threads. The page
+starts two, GemRB's least number: each keeps a copy of the map, where GemRB's threads share one. A host without a
 worker factory can select zero-worker `"immediate"` (default) or
 `"queued"` mode.
 

@@ -13,8 +13,8 @@ import { fileURLToPath } from "node:url";
 
 import { FX_RESULT } from "../src/index.js";
 import { buildFxOpcodes } from "../src/plugins/FXOpcodes/handlers.js";
-import { buildIwdOpcodes } from "../src/plugins/IWDOpcodes/IWDOpcodes.js";
 import { buildPstOpcodes } from "../src/plugins/PSTOpcodes/PSTOpcodes.js";
+import { bootSource } from "./boot-source.js";
 
 const SRC = fileURLToPath(new URL("../src/", import.meta.url));
 const PLUGINS = [
@@ -65,7 +65,7 @@ function literalKeys(src, header) {
 }
 
 test("every ctx seam the opcode plugins read is supplied by boot (or by the plugin default)", () => {
-	const boot = stripComments(readFileSync(`${SRC}boot.js`, "utf8"));
+	const boot = stripComments(bootSource);
 	const supplied = new Set();
 	// `fxctx.NAME = …` assignments
 	for (const m of boot.matchAll(/fxctx\.([A-Za-z_$][\w$]*)\s*=/g)) supplied.add(m[1]);

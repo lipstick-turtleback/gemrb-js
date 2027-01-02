@@ -17,8 +17,24 @@ function isSettled(src) {
 }
 
 /**
- * The comparison takes about 6 µs for the 230 services of an actor. So the boot freezes that list
- * when it is complete, and a frozen list is not compared again.
+ * Closes a list that is complete, so that no call compares it again.
+ * @template {object} T
+ * @param {T} services
+ * @returns {T}
+ */
+export function settleServices(services) {
+	Object.freeze(services);
+	if (isSettled(services)) return services;
+	const getters = Object.entries(Object.getOwnPropertyDescriptors(services))
+		.filter(([, { get }]) => get)
+		.map(([name]) => name);
+	// two getters here once took more than half of every frame, and nothing said so (SVCSETTLE-1)
+	throw new TypeError(`services read by every actor must be functions, not getters: ${getters}`);
+}
+
+/**
+ * The comparison takes about 6 µs for the 230 services of an actor. So the boot closes that list
+ * when it is complete (`settleServices`), and a closed list is not compared again.
  * @param {object} owner the instance holding `services` and the cache slot
  * @param {string} slot property name for this layer's cache entry
  * @param {object|null} base the layer below as its own `memoSvc` returned it a moment ago, or null.

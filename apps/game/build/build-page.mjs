@@ -13,7 +13,7 @@ import esbuild from "esbuild";
 
 const GAME = resolve(import.meta.dirname, "..");
 const ROOT = resolve(GAME, "../..");
-/** The scripts of the game page: its own, and those of its other threads, which it expects beside it: one enlarges pictures, one mixes sound. */
+/** The scripts of the game page: its own, and those of its other threads, which it expects beside it: one enlarges pictures, one mixes sound, two find ways. */
 const PAGE_SCRIPTS = [
 	{ out: "main", in: join(GAME, "main.js") },
 	{
@@ -23,6 +23,10 @@ const PAGE_SCRIPTS = [
 	{
 		out: "sound-thread",
 		in: fileURLToPath(import.meta.resolve("@gemrb-js/platform-web/sound-thread")),
+	},
+	{
+		out: "path-worker",
+		in: fileURLToPath(import.meta.resolve("@gemrb-js/platform-web/pathfinder-worker-entry")),
 	},
 ];
 export const SITE_SCRIPTS = PAGE_SCRIPTS.map(({ out }) => `dist/${out}.js`);

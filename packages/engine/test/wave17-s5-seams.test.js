@@ -7,8 +7,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { bootSource } from "./boot-source.js";
 
-const boot = readFileSync(new URL("../src/boot.js", import.meta.url), "utf8");
+const boot = bootSource;
 const mod = readFileSync(new URL("../src/plugins/GUIScript/GUIScript.js", import.meta.url), "utf8");
 
 test("W17-S5-02: scriptCoreSeams carries getCurrentContainer / log / setEventFlag", () => {

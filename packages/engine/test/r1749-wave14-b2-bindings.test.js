@@ -12,6 +12,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { PY_BINDINGS } from "../src/plugins/GUIScript/GUIScript.js";
+import { bootSource } from "./boot-source.js";
 
 const ENABLED = process.env.GRB_TEST_EE === "1";
 const skip = ENABLED ? false : "set GRB_TEST_EE=1 to check the booted facade";
@@ -54,7 +55,7 @@ test("r1749/S6-02: the 67 engine-facing aliases point at a boot seam, not at not
 	// each alias is a string seam name; the booted check below proves the facade answers them
 	const aliases = Object.entries(PY_BINDINGS).filter(([, impl]) => typeof impl === "string");
 	assert.ok(aliases.length >= 60, `only ${aliases.length} aliases`);
-	const bootSrc = readFileSync(new URL("../src/boot.js", import.meta.url), "utf8");
+	const bootSrc = bootSource;
 	// wave-15 W15-37: scan only the two functions that build the facade — guiScriptSvc and the
 	// dialogGuiSvc it spreads — so a seam name that merely appears in an unrelated literal
 	// elsewhere in boot.js no longer satisfies the check.

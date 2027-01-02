@@ -171,3 +171,8 @@ export function blobSourceId(blob) {
 	}
 	return id;
 }
+
+/** A browser's copy of a file is that file: what was read of the one is there for the other (COPYBLOCKS-1). */
+export function setBlobSourceId(blob, id) {
+	blobIds.set(blob, id);
+}

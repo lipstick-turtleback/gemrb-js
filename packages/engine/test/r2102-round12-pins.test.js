@@ -31,6 +31,7 @@ import { applyMaximumFrameRate, getDisplayMessage } from "../src/core/Interface.
 import { OverHeadMsg } from "../src/core/Scriptable/OverHeadText.js";
 import { gain } from "../src/GUIScripts/GUICommon.js";
 import { openQuitMsgWindow, openVideoOptions } from "../src/GUIScripts/GUIOPT.js";
+import { bootSource } from "./boot-source.js";
 
 const quiet = { warning() {}, debug() {}, message() {}, error() {}, getLevel: () => 0 };
 const SRC = new URL("../src/", import.meta.url);
@@ -168,7 +169,7 @@ test("CLK12-1: GlobalTimer reads the live TimeStruct ticksPerSec (GlobalTimer.cp
 	assert.equal(snapshot.updateViewport(34), false);
 	// the boot's own construction shares the struct (the constructor's own body, not a
 	// later `time: timeStruct` elsewhere in the file)
-	const boot = read("boot.js");
+	const boot = bootSource;
 	const start = boot.indexOf("const timer = new GlobalTimer({");
 	assert.ok(start > 0, "boot builds the GlobalTimer");
 	const ctor = boot.slice(start, boot.indexOf("});", start));

@@ -6,6 +6,7 @@
  *
  * `inflateSync`/`deflateSync` are the synchronous zlib codec the engine's ZLibManager uses
  * (GemRB links zlib and inflates in-line); browsers have no sync zlib, so fflate supplies it.
+ * What a host has had unpacked ahead (`unpackAhead`) is handed over instead, without work.
  *
  * @module compression
  */
@@ -39,12 +40,69 @@ function trailerAt(bytes, at, sum) {
 	);
 }
 
+/** The most that waits unpacked to be taken; the longest unasked goes first. */
+const MOST_AHEAD = 32 * 1024 * 1024;
+
+/**
+ * Streams unpacked ahead of their use (UNPACKAHEAD-1), each given away once: its taker may change the bytes.
+ * @param {(bytes: Uint8Array) => Promise<Uint8Array>} inflate
+ */
+export function createUnpackedStreams(inflate, budget = MOST_AHEAD) {
+	/** @type {Map<string, {packed: Uint8Array, out: Uint8Array}>} by length and checksum of the packed stream */
+	const ready = new Map();
+	let held = 0;
+	const nameOf = (packed) => `${packed.length}:${packed.subarray(-4).join()}`;
+	const sizeOf = ({ packed, out }) => packed.length + out.length;
+	const drop = (name) => {
+		const entry = ready.get(name);
+		if (!entry) return;
+		held -= sizeOf(entry);
+		ready.delete(name);
+	};
+	return {
+		/** @param {Uint8Array} packed a whole zlib stream, which nobody changes afterwards */
+		async add(packed) {
+			const entry = { packed, out: await inflate(packed) };
+			const name = nameOf(packed);
+			drop(name);
+			ready.set(name, entry);
+			held += sizeOf(entry);
+			for (const oldest of ready.keys()) {
+				if (held <= budget) break;
+				drop(oldest);
+			}
+		},
+		/** The unpacked bytes of this very stream, or null. */
+		take(packed) {
+			const name = nameOf(packed);
+			const entry = ready.get(name);
+			if (!entry?.packed.every((byte, i) => byte === packed[i])) return null;
+			drop(name);
+			return entry.out;
+		},
+		get held() {
+			return held;
+		},
+	};
+}
+
+/** `DecompressionStream` works on a thread of the browser's own. */
+async function inflate(bytes) {
+	const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate"));
+	return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+const unpacked = createUnpackedStreams(inflate);
+const unzlib = (bytes) => unpacked.take(bytes) ?? unzlibSync(bytes);
+
 /**
  * @implements {import("@gemrb-js/formats/core/Resources/contracts.js").CompressionService}
  */
 export const webCompression = {
+	/** Unpack a stream away from the page's thread, for the `inflateSync` that will ask for it. */
+	unpackAhead: unpacked.add,
 	inflateSync(bytes) {
-		return unzlibSync(bytes);
+		return unzlib(bytes);
 	},
 	/**
 	 * Inflate plus the input bytes the zlib stream used, as the Node adapter reports
@@ -58,7 +116,7 @@ export const webCompression = {
 	 * @returns {{ out: Uint8Array, consumed: number }}
 	 */
 	inflateSyncInfo(bytes) {
-		const out = unzlibSync(bytes);
+		const out = unzlib(bytes);
 		const sum = adler32(out);
 		const n = bytes.length;
 		if (n >= 6 && trailerAt(bytes, n - 4, sum)) return { out, consumed: n };
@@ -84,10 +142,7 @@ export const webCompression = {
 	deflateSync(bytes) {
 		return zlibSync(bytes);
 	},
-	async inflate(bytes) {
-		const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate"));
-		return new Uint8Array(await new Response(stream).arrayBuffer());
-	},
+	inflate,
 	async deflate(bytes) {
 		const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream("deflate"));
 		return new Uint8Array(await new Response(stream).arrayBuffer());

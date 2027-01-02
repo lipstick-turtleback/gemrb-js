@@ -155,7 +155,7 @@ refuses costs nothing but the attempt — upstream reopens the resource for ever
 (`path->GetResource(ResRef, type2)` inside the loop, `core/ResourceManager.cpp:207–212`) — and the
 next one tries; that is exactly how a Bink stream and a native Interplay stream both live under
 `.mve`. The port mirrors the walk in `createMoviePlayer`, including the reopen (it rewinds the stream before each candidate — §5); the boot imports
-the Bink module before the MVE one (`packages/engine/src/boot.js:644–645`), so the Bink decoder is
+the Bink module before the MVE one (`packages/engine/src/boot.js:413–414`), so the Bink decoder is
 the first `.mve` candidate there and the native decoder the fallback.
 
 ## 5. The platform seams, and where each law is pinned
@@ -196,12 +196,12 @@ keyed by extension alone, so a second registration for `.mve` could name `MVEPla
 the Bink descriptor; it now names the descriptor it returns (MOVIE-2).
 
 **Boot policy.** The boot plays movies through one seam, `playGameMovie(ref, flags)`
-(`packages/engine/src/boot.js:6238–6275`): a `windowServices.playMovie` override wins; without a
+(`packages/engine/src/boot.js:3928–3965`): a `windowServices.playMovie` override wins; without a
 `makeMoviePlayer` factory it logs and returns `-1`; a second request while one is pending
 waits for the end of the first (MOVIE-4); then it calls `interfacePlayMovie` with the config, the music and
 ambient managers, the factory, the microsecond clock, the video driver and `saveConfig`. The boot
-wires that function into the script bindings and the game (`boot.js:5222`, `boot.js:5417`,
-`boot.js:7089`, `boot.js:7574`). The host supplies the factory: `apps/game/boot/open-game.js` passes
+wires that function into the script bindings and the game (`boot.js:3016`, `boot.js:3211`,
+`boot.js:4070`, `boot.js:4445`). The host supplies the factory: `apps/game/boot/open-game.js` passes
 `createWebMovieFactory(...)` from `@gemrb-js/platform-web/movies`, and that factory is a
 **codec seam, not a drawing surface**. It builds a `BrowserMoviePlayer`
 (`packages/platform-web/src/movies.js:20–55`) which extends the ported `MoviePlayer` — so `isPlaying`,

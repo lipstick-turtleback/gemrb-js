@@ -13,10 +13,10 @@
 // decisions are one value.
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
+import { bootSource } from "./boot-source.js";
 
-const SOURCE = readFileSync(new URL("../src/boot.js", import.meta.url), "utf8");
+const SOURCE = bootSource;
 
 test("boot answers no game-family question with a literal type comparison", () => {
 	// The family law is GUIScripts/GameCheck.js (GameCheck.py:15–52); a `gameType === "…"`

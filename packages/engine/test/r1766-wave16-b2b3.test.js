@@ -24,6 +24,7 @@ import { IF } from "../src/core/Scriptable/Scriptable.js";
 import { Actor, GFFlags, IE } from "../src/index.js";
 import { parseAre, parseAreEntities, serializeAre } from "../src/plugins/AREImporter/AREFormat.js";
 import { importArea } from "../src/plugins/AREImporter/AREImporter.js";
+import { bootSource } from "./boot-source.js";
 
 function captureLog(fn) {
 	const lines = [];
@@ -95,8 +96,7 @@ test("W16-S2-01 GetActor's RULES_3ED block (AREImporter.cpp:1128–1152)", () =>
 });
 
 test("W16-S5-03/04/05 the GUIScript facade carries getGame, feats and resetActionBar", async () => {
-	const { readFileSync } = await import("node:fs");
-	const boot = readFileSync(new URL("../src/boot.js", import.meta.url), "utf8");
+	const boot = bootSource;
 	const facade = boot.slice(
 		boot.indexOf("function guiScriptSvc()"),
 		boot.indexOf("return installPythonBindings(svc);"),
@@ -238,7 +238,7 @@ test("W16-S5-06 Tooltip::TextSize returns the text size (Tooltip.cpp:102–105)"
 
 test("W16-S1-03/05/06 the Interface-ctor laws have a live call site in boot", async () => {
 	const { readFileSync } = await import("node:fs");
-	const boot = readFileSync(new URL("../src/boot.js", import.meta.url), "utf8");
+	const boot = bootSource;
 	assert.match(boot, /\n\t\tsetVFSConfig\(\{/, "Interface.cpp:281 — VFS gets the config");
 	assert.match(
 		boot,

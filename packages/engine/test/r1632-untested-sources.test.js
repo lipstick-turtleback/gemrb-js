@@ -16,7 +16,7 @@ import { AudioPlaybackConfig, AudioPoint } from "@gemrb-js/formats/core/Audio/Pl
 import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
-import { memoSvc } from "../src/core/ServiceCache.js";
+import { memoSvc, settleServices } from "../src/core/ServiceCache.js";
 import { parseVar, VAR_RECORD_SIZE } from "../src/core/VarFile.js";
 import { RgbaSurface } from "../src/core/Video/RgbaSurface.js";
 
@@ -89,6 +89,22 @@ test("r1632 L-5: memoSvc rebuilds only when the services map changes (identity o
 	assert.equal(memoSvc(late, "low", null, build), early);
 	late.services = { a: 2 };
 	assert.notEqual(memoSvc(late, "low", null, build), early, "another list is another matter");
+});
+
+test("SVCSETTLE-1: the services of all actors are closed, and a getter among them is refused", () => {
+	const services = settleServices({ a: 1, b: () => 2 });
+	assert.ok(Object.isFrozen(services));
+	const list = {
+		a: 1,
+		get late() {
+			return 2;
+		},
+	};
+	assert.throws(
+		() => settleServices(list),
+		/not getters: late/,
+		"it would be compared on every call",
+	);
 });
 
 // ── core/Video/RgbaSurface.js ────────────────────────────────────────────────
