@@ -212,9 +212,14 @@ test("UpdateControlStatus (:67–84, :113–122): a dialogue swaps the two text 
 	const largeArea = areaIn(dlg);
 	assert.ok(smallArea && largeArea, "both windows carry a text area");
 
+	const gold = { setText: (text) => (gold.text = text) };
+	const { getControl } = dlg;
+	dlg.getControl = (id) => (id === 0x10000009 ? gold : getControl.call(dlg, id));
+	svc.game.partyGold = 462;
 	svc.game.controlStatus = GS.DIALOG | GS.MEDIUMDIALOG;
 	svc.gameGetFirstSelectedPC = () => null;
 	Iwd2.updateControlStatus();
+	assert.equal(gold.text, "462", "the party's gold beside the talk (TALKGOLD-1)");
 
 	assert.equal(dlg.isVisible(), true, ":81 largeMW.SetVisible(True)");
 	assert.equal(dlg.isDisabled?.(), false, ":82 largeMW.SetDisabled(False)");

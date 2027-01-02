@@ -1331,7 +1331,10 @@ function fxSetUnconscious(owner, target, fx, ctx) {
 		target.baseStateSet(IE.STATE_HELPLESS | IE.STATE_SLEEP); // don't awaken on damage
 	} else {
 		target.stateSet(IE.STATE_HELPLESS | IE.STATE_SLEEP);
-		if (fx.Parameter2 || !ctx.hasFeature(GFFlags.HAS_EE_EFFECTS)) {
+		// Port deviation (rule 25; SLEEPWAKE-1): upstream lets nobody wake but in the Enhanced Editions. The spell of
+		// IWD2 says that damage wakes, and its engine looks at the parameter too.
+		const byParameter = ctx.hasFeature(GFFlags.HAS_EE_EFFECTS) || corrects(ctx, "SLEEPWAKE-1");
+		if (fx.Parameter2 || !byParameter) {
 			target.setSpellState(OpcodeParams.SS_NOAWAKE);
 			target.extstateSet(IE.EXTSTATE_DOESNT_AWAKEN_ON_DAMAGE);
 		}

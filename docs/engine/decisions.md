@@ -332,3 +332,13 @@ port gives every name a least brightness of 120 and keeps its tint.
 
 **The first fights of Icewind Dale II are easy on purpose.** A whole warehouse of goblins took six hit points from the party, which looked
 like a fault in the rolls. It is in the files: the goblins of Targos have bad luck, and luck lowers every die they throw.
+
+## 2027-01-02 · Who sleeps in Icewind Dale II wakes when he is hurt (SLEEPWAKE-1)
+
+Upstream wakes a hurt sleeper only where the effects of the Enhanced Editions are on. In all other games he sleeps on. The Sleep of
+Icewind Dale II says "will awaken upon taking damage", and the original engine keeps somebody asleep only if the spell's second parameter
+asks for it. The profile of that game now chooses by the parameter. The classic games keep upstream's rule.
+
+**Casts in the log (CASTTEXT-1).** Upstream gave the casts a switch of their own, which the settings of the old games do not know, and sets
+it when the page of message options is opened. For Icewind Dale II it is now set from the start, as its original tells of casts wherever it
+tells of attacks.

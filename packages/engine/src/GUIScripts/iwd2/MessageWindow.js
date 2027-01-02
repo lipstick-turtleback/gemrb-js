@@ -25,6 +25,7 @@ import { AutoresizeFlags, ViewFlags } from "../../core/GUI/View.js";
 import { WindowFlags, WindowPosition } from "../../core/GUI/Window.js";
 import {
 	buttonSetPicture,
+	gameGetPartyGold,
 	getPlayerPortrait,
 	viewSetBackground,
 } from "../../plugins/GUIScript/GUIScript.js";
@@ -206,6 +207,11 @@ export function updateControlStatus() {
 		expand = GS.LARGEDIALOG;
 		largeMW.setVisible(true);
 		largeMW.setDisabled(false);
+		// Port addition (rule 25; TALKGOLD-1): the window has a field for the party's gold, which the original keeps
+		// up to date and upstream leaves empty.
+		largeMW
+			.getControl(0x10000009)
+			?.setText(String(gameGetPartyGold({ game: svc.gs?.getGame?.() ?? svc.game })));
 	} else {
 		largeMW.setVisible(false);
 	}

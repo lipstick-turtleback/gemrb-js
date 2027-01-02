@@ -71,6 +71,14 @@ test("a longer text takes the smaller letters, and one too long for the box the 
 	assert.equal(text.textContainer.margin.left, 0);
 });
 
+test("Icewind Dale II has no larger letters: its questions only move to the middle", () => {
+	const text = area(new Region(17, 17, 234, 76));
+	dressQuestion(box([text, button(17, 120)]), { gameType: "iwd2", getFont: () => null });
+	text.setText("Are you sure you wish to rest?");
+	assert.equal(text.textContainer.font, SMALL);
+	assert.equal(text.textContainer.margin.top, (76 - 14) / 2, "one line of 30 letters fits");
+});
+
 test("a game without the correction keeps its boxes", () => {
 	const text = area();
 	dressQuestion(box([text, button(79)]), { ...svc, gameType: "bg2" });

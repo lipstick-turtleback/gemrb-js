@@ -365,6 +365,7 @@ export class Game extends Scriptable {
 		const old = this.partyGold;
 		const sum = ((old | 0) + add32) | 0; // signed(PartyGold) + add, in int
 		this.partyGold = Math.max(0, sum) >>> 0; // std::max(0, …) into the ieDword field
+		this.services.setEventFlag?.(EF_CONTROL); // TALKGOLD-1: the talk window of IWD2 shows it
 		const displaymsg = this.services.displaymsg;
 		if (old < this.partyGold) {
 			displaymsg?.displayConstantStringValue(

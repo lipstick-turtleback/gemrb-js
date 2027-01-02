@@ -1969,6 +1969,15 @@ export function createCharAnimationsFactory(avatarRows, services = {}) {
  *   hasFeature?: (flag:number)=>boolean, logger?: object }} deps
  */
 /**
+ * The kinds of messages a game begins with, from its settings. Port addition (rule 25; CASTTEXT-1): bit 64, the
+ * casts, is upstream's own, and its options page sets it unasked (GUIOPT.py:366). The settings of IWD2 know it not,
+ * and no cast was told until that page was opened.
+ */
+export function feedbackLevelOf(gameType, level = 0) {
+	return corrects({ gameType }, "CASTTEXT-1") ? level | 64 : level;
+}
+
+/**
  * The vendored `unhardcoded/<gameType>/gemrb.ini` sets boot may read. Upstream never picks a
  * table by name: `LoadGemRBINI` asks for the `gemrb` resref (`Interface.cpp:1500`) and the
  * resource manager answers with the mounted `unhardcoded/<GameType>` set (`:388–402`), so the
@@ -5352,7 +5361,7 @@ export async function bootEngine({
 	};
 	// Globals::Init runs EVERY effect plugin's initializer once the whole context is ready
 	// (EffectQueue.cpp:34–48, Globals::Init :108–118) — and both builders *copy* the bag they
-	// are handed (`FXOpcodes/handlers.js:5923` `const c = { …stubs, ...ctx }`), so registering
+	// are handed (`FXOpcodes/handlers.js:5926` `const c = { …stubs, ...ctx }`), so registering
 	// a plugin before a seam is filled leaves that plugin holding an object that never learns
 	// the name. r2201 filled `getGameControl`/`getListFrom2DA`/`getEffect` 15 lines *after*
 	// `buildFxOpcodes(fxctx)` had already snapshotted it, so opcode 0x133 Reveal:Tracks still
@@ -5638,7 +5647,9 @@ export async function bootEngine({
 		// (Actor.cpp:1577–1578) sets it from "Effect Text Level". Seed it now that the
 		// dictionary exists — unhardcoded defaults ship 126; the early all-pass
 		// defaults above cover boot-time calls before this point.
-		setFeedbackLevel(dictionary.get("Effect Text Level") ?? 0);
+		const feedback = feedbackLevelOf(gameType, dictionary.get("Effect Text Level"));
+		dictionary.set("Effect Text Level", feedback);
+		setFeedbackLevel(feedback);
 		actorServices.hasFeedback = hasFeedback;
 		displaymsg.services.hasFeedback = hasFeedback;
 		script.runtime.hasFeedback = hasFeedback;
@@ -6526,7 +6537,7 @@ export async function bootEngine({
 			/** Local wall-clock hour (iwd2/Start.py:33 `datetime.now()`). Port addition:
 			 * Python's calendar call has no C++ counterpart, and "time" is one of the
 			 * closed platform boundaries (platform-interface.md) — the precedent inside
-			 * the engine is Interface.js's `Date.now()` timer clock (Interface.js:4492). */
+			 * the engine is Interface.js's `Date.now()` timer clock (Interface.js:4493). */
 			getLocalHour: () => new Date().getHours(),
 			/** GemRB.GetSprite (GUIScript.cpp:3520–3564) — the binding the GUI scripts call
 			 * as `GetSprite(resref[, grad, cycle, frame, size])`. A **method**, because

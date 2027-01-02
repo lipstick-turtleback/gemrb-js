@@ -189,7 +189,7 @@ bonus in the total arrives **negated** — see "ReverseToHit and the
 THAC0/APR import" below.
 
 Branches (upstream `fx_to_hit_modifier`, `FXOpcodes.cpp:2563–2591` → port
-`fxToHit`, `handlers.js:1535–1555`):
+`fxToHit`, `handlers.js:1538–1558`):
 
 - `default:` + `case MOD_ADDITIVE` (`FXOpcodes.cpp:2569–2572`):
   `HandleFxBonus(p1, permanent)` (`CombatInfo.cpp:278–294`) — transient
@@ -201,11 +201,11 @@ Branches (upstream `fx_to_hit_modifier`, `FXOpcodes.cpp:2563–2591` → port
 - `MOD_ABSOLUTE` (`:2561–2568`): permanent `SetBase(p1)`; transient
   `SetFxBonus(p1 − GetBase(), ADDITIVE)` — upstream's own FIXME "two such
   effects probably should not stack, but they do for now" (`:2565`) falls
-  out of the same math. Port identical (`handlers.js:1542–1545`).
+  out of the same math. Port identical (`handlers.js:1545–1548`).
 - `MOD_PERCENT` (`:2569–2576`): `percentage = GetBase()*p1/100`. The product
   is `int * ieDword`, so it promotes to unsigned 32 bits and **wraps before
   the divide**; the port reproduces that with `((base * p1) >>> 0) / 100`
-  (`handlers.js:1546–1552`). Then the same permanent/transient pair. The
+  (`handlers.js:1549–1555`). Then the same permanent/transient pair. The
   sibling test pins that wrap with a literal vector: base 17 times p1 = 2³¹
   gives 21 474 836, not the 365 072 220 a float multiply would.
 - Always `return FX_PERMANENT` (`:2578`) — durations live in the queue, the
@@ -219,7 +219,7 @@ _is_ `BaseStats[IE_TOHIT /*7*/]`, which `SetBase` writes
 `RefreshTotal` (`:262–274`), the six bonus setters (`:294–314`),
 `HandleFxBonus` (`:369–378`) — and the CRE importer seeds it with the
 record's signed THAC0 byte (`ToHit.SetBase(parsed.thac0)`,
-`CREImporter.js:670`). `Actor.getToHit` (`Actor.js:2569–2648`) ends with the
+`CREImporter.js:672`). `Actor.getToHit` (`Actor.js:2569–2648`) ends with the
 generic fold, negated under `ReverseToHit` exactly as `Actor::GetToHit`
 (`Actor.cpp:7110`, fold at `Actor.cpp:7178–7180`). Neither the oracle nor the port has
 a `HandleGenericBonus`: the generic line goes through the ordinary
@@ -401,7 +401,7 @@ sees real creature numbers. **The whole saves+resists+luck block is read
 the `| 0` read law, deviation 1), where a `SetBase` runtime write would
 pass through `ClampStat` (`Actor.cpp:2566`; its signed bypass `:2520`
 keeps negatives from being maximized either way). Seeding therefore uses
-the import-time raw write (`CREImporter.js:1079–1090`, a `signedByte` per stat, no `ClampStat`), which also mirrors
+the import-time raw write (`CREImporter.js:1081–1092`, a `signedByte` per stat, no `ClampStat`), which also mirrors
 upstream's `Modified` sync (normally done by the first `resetStats` pass,
 `Actor.cpp:2900+` — we seed both arrays so combat before the first tick
 already sees the values). Ground truth on the BG2 demo disc (AR0601):
@@ -514,7 +514,7 @@ fumble handling (`Actor.cpp:7552–7582,7617–7623`).
 
 **Where.** `performAttack`'s dice block (`Actor.js:8713–8724`); the CRE importer
 writes the flags dword into `BaseStats[IE_MC_FLAGS]` (slot 215, `ie_stats.h:514`)
-raw (`CREImporter.js:606`), mirroring `str->ReadDword(act->BaseStats[IE_MC_FLAGS])`
+raw (`CREImporter.js:608`), mirroring `str->ReadDword(act->BaseStats[IE_MC_FLAGS])`
 (`plugins/CREImporter/CREImporter.cpp:829`). The weapon header carries the
 alt triplet (`altDiceSides`/`altDiceThrown`/`altDamageBonus`, Item.h, read
 in `ITMImporter.cpp`) through the ext header (`ITMImporter.js:33,38`).

@@ -20,6 +20,7 @@ const MAX_WINDOW_HEIGHT = 240;
 const MAX_TEXT_WIDTH = 620;
 /** Room at the sides of the text. */
 const SIDE_MARGIN = 24;
+const SMALL_MARGIN = 10;
 
 /** The text area or label of a window that only asks or tells something, or null. */
 export function questionText(window) {
@@ -39,9 +40,12 @@ export function questionText(window) {
 export function dressQuestion(window, svc) {
 	if (!corrects(svc, "QUITBOX-1")) return;
 	const text = questionText(window);
-	const font = text && svc.getFont("QUESTION");
-	if (!font) return;
-	if (text instanceof TextArea) text.style = { middle: { font, margin: SIDE_MARGIN } };
+	if (!text) return;
+	// Icewind Dale II has one good font for texts, a picture font, and small boxes: there only the place changes.
+	const larger = svc.getFont("QUESTION");
+	const font = larger ?? text.font;
+	if (text instanceof TextArea)
+		text.style = { middle: { font, margin: larger ? SIDE_MARGIN : SMALL_MARGIN } };
 	else {
 		text.font = font;
 		text.setAlignment(IE_FONT_ALIGN_CENTER | IE_FONT_ALIGN_MIDDLE);

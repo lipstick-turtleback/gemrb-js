@@ -6,6 +6,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Region } from "@gemrb-js/formats/core/Region.js";
+import { feedbackLevelOf } from "../src/boot.js";
 import { GameControl, ScreenFlags } from "../src/core/GUI/GameControl.js";
 import { CursorFeedback } from "../src/core/GUI/WindowManager.js";
 import { getConfig, hasFeedback, setConfig, setFeedbackLevel } from "../src/core/Interface.js";
@@ -57,4 +58,10 @@ test("SetCutSceneMode takes cursor feedback down/up via WindowManager (:2695–2
 	assert.equal(wm.cursorFeedback, CursorFeedback.MOUSE_NO_TOOLTIPS); // restored from config
 	assert.equal(gc.screenFlags & (1 << ScreenFlags.Cutscene), 0);
 	setConfig(null);
+});
+
+test("IWD2 tells of casts although its settings do not know that switch (CASTTEXT-1)", () => {
+	assert.equal(feedbackLevelOf("iwd2", 62), 126);
+	assert.equal(feedbackLevelOf("bg2", 62), 62);
+	assert.equal(feedbackLevelOf("iwd2"), 64);
 });

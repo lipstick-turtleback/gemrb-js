@@ -14,6 +14,9 @@ export const iwd2 = Object.freeze({
 		"SCROLLTEXT-1",
 		"STORENAME-1",
 		"STOREROW-1",
+		"QUITBOX-1",
+		"SLEEPWAKE-1",
+		"CASTTEXT-1",
 	]),
 	defaultActions: [14, 16, 28], // Defend, the first weapon and what the other hand holds
 	textRoom: [6, 4, 2, 4],

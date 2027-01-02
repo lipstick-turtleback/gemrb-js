@@ -453,8 +453,10 @@ export function resolveSpellIndex(index, level, type, kit) {
 	const entry = splList[index];
 	const ret = entry?.findSpell(level, useType) ?? "";
 	if (!ret && entry) {
+		// Port deviation (QUIETLOG-4): upstream calls it an error. The creatures of the game are made so, and the spell
+		// is found below; one that is not found is told of by the caller.
 		Log(
-			LogLevel.ERROR,
+			LogLevel.DEBUG,
 			"CREImporter",
 			"Spell ({} of type {}) found at unexpected level ({})!",
 			index,

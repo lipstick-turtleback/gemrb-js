@@ -207,7 +207,7 @@ skill byte at 534). Three rules the pins hold:
 Port deviations, both logged (rule 12):
 
 - **Seek, not assert.** The oracle reads the 72 class pages back to back and asserts each starts
-  at its stored offset (`:1668–1673`). The port seeks to the stored offset, which is the same read
+  at its stored offset (`CREImporter.cpp:1671–1676`). The port seeks to the stored offset, which is the same read
   whenever the assert would hold.
 - **Truncated bodies are refused.** A body shorter than the fixed part (signature + 1566 + 8 = 1582
   bytes) is refused with a named `BinaryFormatError` before any field is read. Upstream's short

@@ -1683,7 +1683,8 @@ export function compressSave(folder, overrideRunning, services) {
 		str.close();
 	}
 	const end = services.getMilliseconds?.() ?? 0;
-	services.log?.("WARNING", "Core", `${end - start} ms (compressing SAV file)`);
+	// Port deviation (QUIETLOG-1): upstream warns. A saved game is nothing to warn of.
+	services.log?.("MESSAGE", "Core", `${end - start} ms (compressing SAV file)`);
 	return GEM_OK;
 }
 

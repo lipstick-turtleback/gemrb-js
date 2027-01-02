@@ -120,7 +120,7 @@ Consequences worth knowing before reading a `wildmag` row:
   or 7 — the case-'3' reroll sets 7 — spends nothing.
 
 Port: `fxForceSurge` writes through the same macro
-(`packages/engine/src/plugins/FXOpcodes/handlers.js:2291–2296`) and `spellCast`
+(`packages/engine/src/plugins/FXOpcodes/handlers.js:2294–2299`) and `spellCast`
 performs the same removal (`core/Scriptable/Scriptable.js:1375–1380`). Pinned by
 [`wild-surge.forcesurge.test.js`](../../test/magic/wild-surge.forcesurge.test.js):
 the constant value, the additive and percent arms, the Parameter2-vs-Parameter1

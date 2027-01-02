@@ -233,6 +233,10 @@ InterruptCasting = true                       # :2240
 return FX_PERMANENT                           # :2241
 ```
 
+IWD2 is different in this port (SLEEPWAKE-1): a sleeper wakes when it is hurt unless `Parameter2` is set, because the
+text of its Sleep spell says so and its own engine looks at nothing but the parameter. Upstream's feature check lets
+nobody wake there.
+
 The two bits are written **together** and only the sleep bit is ever cured:
 `Cure:Sleep` (op 2, `fx_cure_sleep_state`, `:1066–1074`) base-cures
 `STATE_SLEEP`, removes the op-39 effects and the sleep icon, and sets the

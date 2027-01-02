@@ -206,7 +206,7 @@ when `update` is true does it: fade a growing storm out if neither rain nor snow
 `WB_HASWEATHER` is unset — roll the area's weather and start it (`StartRainOrSnow(true, …)`,
 `:2311+`). `StartRainOrSnow` — which returns early when `conditional` and rain or snow is already
 falling (`:2313–2316`) — sets `WeatherBits = w | WB_HASWEATHER` and starts the matching audio
-(`DS_RAIN`/`DS_SNOW`/lightning, port `Game.js:1609–1652`).
+(`DS_RAIN`/`DS_SNOW`/lightning, port `Game.js:1610–1654`).
 
 **A dead branch, recorded.** `GetGlobalTint`'s weather case (`Game.js:1466–1469`) returns `nullptr`
 for rain and falls through to the same `nullptr`; BG1/BG2 rain simply has no tint. There is no
@@ -233,9 +233,9 @@ lightning in 39, snow in 8, fog in 8. The extremes and the instructive cases:
 `packages/engine/src/core/Map.js` — `getLighting` (`:809–814`), `getLightLevel` (`:818–828`),
 `getWeather` (`:3106–3116`), `hasWeather` (`:3160–3170`);
 `packages/engine/src/core/Game.js` — the three tint constants (`:87–89`), the weather bits
-(`:61–63,92–93`), `isDay` (`:843–846`), `getGlobalTint` (`:1485–1511`), `applyGlobalTint`
-(`:1745–1758`), `startRainOrSnow` (`:1610–1653`), `drawWeather`
-(`:1988–2003`);
+(`:61–63,92–93`), `isDay` (`:844–847`), `getGlobalTint` (`:1486–1512`), `applyGlobalTint`
+(`:1746–1759`), `startRainOrSnow` (`:1611–1654`), `drawWeather`
+(`:1989–2004`);
 `packages/engine/src/core/TileOverlay.js:58–61` for the tile-pass tint;
 `packages/engine/src/plugins/AREImporter/AREFormat.js:225–231` for the word offsets.
 

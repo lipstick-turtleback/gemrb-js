@@ -2539,6 +2539,16 @@ test("State:Sleep bloodrage/elf veto + HELPLESS|SLEEP + no-awaken (FXOpcodes.cpp
 	assert.ok(a.hasSpellState(OpcodeParams.SS_NOAWAKE), "no-awaken spell state");
 	assert.ok(hasIcon(a, PI.SLEEP), "sleep icon");
 	assert.equal(a.InterruptCasting, true, "casting interrupted");
+	// IWD2: damage wakes the sleeper, unless the spell's parameter says otherwise (SLEEPWAKE-1)
+	const sleepOfIwd2 = buildFxOpcodes({ ...ctx, gameType: "iwd2" }).find(
+		(d) => d.name === "State:Sleep",
+	);
+	for (const Parameter2 of [0, 1]) {
+		const sleeper = wiredActor(reg);
+		sleepOfIwd2.fn(sleeper, sleeper, fx({ FirstApply: 0, TimingMode: 0, Parameter2 }));
+		assert.ok(sleeper.stateGet(IE.STATE_SLEEP));
+		assert.equal(sleeper.hasSpellState(OpcodeParams.SS_NOAWAKE), Parameter2 === 1);
+	}
 	// iwd2 elf (race 2) immune
 	const elf = wiredActor(reg, {}, { [IE.IE_RACE]: 2 });
 	const iwd2 = { ...ctx, hasFeature: (f) => f === GFFlags.RULES_3ED };

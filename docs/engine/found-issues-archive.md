@@ -8,6 +8,18 @@ Findings fixed from 2026-12-22 on, newest first. The 850 older sections, back to
 `git show eb7337ec3:docs/engine/found-issues-archive.md`. An id in a comment that is not listed here is in that version.
 Do not use its ids again: new findings need new names.
 
+## 2027-01-02T23:59Z · The town of Targos, and a fight against a mage
+
+Found by playing Icewind Dale II through every house of the town, and by losing three times against Phaen of the Rags.
+
+| id          | sev | port location                                                             | oracle cite                                 | finding                                                                                                                                          | status                                                     |
+| ----------- | --- | ------------------------------------------------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------- |
+| SLEEPWAKE-1 | P1  | `plugins/FXOpcodes/handlers.js` `fxSetSleep`; `game-profiles/src/iwd2.js` | `plugins/FXOpcodes/FXOpcodes.cpp:2217–2241` | Nobody hurt in his sleep woke in IWD2, so a single Sleep was the end of a party. The text of the spell says that damage wakes. Upstream's fault. | fixed 2027-01-02, `fxopcodes.test.js`, live                |
+| CASTTEXT-1  | P2  | `boot.js` `feedbackLevelOf`                                               | `GUIScripts/GUIOPT.py:366`                  | The log of IWD2 never said who cast which spell, until the page of the message options had been opened once.                                     | fixed 2027-01-02, `interface-feedback.test.js`, live       |
+| TALKGOLD-1  | P3  | `GUIScripts/iwd2/MessageWindow.js`; `core/Game.js` `addGold`              | `GUIScripts/iwd2/MessageWindow.py:67–84`    | The field for the party's gold beside a talk of IWD2 was empty.                                                                                  | fixed 2027-01-02, `r2007-iwd2-messagewindow.test.js`, live |
+| ASKBOX-2    | P3  | `GUIScripts/QuestionBox.js`; `game-profiles/src/iwd2.js`                  | n/a (window files)                          | The short questions of IWD2 stood in the upper left corner of their box.                                                                         | fixed 2027-01-02, `question-box.test.js`, live             |
+| QUIETLOG-4  | P4  | `plugins/CREImporter/CREImporter.js`, `core/Interface.js`                 | `plugins/CREImporter/CREImporter.cpp:311`   | Errors for creatures whose spells lie at another level, though each is found, and a warning for every game saved.                                | fixed 2027-01-02, log of the town                          |
+
 ## 2027-01-02T23:58Z · The docks of Targos, house by house
 
 Found by playing Icewind Dale II from the ship to the gate of the town: every house of the docks, the tunnel, Magdar, Reig and the shop.

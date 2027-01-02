@@ -122,7 +122,7 @@ GemRB only ever looks at the `Parameter2 == 2` record — a type-1 record change
 the cap arm additionally requires `max < 10` (`Scriptable.cpp:1373`), a guard IESDP does not
 state. The `param2==2` casting-time cap is handled "in the user"
 (SpellCast above), not in the handler. Port: `fxCastingSpeed`
-(`plugins/FXOpcodes/handlers.js:1594`, registered under the descriptor name
+(`plugins/FXOpcodes/handlers.js:1597`, registered under the descriptor name
 `"CastingSpeedModifier"` at `:6056`) calls `STAT_MOD(target, IE_MENTALSPEED, fx)`,
 which is `target.newStat(IE_MENTALSPEED, fx.Parameter1, fx.Parameter2)`
 (`core/EffectQueue.js:187`), and returns `FX_RESULT.APPLIED`. (The function is

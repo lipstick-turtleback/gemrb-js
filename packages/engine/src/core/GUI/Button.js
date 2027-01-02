@@ -382,7 +382,7 @@ export class Button extends Control {
 	/** DrawSelf (Button.cpp:107–240). DEVIATION: upstream's global core->HasFeature
 	 * (GREY_DISABLED_CONTROLS, :113) and GlobalColorCycle are DI seams: hasFeature arrives
 	 * via manager.services; globalColorCycle ports GUIAnimation.cpp:17's global, advanced by
-	 * the engine's Interface.update step (Interface.js:4915 ≡ Interface.cpp:1062).
+	 * the engine's Interface.update step (Interface.js:4916 ≡ Interface.cpp:1062).
 	 * BTN-CYCLE-1, closed r2098: the cycle is the engine’s, and the grey is :113's feature. */
 	drawSelf(video, drawFrame, clip) {
 		// Upstream mutates the pass-by-value rgn (PushOffset below); drawFrame is this
