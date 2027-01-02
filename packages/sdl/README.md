@@ -20,11 +20,12 @@ SDL.SDL_RenderPresent(renderer);
 
 ## What there is
 
-| From                | What                                                                                                                                        |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@gemrb-js/sdl`     | `createSDL()`: one object with all of SDL. Without anything else it draws into memory and is silent, for tests and Node.js                  |
-| `@gemrb-js/sdl/web` | the page's side: `createCanvasSDL`, `createSDLInput` (keys, mouse, wheel, touch, clipboard), `createSDLAudio`, gamepads, full screen, fonts |
-| `…/webgl` `…/pixi`  | the renderers for a graphics card. WebGL 2 is the usual one, Pixi.js is there to compare with                                               |
+| From                             | What                                                                                                                                                                              |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@gemrb-js/sdl`                  | `createSDL()`: one object with all of SDL. Without anything else it draws into memory and is silent, for tests and Node.js                                                        |
+| `@gemrb-js/sdl/web`              | the page's side: `createCanvasSDL`, `createSDLInput` (keys, mouse, wheel, touch, clipboard), `createSDLAudio`, gamepads, full screen, fonts                                       |
+| `@gemrb-js/sdl/web/sound-thread` | `registerMixer`, for a script of your own that `createSDLAudio({ thread })` loads: the mixer then runs on the browser's sound thread, and a busy page does not break the sound up |
+| `…/webgl` `…/pixi`               | the renderers for a graphics card. WebGL 2 is the usual one, Pixi.js is there to compare with                                                                                     |
 
 A call that is missing fails as SDL does: it returns an error, `SDL_GetError()` says why, and the reason is logged.
 

@@ -424,6 +424,27 @@ test("ff_fft_calc matches a reference DFT and inverts under the opposite sign", 
 	assert.ok(lines.some((l) => l.includes("nbits 17")));
 });
 
+test("BIKNOISE-1: transforms as large as the films use match a reference, not only small ones", () => {
+	// A transform of 128 and more is put together of parts that are put together themselves (fft.cpp:277–280).
+	for (const nbits of [6, 7, 8, 10]) {
+		const n = 1 << nbits;
+		const s = new DCTContext();
+		assert.equal(ff_dct_init(s, nbits, 1), 0);
+		const given = Float32Array.from({ length: n }, (_, i) => (Math.sin(i * i + 1) * 100) / (i + 1));
+		const got = given.slice();
+		ff_dct_calc(s, got);
+		for (let i = 0; i < n; i++) {
+			let want = given[0];
+			for (let k = 1; k < n; k++) want += 2 * given[k] * Math.cos((Math.PI / n) * (i + 0.5) * k);
+			assert.ok(
+				Math.abs(want / n - got[i]) < 1e-4,
+				`${n} values, [${i}]: ${got[i]} instead of ${want / n}`,
+			);
+		}
+		ff_dct_end(s);
+	}
+});
+
 test("ff_rdft_calc matches a reference DFT and pairs with its inverse", () => {
 	const n = 16;
 	const x = Array.from({ length: n }, (_, i) => Math.sin(i * 0.7) + 0.3 * Math.cos(i * 1.9));

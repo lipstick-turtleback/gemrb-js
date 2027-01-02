@@ -181,6 +181,10 @@ is refused instead of spun on (§1), a `play()` with no window logs that key and
 unreachable, a missing `swapBuffers` is an ERROR that ends the movie, and a missing subtitle buffer
 logs one ERROR per play.
 
+**Sound of Bink films.** All seven films of Icewind Dale II have DCT sound in blocks of 1024 or 2048 values. The transform is put together of smaller
+ones, each at its own place in the block (`plugins/BIKPlayer/fft.cpp:277–280`). The port lost that place from 128 values on, so the films were loud noise
+(BIKNOISE-1). The sound was compared with what FFmpeg decodes: the samples differ by one or two of 32768.
+
 Two dispatch defects were found by re-deriving §4 and are **fixed**: `createMoviePlayer` handed one
 stream to every candidate instead of reopening the resource per descriptor
 (`core/ResourceManager.cpp:207–212`), so a candidate that reads before refusing starved the next one —

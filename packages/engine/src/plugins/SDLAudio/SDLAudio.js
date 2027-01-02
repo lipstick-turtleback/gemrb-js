@@ -12,6 +12,8 @@
 // rule 23). Every channel, fade, loop, volume, position and stream decision is made here
 // or in SDL_mixer, as upstream does.
 //
+// The callback may run on a thread of its own all the same: `SDL.Mix_SetThread` (SOUNDTHREAD-1, `@gemrb-js/sdl`'s mixer-thread.js).
+//
 // Two host limits, both recorded in docs/engine/archive/audits/audit-platform-shims-2026-12-02.md:
 // - No blocking. Feed waits in SDL_Delay(5) for ring space (:246–248) while the
 //   SDL_mixer callback drains the ring on another thread. In a JS host the callback runs
@@ -46,6 +48,8 @@ const MIX_CHANNELS = 48;
 // Port deviation (rule 25; MIXRATE-1): SDLAudio.cpp:339 opens 22050 Hz, which cuts the voices (24000 Hz) and the music
 // (44100 Hz) that the Enhanced Edition added. The buffer grows with the rate, so it holds as long as before.
 const UPSTREAM_RATE = 22050;
+/** Port addition (FILMGAP-1): so many seconds of a stream may wait for its ring; more means that nobody plays it. */
+const WAITING_SECONDS = 10;
 const MIX_RATE = 44100;
 const MIX_SAMPLES = 2048;
 
@@ -313,6 +317,8 @@ export class SDLSoundStreamSourceHandle extends SoundStreamSourceHandle {
 		super();
 		this.volume = 128; // SDLAudio.h:86
 		this.ringBuffer = new RingBuffer(ringBufferSize); // :203
+		/** Port addition (SOUNDTHREAD-1): the place for music at the mixer's own thread, once it runs. */
+		this.threadRing = null;
 		this.fillWait = true; // SDLAudio.h:89
 		/** Port addition (MUSICSPEED-1): the SDL_AudioStream of the sound that is being fed. */
 		this.converter = null;
@@ -337,7 +343,8 @@ export class SDLSoundStreamSourceHandle extends SoundStreamSourceHandle {
 		let convertBuffer = new Uint8Array(length); // :215
 
 		// :217–228 "We can't use `Mix_VolumeMusic` since we don't use Mix to play files"
-		if (this.volume === SDL.MIX_MAX_VOLUME) {
+		// The thread does it while it plays, so that a slider is heard at once (SOUNDTHREAD-1).
+		if (this.volume === SDL.MIX_MAX_VOLUME || this.#ring() === this.threadRing) {
 			convertBuffer.set(src.subarray(0, length));
 		} else {
 			SDL.SDL_MixAudioFormat(convertBuffer, src, SDL.MIX_DEFAULT_FORMAT, length, this.volume);
@@ -352,9 +359,45 @@ export class SDLSoundStreamSourceHandle extends SoundStreamSourceHandle {
 		convertBuffer.set(rest);
 		SDL.SDL_AudioStreamGet(this.converter, convertBuffer.subarray(rest.length), size);
 
+		// Upstream's film waits in here until its sound has room (:246–248). A page cannot, so the next piece comes while the rest
+		// of this one waits, and stands in line behind it (FILMGAP-1).
+		if (this.blocked) {
+			const waiting = this.blocked.buf.subarray(this.blocked.offset);
+			const most = WAITING_SECONDS * SDLAudioBackend.audioRate * SDLAudioBackend.audioChannels * 2;
+			if (waiting.length + convertBuffer.length > most) {
+				Log(
+					LogLevel.WARNING,
+					"SDLAudio",
+					"{} bytes of a stream wait, one piece is dropped",
+					waiting.length,
+				);
+				return false;
+			}
+			const line = new Uint8Array(waiting.length + convertBuffer.length);
+			line.set(waiting);
+			line.set(convertBuffer, waiting.length);
+			convertBuffer = line;
+		}
 		this.blocked = { buf: convertBuffer, offset: 0 };
 		this.#fillLoop(); // :242–251
 		return this.fillWait; // :251
+	}
+
+	/**
+	 * Port addition (SOUNDTHREAD-1): where the sound of this stream goes: to the thread, if the mixer has one and nobody else
+	 * streams, else to the ring. The thread takes four seconds, so that loading an area leaves no hole in the music.
+	 */
+	#ring() {
+		const thread = MixCallbackState.handle === this ? (SDL.Mix_ThreadMusic?.() ?? null) : null;
+		if (thread && thread !== this.threadRing) {
+			this.threadRing = thread;
+			thread.setVolume(this.volume);
+			thread.onroom = () => {
+				if (this.blocked) this.resumeBlocked();
+			};
+			this.ringBuffer.reset(); // a third of a second that the page alone would have played
+		}
+		return thread ?? this.ringBuffer;
 	}
 
 	/**
@@ -398,7 +441,7 @@ export class SDLSoundStreamSourceHandle extends SoundStreamSourceHandle {
 		const b = this.blocked;
 		if (!b) return;
 		do {
-			const written = this.ringBuffer.fill(b.buf, b.buf.length - b.offset, b.offset); // :246
+			const written = this.#ring().fill(b.buf, b.buf.length - b.offset, b.offset); // :246
 			b.offset += written; // :244
 			if (b.offset < b.buf.length) {
 				SDL.SDL_Delay(5); // :246–248 — cannot block here; resumed on the next tick
@@ -445,6 +488,8 @@ export class SDLSoundStreamSourceHandle extends SoundStreamSourceHandle {
 			// :277–282
 			MixCallbackState.handle = this;
 			this.ringBuffer.reset();
+			this.threadRing = null;
+			SDL.Mix_ThreadMusic?.()?.reset();
 		}
 		SDL.Mix_HookMusic(SDLSoundStreamSourceHandle.streamCallback, null); // :282
 	}
@@ -454,6 +499,7 @@ export class SDLSoundStreamSourceHandle extends SoundStreamSourceHandle {
 		this.fillWait = false; // :290 — a waiting Feed's loop ends (:249)
 		this.blocked = null;
 		this.converter = null;
+		if (MixCallbackState.handle === this) SDL.Mix_ThreadMusic?.()?.reset();
 		MixCallbackState.handle = null; // :290–292
 		SDL.Mix_HaltMusic(); // :292
 	}
@@ -461,6 +507,7 @@ export class SDLSoundStreamSourceHandle extends SoundStreamSourceHandle {
 	/** SetVolume (:297–300). */
 	setVolume(value) {
 		this.volume = Math.trunc((SDL.MIX_MAX_VOLUME * value) / 100);
+		if (this.threadRing && this.#ring() === this.threadRing) this.threadRing.setVolume(this.volume);
 	}
 
 	/** StreamCallback (:302–316) — the Mix_HookMusic mixer. */
@@ -472,6 +519,7 @@ export class SDLSoundStreamSourceHandle extends SoundStreamSourceHandle {
 		const read = handle.ringBuffer.consume(dest, length); // :309
 
 		if (read < length) dest.fill(0, read, length); // :311–313
+		if (handle.blocked) handle.resumeBlocked(); // there is room again, which ends upstream's SDL_Delay (:246–248; FILMGAP-1)
 	}
 }
 

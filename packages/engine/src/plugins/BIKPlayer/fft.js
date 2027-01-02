@@ -442,7 +442,7 @@ function fft16(z, off = 0) {
  * DECL_FFT(n, n2, n4) (fft.cpp:277–280): recurse into the two half transforms,
  * then one split-radix stage. Returns the closure that stands in for fft##n.
  * @param {number} nbits
- * @returns {(z: Float32Array) => void}
+ * @returns {(z: Float32Array, off?: number) => void} `off`: the complex offset a larger transform starts this one at (BIKNOISE-1)
  */
 function declFft(nbits) {
 	const n = 1 << nbits;
@@ -452,16 +452,16 @@ function declFft(nbits) {
 	// fft.cpp:338–341 `#define pass pass_big` for sizes >= 1024 selects the
 	// layered BUTTERFLIES_BIG macro, which the single ported kernel already is
 	// (deviation 6).
-	return (z) => {
-		fft_dispatch[lower](z);
-		fft_dispatch[lower4](z, n4 * 2);
-		fft_dispatch[lower4](z, n4 * 3);
+	return (z, off = 0) => {
+		fft_dispatch[lower](z, off);
+		fft_dispatch[lower4](z, off + n4 * 2);
+		fft_dispatch[lower4](z, off + n4 * 3);
 		const wre = ff_cos_tabs[nbits];
 		if (!wre) {
 			Log(LogLevel.ERROR, "BIKPlayer", `fft${n}: ff_cos_${n} is not initialised`);
 			return;
 		}
-		pass(z, 0, wre, n4 / 2);
+		pass(z, off, wre, n4 / 2);
 	};
 }
 

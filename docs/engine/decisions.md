@@ -431,3 +431,15 @@ Every area was entered with a party, its scripts ran, and what the log and the p
 - A sound that Icewind Dale II has only as lettered takes is played as one of them (SOUNDTAKE-1).
 - An order for somebody who is not there is told of once, with the name (QUIETLOG-9).
 - A region that only tells something gets a line under the pointer, without a fill (REGIONLINE-1).
+
+## 2027-01-02 · The sound of the films of Icewind Dale II (BIKNOISE-1, FILMGAP-1)
+
+The owner heard noise in the opening films and allowed turning their sound off. It is decoded right now instead, compared with FFmpeg. What of a film's sound has no room in the ring yet
+waits in line, where upstream's film waits with it: a page may not stop its thread.
+
+## 2027-01-02 · The sound has a thread of its own (SOUNDTHREAD-1)
+
+Owner decision, out of three: the whole mixer leaves the page's thread. Only playing on another thread, with more mixed ahead, would have covered short pauses and made every sound late. The thread is
+an AudioWorklet and gets messages, not shared memory: that needs response headers which a page opened from a plain web host does not have. So the same `SDL_mixer.js` runs on both sides, and the
+engine's driver hardly changed. The page is the one that decides who owns a channel; a report about a sound that no longer plays there is ignored. Chunks go over once and stay until the page
+has dropped them, so sounds in use take memory twice.
