@@ -23,6 +23,7 @@
 		<link rel="stylesheet" href="./styles/bar.css" />
 		<link rel="stylesheet" href="./styles/stage.css" />
 		<link rel="stylesheet" href="./styles/welcome.css" />
+		<link rel="stylesheet" href="./styles/library.css" />
 		<link rel="stylesheet" href="./styles/dialogs.css" />
 		<link rel="stylesheet" href="./styles/debug.css" />
 	</head>
@@ -37,7 +38,7 @@
 				console.warn("No session storage:", error.message);
 			}
 			const reloaded = performance.getEntriesByType("navigation")[0]?.type === "reload";
-			if (left ? left.includes('"game"') : !reloaded && /[?&](game|imported|save)=/.test(location.search))
+			if (left ? left.includes('"game"') : !reloaded && /[?&](game|imported|play|save)=/.test(location.search))
 				document.body.dataset.phase = "loading";
 		</script>
 		<svg width="0" height="0" class="symbols" aria-hidden="true">
@@ -68,9 +69,9 @@
 				<div class="menu">
 					<button id="game-toggle" type="button" aria-expanded="false" aria-controls="game-menu">Game<svg class="ico" aria-hidden="true"><use href="#i-down"/></svg></button>
 					<div id="game-menu" class="popover commands" hidden>
-						<button id="pick" type="button"><svg class="ico" aria-hidden="true"><use href="#i-folder"/></svg><span>Open another folder<small>Closes this game. Save first.</small></span></button>
+						<div id="other-games"></div>
+						<button id="pick" type="button"><svg class="ico" aria-hidden="true"><use href="#i-folder"/></svg><span>Add another game<small>Closes this game. Save first.</small></span></button>
 						<button id="import-game" type="button" hidden><svg class="ico" aria-hidden="true"><use href="#i-copy"/></svg><span>Copy to browser<small>Start next time without the folder. Leaves out movies and music.</small></span></button>
-						<button id="play-copy" type="button" hidden><svg class="ico" aria-hidden="true"><use href="#i-play"/></svg><span>Play the browser copy<small>Closes this game. Save first.</small></span></button>
 					</div>
 				</div>
 				<button id="load-game" class="while-playing" type="button" disabled title="Load a saved game"><svg class="ico" aria-hidden="true"><use href="#i-load"/></svg><span class="lbl">Load</span></button>
@@ -131,9 +132,8 @@
 				<section class="welcome">
 					<h2>The golden age of RPGs, kept playable</h2>
 					<p>GemRB.js runs Baldur’s Gate, Baldur’s Gate II and both Icewind Dales in your browser, from the copies you already own.</p>
+					<div id="library"></div>
 					<div class="choices">
-						<button id="resume" type="button" hidden><svg class="ico" aria-hidden="true"><use href="#i-play"/></svg><span class="lbl">Continue</span></button>
-						<button id="play-imported" type="button" hidden><svg class="ico" aria-hidden="true"><use href="#i-copy"/></svg><span class="lbl">Play the browser copy</span></button>
 						<button id="start-folder" type="button"><svg class="ico" aria-hidden="true"><use href="#i-folder"/></svg><span class="lbl">Choose game folder</span></button>
 					</div>
 					<p class="notice"><svg class="ico" aria-hidden="true"><use href="#i-folder"/></svg>This browser can’t open game folders. Use Chrome or Edge on a computer.</p>
@@ -151,13 +151,20 @@
 				<section id="previews" class="previews" aria-label="Pictures of the games in GemRB.js">
 					<ul id="previews-strip">
 						<li data-game="Baldur’s Gate"><figure><img src="./previews/candlekeep.webp" width="1200" height="675" loading="lazy" decoding="async" alt="The gardens of Candlekeep" /><figcaption>The gardens of Candlekeep</figcaption></figure></li>
+						<li data-game="Baldur’s Gate"><figure><img src="./previews/friendly-arm-at-night.webp" width="1200" height="675" loading="lazy" decoding="async" alt="A stranger at the Friendly Arm Inn" /><figcaption>A stranger at the Friendly Arm Inn</figcaption></figure></li>
+						<li data-game="Baldur’s Gate"><figure><img src="./previews/gnolls-in-a-fireball.webp" width="1200" height="675" loading="lazy" decoding="async" alt="A fireball among gnolls" /><figcaption>A fireball among gnolls</figcaption></figure></li>
 						<li data-game="Siege of Dragonspear"><figure><img src="./previews/dragonspear-camp.webp" width="1200" height="675" loading="lazy" decoding="async" alt="A camp under the castle" /><figcaption>A camp under the castle</figcaption></figure></li>
+						<li data-game="Siege of Dragonspear"><figure><img src="./previews/dragonspear-bridge-fort.webp" width="1200" height="675" loading="lazy" decoding="async" alt="The fort at the bridge" /><figcaption>The fort at the bridge</figcaption></figure></li>
+						<li data-game="Siege of Dragonspear"><figure><img src="./previews/dragonspear-palace.webp" width="1200" height="675" loading="lazy" decoding="async" alt="Assassins in the palace" /><figcaption>Assassins in the palace</figcaption></figure></li>
 						<li data-game="Baldur’s Gate II"><figure><img src="./previews/firkraag-in-an-ice-storm.webp" width="1200" height="675" loading="lazy" decoding="async" alt="The red dragon Firkraag in an ice storm" /><figcaption>The red dragon Firkraag in an ice storm</figcaption></figure></li>
 						<li data-game="Baldur’s Gate II"><figure><img src="./previews/docks-at-night.webp" width="1200" height="675" loading="lazy" decoding="async" alt="The Docks at night" /><figcaption>The Docks at night</figcaption></figure></li>
+						<li data-game="Baldur’s Gate II"><figure><img src="./previews/suldanessellar.webp" width="1200" height="675" loading="lazy" decoding="async" alt="Suldanessellar, the elven city" /><figcaption>Suldanessellar, the elven city</figcaption></figure></li>
 						<li data-game="Icewind Dale"><figure><img src="./previews/glacier.webp" width="1200" height="675" loading="lazy" decoding="async" alt="A remorhaz in the caves of the glacier" /><figcaption>A remorhaz in the caves of the glacier</figcaption></figure></li>
 						<li data-game="Icewind Dale"><figure><img src="./previews/crystal-tower.webp" width="1200" height="675" loading="lazy" decoding="async" alt="The crystal tower over Easthaven" /><figcaption>The crystal tower over Easthaven</figcaption></figure></li>
+						<li data-game="Icewind Dale"><figure><img src="./previews/kuldahar.webp" width="1200" height="675" loading="lazy" decoding="async" alt="Kuldahar under its great tree" /><figcaption>Kuldahar under its great tree</figcaption></figure></li>
 						<li data-game="Icewind Dale II"><figure><img src="./previews/white-dragons.webp" width="1200" height="675" loading="lazy" decoding="async" alt="A cave of dragons" /><figcaption>A cave of dragons</figcaption></figure></li>
 						<li data-game="Icewind Dale II"><figure><img src="./previews/rivers-of-fire.webp" width="1200" height="675" loading="lazy" decoding="async" alt="Rivers of fire" /><figcaption>Rivers of fire</figcaption></figure></li>
+						<li data-game="Icewind Dale II"><figure><img src="./previews/ice-temple.webp" width="1200" height="675" loading="lazy" decoding="async" alt="The halls of the ice temple" /><figcaption>The halls of the ice temple</figcaption></figure></li>
 					</ul>
 					<div class="previews-steps">
 						<button id="previews-back" class="icon-button" type="button" aria-label="Previous picture" title="Previous picture"><svg class="ico" aria-hidden="true"><use href="#i-back"/></svg></button>
@@ -198,6 +205,7 @@
 				</footer>
 			</div>
 			<dialog id="prepare-dialog" class="pictures" aria-labelledby="prepare-title"></dialog>
+			<dialog id="saves-dialog" class="pictures" aria-labelledby="saves-title"></dialog>
 			<dialog id="pictures-dialog" class="pictures shelves" aria-labelledby="pictures-title"></dialog>
 		</main>
 		<aside id="debug-drawer" aria-label="Debug tools" hidden>

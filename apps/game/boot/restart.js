@@ -23,13 +23,13 @@ const INTO_A_GAME = [
 /**
  * The address of the new page.
  * @param {string} href the address now
- * @param {{game?: string, imported?: string}} source where the game's files are; empty for a folder,
- *   which the page remembers by itself
+ * @param {{game?: string, imported?: string, play?: string}} source where the game's files are; `play` names a game
+ *   of the library
  * @param {boolean} [again] the same moment once more, for "Try again"
  */
 export function restartAddress(href, source, again = false) {
 	const url = new URL(href);
-	for (const key of ["game", "imported", ...(again ? [] : INTO_A_GAME)])
+	for (const key of ["game", "imported", "play", ...(again ? [] : INTO_A_GAME)])
 		url.searchParams.delete(key);
 	for (const [key, value] of Object.entries(source)) url.searchParams.set(key, value);
 	return url.toString();
@@ -72,7 +72,9 @@ export function takeRestart(storage = () => globalThis.sessionStorage) {
 export function opensItself({ to }, search, way = wayHere()) {
 	if (to) return to === "game";
 	const named = new URLSearchParams(search);
-	return way !== "reload" && ["game", "imported", ...INTO_A_GAME].some((key) => named.has(key));
+	return (
+		way !== "reload" && ["game", "imported", "play", ...INTO_A_GAME].some((key) => named.has(key))
+	);
 }
 const wayHere = () =>
 	globalThis.performance?.getEntriesByType?.("navigation")[0]?.type ?? "navigate";

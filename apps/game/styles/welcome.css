@@ -71,28 +71,21 @@
 .choices button:hover {
 	background: var(--gold-hover);
 }
-/* The first choice on offer is the main one; the others step back. */
-.choices button:not([hidden]) ~ button {
+#failure-folder,
+.has-games #start-folder {
 	color: var(--cream);
 	background: rgb(10 20 28 / 0.5);
 	border-color: rgb(255 241 214 / 0.28);
 	box-shadow: none;
 }
-.choices button:not([hidden]) ~ button:hover {
+#failure-folder:hover,
+.has-games #start-folder:hover {
 	background: rgb(10 20 28 / 0.85);
 	border-color: var(--accent);
 }
-/* Three: the main one over the two others. */
-.choices:has(button:not([hidden]) ~ button:not([hidden]) ~ button:not([hidden])) button {
-	flex: 1 1 auto;
-	gap: 8px;
-	padding-inline: 12px;
-	font-size: 14px;
-}
-.choices:has(button:not([hidden]) ~ button:not([hidden]) ~ button:not([hidden]))
-	button:not(button:not([hidden]) ~ button) {
-	flex-basis: 100%;
-	font-size: 15px;
+#retry[hidden] + #failure-folder {
+	color: var(--accent-ink);
+	background: var(--gold);
 }
 #empty .hint {
 	font-size: 14px;
@@ -172,8 +165,19 @@
 .no-folders #empty .notice {
 	display: flex;
 }
-.no-folders .choices:not(:has(> :not([hidden], #start-folder))) {
+.no-folders .welcome .choices {
 	display: none;
+}
+/* Somebody with games needs no introduction. */
+.has-games .welcome > :is(p:not(.notice), details, .extras) {
+	display: none;
+}
+.has-games .choices {
+	margin-top: 14px;
+}
+.has-games .choices button {
+	min-height: 40px;
+	font-size: 14px;
 }
 .no-folders :is(#start-folder, #failure-folder, #pick, .hint, .welcome details) {
 	display: none;

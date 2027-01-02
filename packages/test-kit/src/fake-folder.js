@@ -8,6 +8,9 @@ export function fakeDir(checkWrite = () => {}) {
 	return {
 		kind: "directory",
 		entries,
+		async *[Symbol.asyncIterator]() {
+			yield* entries;
+		},
 		async getDirectoryHandle(name, { create } = {}) {
 			if (!entries.has(name)) {
 				if (!create) throw new DOMException("Not found", "NotFoundError");

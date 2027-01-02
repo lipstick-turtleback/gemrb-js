@@ -95,7 +95,7 @@ The site delivers the engine. Your computer runs the game locally, without an ac
 
 1. While online, open [GemRB.js](https://gemrb-js.vercel.app/) in a regular desktop Chrome or Edge window and click **Install app**. Confirm the browser prompt or follow the instructions shown. Private browsing can block installation.
 2. Wait for **Ready offline** on the welcome screen. The browser has now saved the engine and launcher.
-3. Open **GemRB.js** from your apps, even without an internet connection. Choose your local game folder or select **Play the browser copy** if you made one. The browser copy leaves out movies and music.
+3. Open **GemRB.js** from your apps, even without an internet connection. Choose your local game folder, or a game from your list. The browser copy leaves out movies and music.
 
 <table>
 <tr>
@@ -108,7 +108,7 @@ _The installed progressive web app (PWA) on macOS. Look for **Ready offline** at
 
 The app shares saves with the browser tab on the same site and browser profile. [Back up your saves](docs/playing.md#keep-a-save) before clearing site data or uninstalling.
 
-Use **Settings** for zoom, filters and sound. **Game → Open another folder** switches installations. **Load** opens the save list for the current game. See the [player guide](docs/playing.md) for saves, folder permissions and troubleshooting.
+Use **Settings** for zoom, filters and sound. The welcome screen and the **Game** menu list the games you have opened, so you can change between them. **Load** opens the save list for the current game. See the [player guide](docs/playing.md) for saves, folder permissions and troubleshooting.
 
 ### Run it yourself
 

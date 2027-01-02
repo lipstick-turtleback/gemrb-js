@@ -466,3 +466,20 @@ were visited again and have no complaints. The tour also found steps in plate ar
 - Nothing plays by itself: a strip that moves would take the eye from the button, and it would need a way to stop it.
 - An update could start only after all windows were closed. Now a button starts it, if no other window is open, since the new worker deletes the files of the old version. The bar
   may be the window's title bar, and a second start of the app goes to the window that is open.
+
+## 2027-01-02 — The web page knows several games
+
+**Owner request:** the page should work well for somebody who changes between several games, with saves and finer pictures
+apart for each, and three pictures of each game on the welcome screen.
+
+- **One name for everything of a game:** the fingerprint of its `chitin.key`, which the saves used already. The browser's
+  record of a game, its copy, its saves and its finer pictures all hang on it
+  ([how it works](../../apps/game/docs/how-it-works.md#several-games)).
+- **The page kept only the folder picked last.** It now keeps a record for each game and lists them, the last one first. The
+  old record is offered until its game is opened once.
+- **Several games at the same time means several windows,** one game in each: the engine has one game to a page
+  (`apps/game/boot/session.js`). `?play=` in the address keeps a window with its own game.
+- **The store of finer pictures stays one.** Games share many equal pictures; a store for each would make and keep them
+  twice. Each picture lists the games that used it instead, and deleting one game's pictures spares those of the others.
+- **The saves are listed without an engine** from the manifest that `SaveFilesystem` writes. Deleting one takes the same lock
+  as saving and changes the revision, so a window with the older list cannot write over it.

@@ -22,13 +22,24 @@ import { createRenderStats } from "./render-stats.js";
  * @param {Function} options.WindowManager the engine's class
  * @param {() => void} options.redraw draws all windows again: one of their pictures is there now
  * @param {boolean} [options.lines] the dark lines around icons and the figure in the inventory
+ * @param {string} [options.game] names the game in the browser's store, so that its pictures can be told from those of others
  * @param {ReturnType<typeof createPicturePool>} [options.pool] how much memory the ready pictures may take
  * @returns {{stats: (print?: boolean) => Promise<object>, stop: () => void}} `stop` restores the driver and shared engine prototypes
  */
 export function installFinerPictures(
 	video,
-	{ detail, edges, Button, WindowManager, redraw, lines = true, pool = createPicturePool() },
+	{
+		detail,
+		edges,
+		Button,
+		WindowManager,
+		redraw,
+		lines = true,
+		pool = createPicturePool(),
+		game = "",
+	},
 ) {
+	createWorkerScale.playing(game);
 	const caches = {};
 	const findShadow = createWorkerScale("shadows", (why) =>
 		mainLogger.warning("IconShadows", "{}", why),

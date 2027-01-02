@@ -89,20 +89,30 @@ test("each game with a name to press has pictures, side by side", () => {
 	);
 });
 
-test("the page and the browser's install dialog show the same pictures", () => {
+test("each game has three pictures, and the browser's install dialog shows eight of them", () => {
 	const read = (file) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
+	const html = read("index.html");
 	const shown = [
-		...read("index.html").matchAll(/<img src="(\.\/previews\/[^"]+)" [^>]*alt="([^"]+)"/g),
+		...html.matchAll(
+			/<img src="(\.\/previews\/[^"]+)" width="(\d+)" height="(\d+)"[^>]*alt="[^"]+"/g,
+		),
 	];
+	const games = [...html.matchAll(/<li data-game="([^"]+)"/g)].map((m) => m[1]);
+	assert.equal(games.length, shown.length);
+	for (const game of new Set(games))
+		assert.equal(games.filter((one) => one === game).length, 3, game);
 	const { screenshots } = JSON.parse(read("manifest.webmanifest"));
+	const all = shown.map(([, src]) => src);
 	assert.deepEqual(
-		shown.map(([, src]) => src),
+		all.filter((src) => screenshots.some((one) => one.src === src)),
 		screenshots.map(({ src }) => src),
+		"in the same order",
 	);
-	assert.ok(shown.length >= 5 && shown.length <= 8, "browsers show at most eight");
-	for (const { src, sizes } of screenshots) {
+	assert.ok(screenshots.length >= 5 && screenshots.length <= 8, "browsers show at most eight");
+	for (const { sizes } of screenshots) assert.equal(sizes, "1200x675");
+	for (const [, src, w, h] of shown) {
 		const file = readFileSync(new URL(`../${src}`, import.meta.url));
 		assert.equal(file.toString("ascii", 12, 16), "VP8 ", src);
-		assert.equal(`${file.readUInt16LE(26)}x${file.readUInt16LE(28)}`, sizes, src);
+		assert.deepEqual([file.readUInt16LE(26), file.readUInt16LE(28)].map(String), [w, h], src);
 	}
 });

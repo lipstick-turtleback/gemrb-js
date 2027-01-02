@@ -134,11 +134,20 @@ export function openDisk(name) {
  * Keep up to `limit` bytes; the pictures not used for longest go first. When the browser refuses, `log`
  * hears why, once, and pictures are made again on every visit.
  * @param {() => {list: Function, read: Function, change: Function}} open openDisk, or a stand-in
+ * @param {{now?: () => number, playing?: () => string}} [options] `playing` names the game: games share their pictures, and each
+ *   remembers in `games` who has used it
  */
-export function createTwinStore(open, limit, log, now = Date.now) {
-	const known = new Map(); // key → { key, size, used, width, and about: name, title, kind }
+export function createTwinStore(open, limit, log, { now = Date.now, playing = () => "" } = {}) {
+	const known = new Map(); // key → { key, size, used, width, games, and about: name, title, kind }
 	const waiting = new Map(); // key → { pixels, width, about } to be written; no pixels when only its name is new
 	const dropped = new Set(); // keys to be taken off the disk
+	/** @returns {boolean} whether this is news */
+	const claim = (entry) => {
+		const game = playing();
+		if (!game || entry.games?.includes(game)) return false;
+		entry.games = [...(entry.games ?? []), game];
+		return true;
+	};
 	let total = 0;
 	let hits = 0;
 	let evictions = 0;
@@ -207,6 +216,7 @@ export function createTwinStore(open, limit, log, now = Date.now) {
 			for (const [key, data, about] of packed) {
 				if (known.has(key)) continue;
 				const entry = { key, size: data.byteLength, used: now(), ...about };
+				claim(entry);
 				known.set(key, entry);
 				total += entry.size;
 				entries.push(entry);
@@ -255,7 +265,7 @@ export function createTwinStore(open, limit, log, now = Date.now) {
 					total -= entry.size;
 					return null;
 				}
-				if (now() - entry.used > DAY) {
+				if (claim(entry) || now() - entry.used > DAY) {
 					entry.used = now();
 					await disk.change({ entries: [entry], bytes: [], gone: [] });
 				}
@@ -281,8 +291,10 @@ export function createTwinStore(open, limit, log, now = Date.now) {
 		/** Give a picture made while playing its name. The first name stays: several things may share one picture. */
 		async note(key, about) {
 			const entry = known.get(key);
-			if (state !== "open" || !about || !entry || entry.name) return;
-			Object.assign(entry, about);
+			if (state !== "open" || !entry) return;
+			const named = about && !entry.name;
+			if (named) Object.assign(entry, about);
+			if (!claim(entry) && !named) return;
 			waiting.set(key, {});
 			await this.done(key);
 		},

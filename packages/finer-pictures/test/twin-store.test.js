@@ -57,7 +57,7 @@ test("the store keeps to its limit, and what was used last stays", async () => {
 	const disk = memoryDisk();
 	let day = 0;
 	const now = () => day * 86_400_001;
-	const store = createTwinStore(() => disk, 10_000, assert.fail, now);
+	const store = createTwinStore(() => disk, 10_000, assert.fail, { now });
 	await store.opened;
 	for (; day < 9; day++) {
 		store.put(`p${day}`, noise(1000, day + 1));
@@ -330,4 +330,23 @@ test("pictures made in a way that is over are deleted, the others stay", async (
 		store.size,
 		[...disk.entries.values()].reduce((sum, { size }) => sum + size, 0),
 	);
+});
+
+test("games share a picture, and the store remembers who has used it", async () => {
+	const disk = memoryDisk();
+	const open = async (game) => {
+		const store = createTwinStore(() => disk, 1e6, assert.fail, { playing: () => game });
+		await store.opened;
+		return store;
+	};
+	const pixels = new Uint8Array(16).fill(7);
+	const games = async () => (await disk.list()).map(({ games }) => games);
+	await (await open("")).save("1,1,1,a", pixels, 2);
+	assert.deepEqual(await games(), [undefined], "a page that names no game claims nothing");
+	const first = await open("bg2");
+	await first.get("1,1,1,a");
+	await first.get("1,1,1,a");
+	assert.deepEqual(await games(), [["bg2"]]);
+	await (await open("bg1")).note("1,1,1,a", { name: "RING", title: null, kind: "icons" });
+	assert.deepEqual(await games(), [["bg2", "bg1"]], "also when it is only found to be there");
 });

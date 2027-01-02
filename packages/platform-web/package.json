@@ -16,6 +16,7 @@
 		"./game-files": "./server/game-files.js",
 		"./cache-filesystem": "./src/cache-filesystem.js",
 		"./save-filesystem": "./src/save-filesystem.js",
+		"./save-shelf": "./src/save-shelf.js",
 		"./zip": "./src/zip.js",
 		"./movies": "./src/movies.js",
 		"./area-film": "./src/area-film.js",

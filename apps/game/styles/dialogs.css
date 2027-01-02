@@ -311,6 +311,9 @@
 .sieve input {
 	flex: 1 1 200px;
 }
+.sieve select {
+	padding-right: 30px;
+}
 .sieve .tabs {
 	max-width: 100%;
 	overflow-x: auto;

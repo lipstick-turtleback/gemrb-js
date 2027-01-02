@@ -92,7 +92,7 @@ export function createSaving(game, { saves, unavailable, source }) {
 		mainLogger.message("SaveGame", "Loading '{}' from {}", slot.getName(), slot.getPath());
 		await saves?.whenIdle();
 		const url = new URL(location.href);
-		for (const key of ["area", "debug", "game", "imported", "saveWorldMap"])
+		for (const key of ["area", "debug", "game", "imported", "play", "saveWorldMap"])
 			url.searchParams.delete(key);
 		for (const [key, value] of Object.entries(source)) url.searchParams.set(key, value);
 		url.searchParams.set("save", slot.getPath());

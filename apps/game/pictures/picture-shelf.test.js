@@ -2,7 +2,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createTwinStore, PICTURE_VERSIONS } from "@gemrb-js/finer-pictures";
-import { bundles, openShelf, qualityOf, samplesOf, search, totals } from "./picture-shelf.js";
+import {
+	bundles,
+	ofGame,
+	openShelf,
+	qualityOf,
+	samplesOf,
+	search,
+	totals,
+} from "./picture-shelf.js";
 
 const { fast: FAST, super: SUPER } = PICTURE_VERSIONS.icons;
 
@@ -146,4 +154,29 @@ test("samples come from all over the shelf, and have names where enough of them 
 	assert.deepEqual(titles([named[0], ...nameless], 3), ["a", undefined, undefined]);
 	assert.deepEqual(titles([], 4), []);
 	assert.deepEqual(samplesOf(named, "windows", 4), []);
+});
+
+test("deleting the pictures of one game leaves those that another uses", async () => {
+	const open = disks();
+	const play = async (game, ...names) => {
+		const playing = () => game;
+		const store = createTwinStore(() => open("grb-twins-icons"), 1e6, assert.fail, { playing });
+		await store.opened;
+		for (const name of names) {
+			const key = `${FAST},3,2,${name}`;
+			if (!(await store.get(key))) await store.save(key, pixels(6, 4, 4), 6);
+		}
+	};
+	await play("bg1", "both", "one");
+	await play("bg2", "both", "two");
+	const shelf = await openShelf(open);
+	const keys = (entries) => entries.map(({ key }) => key.split(",").at(-1)).sort();
+	assert.deepEqual(keys(ofGame(shelf.entries, "bg1")), ["both", "one"]);
+	assert.equal(ofGame(shelf.entries, "").length, 3);
+	await shelf.clear("bg1");
+	assert.deepEqual(keys(shelf.entries), ["both", "two"]);
+	const after = await openShelf(open);
+	assert.deepEqual(keys(after.entries), ["both", "two"]);
+	assert.deepEqual(ofGame(after.entries, "bg1"), []);
+	assert.deepEqual(keys(ofGame(after.entries, "bg2")), ["both", "two"]);
 });
