@@ -41,13 +41,44 @@ export async function openShelf(open = openDisk) {
 			const rgba = await readKept(disks.get(entry.store), entry);
 			return rgba && { rgba, w: entry.w, h: entry.h };
 		},
-		/** The game makes them again when it shows them. */
-		async clear() {
-			await Promise.all(Array.from(disks.values(), (disk) => disk.clear()));
-			entries.length = 0;
+		/**
+		 * The game makes them again when it shows them. Those that another game uses too stay for that one.
+		 * @param {string} [game] only those of one game
+		 */
+		async clear(game) {
+			if (!game) {
+				await Promise.all(Array.from(disks.values(), (disk) => disk.clear()));
+				entries.length = 0;
+				return;
+			}
+			const own = ofGame(entries, game);
+			const alone = new Set(own.filter(({ games }) => games.length === 1));
+			for (const entry of own) entry.games = entry.games.filter((one) => one !== game);
+			await Promise.all(
+				Array.from(disks, ([store, disk]) => {
+					const here = own.filter((entry) => entry.store === store);
+					return disk.change({
+						entries: here
+							.filter((entry) => !alone.has(entry))
+							.map(({ key, size, used, width, games, name, title, kind }) =>
+								// a picture without a name has only the kind that this shelf gave it
+								name
+									? { key, size, used, width, games, name, title, kind }
+									: { key, size, used, width, games },
+							),
+						bytes: [],
+						gone: here.filter((entry) => alone.has(entry)).map(({ key }) => key),
+					});
+				}),
+			);
+			entries.splice(0, entries.length, ...entries.filter((entry) => !alone.has(entry)));
 		},
 	};
 }
+
+/** Those that a game has used; all for "". Pictures from before 2027 belong to none until a game shows them again. */
+export const ofGame = (entries, game) =>
+	game ? entries.filter(({ games }) => games?.includes(game)) : entries;
 
 /**
  * One tile for each thing: an item comes in several sizes and turns, all of one name. Those without a name stand alone.

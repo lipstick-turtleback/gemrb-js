@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Builds the collages of the README files, and the small pictures of the game's welcome screen, from the pictures of the
-// gallery (`npm run gallery:collage`). The page's manifest names the latter.
+// gallery (`npm run gallery:collage`). The page itself (apps/game/index.html) names the latter.
 //
 // A panel names a gallery picture and the point of it that must stay in view, in pixels of a
 // 1920×1080 picture, whatever size it was saved at. Pictures are cropped and placed side by side; nothing in them is changed.
@@ -79,11 +79,13 @@ function thenAndNow() {
 	return { width: 2 * half + gap, height: top - gap, css: TAGGED, body: rows + tags };
 }
 
-const manifest = fileURLToPath(import.meta.resolve("@gemrb-js/game/manifest.webmanifest"));
-for (const { src, sizes } of JSON.parse(readFileSync(manifest, "utf8")).screenshots) {
+const page = dirname(fileURLToPath(import.meta.resolve("@gemrb-js/game/manifest.webmanifest")));
+const welcome = readFileSync(join(page, "index.html"), "utf8");
+for (const [, src, ...size] of welcome.matchAll(
+	/<img src="(\.\/previews\/[^"]+)" width="(\d+)" height="(\d+)"/g,
+)) {
 	const from = fileOf(basename(src, ".webp"));
-	const out = join(dirname(manifest), src);
-	const size = sizes.split("x");
+	const out = join(page, src);
 	execFileSync("cwebp", [
 		"-quiet",
 		"-q",

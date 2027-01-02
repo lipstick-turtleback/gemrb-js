@@ -3,11 +3,12 @@
 	position: absolute;
 	inset: 0;
 	display: grid;
+	scrollbar-width: thin;
 	grid-template-columns: minmax(0, 1fr); /* never wider than the page */
 	grid-template-rows: minmax(max-content, 1fr) auto;
 	align-items: center;
 	overflow: auto;
-	padding: 32px clamp(24px, 7vw, 120px) 0;
+	padding: 32px clamp(24px, 5vw, 96px) 0;
 	/* The shade on the left keeps the words readable where they cross the mountains. */
 	background:
 		linear-gradient(90deg, rgb(10 20 28 / 0.86), rgb(10 20 28 / 0.62) 34%, transparent 58%),
@@ -22,7 +23,7 @@
 }
 #empty h2 {
 	margin: 0 0 16px;
-	font: 400 clamp(34px, 4.4vw, 56px) / 1.08 var(--display);
+	font: 400 clamp(32px, 3.5vw, 46px) / 1.1 var(--display);
 	letter-spacing: -0.015em;
 	color: var(--cream);
 	text-wrap: balance;
@@ -43,62 +44,85 @@
 	display: flex;
 	flex-wrap: wrap;
 	gap: 10px;
-	margin: 28px 0 18px;
+	margin: 28px 0 16px;
 }
 .choices button {
+	flex: 0 1 auto;
 	display: inline-flex;
 	align-items: center;
+	justify-content: center;
 	gap: 10px;
 	min-height: 48px;
 	max-width: 100%;
-	padding: 10px 20px;
-	text-align: left;
+	padding: 10px 22px;
 	font-size: 15px;
 	font-weight: 600;
 	color: var(--accent-ink);
-	background: var(--accent);
+	background: var(--gold);
 	border: 1px solid transparent;
-	border-radius: 8px;
-	transition: background-color 0.12s;
+	border-radius: 10px;
+	box-shadow:
+		inset 0 1px 0 rgb(255 255 255 / 0.35),
+		0 6px 20px rgb(0 0 0 / 0.3);
+	transition:
+		background-color 0.12s,
+		border-color 0.12s;
 }
 .choices button:hover {
-	background: var(--accent-hover);
+	background: var(--gold-hover);
 }
-/* The first choice on offer is the main one; the others step back. */
-.choices button:not([hidden]) ~ button {
+#failure-folder,
+.has-games #start-folder {
 	color: var(--cream);
-	background: rgb(10 20 28 / 0.55);
-	border-color: rgb(255 241 214 / 0.35);
+	background: rgb(10 20 28 / 0.5);
+	border-color: rgb(255 241 214 / 0.28);
+	box-shadow: none;
 }
-.choices button:not([hidden]) ~ button:hover {
+#failure-folder:hover,
+.has-games #start-folder:hover {
 	background: rgb(10 20 28 / 0.85);
 	border-color: var(--accent);
+}
+#retry[hidden] + #failure-folder {
+	color: var(--accent-ink);
+	background: var(--gold);
 }
 #empty .hint {
 	font-size: 14px;
+	color: #b9c6c9;
+}
+/* What can be done besides, in a list. */
+.extras {
+	margin-top: 22px;
+	border-top: 1px solid rgb(255 241 214 / 0.14);
+}
+.extras:not(:has(> :not([hidden]))) {
+	display: none;
 }
 .quiet {
-	display: inline-flex;
+	display: flex;
 	align-items: center;
-	gap: 12px;
-	width: 460px; /* several stand below each other */
-	max-width: 100%;
-	margin: 0 0 12px;
-	padding: 10px 14px;
+	gap: 14px;
+	width: 100%;
+	padding: 12px 8px;
 	text-align: left;
 	font-size: 14px;
+	font-weight: 500;
 	color: var(--cream);
-	background: rgb(10 20 28 / 0.55);
-	border: 1px solid rgb(255 241 214 / 0.18);
-	border-radius: 8px;
+	background: transparent;
+	border: 0;
+	border-bottom: 1px solid rgb(255 241 214 / 0.14);
+	transition: background-color 0.12s;
+}
+.quiet .ico {
+	color: var(--accent);
 }
 .quiet:hover {
-	background: rgb(10 20 28 / 0.85);
-	border-color: var(--accent);
+	background: rgb(255 241 214 / 0.07);
 }
 .quiet small {
 	display: block;
-	font-size: 12px;
+	line-height: 1.4;
 	color: #b9c6c9;
 }
 
@@ -124,14 +148,36 @@
 }
 #empty .notice {
 	display: none;
-	margin: 24px 0 14px;
-	padding: 12px 14px;
+	align-items: flex-start;
+	gap: 12px;
+	margin: 28px 0 14px;
+	padding: 14px 16px;
+	font-size: 15px;
 	color: var(--cream);
-	background: rgb(10 20 28 / 0.82);
-	border-radius: 8px;
+	background: rgb(10 20 28 / 0.6);
+	border: 1px solid rgb(237 198 138 / 0.35);
+	border-radius: 10px;
+}
+.notice .ico {
+	margin-top: 3px;
+	color: var(--accent);
 }
 .no-folders #empty .notice {
-	display: block;
+	display: flex;
+}
+.no-folders .welcome .choices {
+	display: none;
+}
+/* Somebody with games needs no introduction. */
+.has-games .welcome > :is(p:not(.notice), details, .extras) {
+	display: none;
+}
+.has-games .choices {
+	margin-top: 14px;
+}
+.has-games .choices button {
+	min-height: 40px;
+	font-size: 14px;
 }
 .no-folders :is(#start-folder, #failure-folder, #pick, .hint, .welcome details) {
 	display: none;
@@ -139,9 +185,10 @@
 /* Pictures of the games: beside the words where there is room, below them where there is not. */
 #empty > .previews {
 	width: 100%;
-	max-width: 720px;
+	max-width: 940px;
 }
 .previews ul {
+	container-type: inline-size;
 	display: flex;
 	margin: 0;
 	padding: 0;
@@ -151,7 +198,6 @@
 	scroll-behavior: smooth;
 	scrollbar-width: none;
 	list-style: none;
-	border-radius: 8px;
 }
 .previews li {
 	flex: 0 0 100%;
@@ -164,33 +210,99 @@
 .previews img {
 	display: block;
 	width: 100%;
-	height: auto;
+	height: 56.25cqw; /* also before it has loaded, when its words could make it taller */
 	background: rgb(10 20 28 / 0.55);
-	border: 1px solid rgb(255 241 214 / 0.18);
-	border-radius: 8px;
+	border: 1px solid rgb(255 241 214 / 0.2);
+	border-radius: 12px;
 }
 .previews figcaption {
-	padding: 10px 116px 0 2px; /* the buttons stand at its right */
+	height: 40px;
+	padding: 0 116px 0 2px; /* the buttons stand at its right */
+	overflow: hidden;
 	font-size: 14px;
+	line-height: 40px;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 	color: #d5dfe0;
-}
-.previews b {
-	display: block;
-	font-weight: 600;
-	color: var(--cream);
 }
 .previews-steps {
 	display: flex;
 	align-items: center;
 	justify-content: end;
 	gap: 4px;
-	margin-top: -38px;
+	height: 40px;
+	margin-top: -40px;
 	font-size: 13px;
 	font-variant-numeric: tabular-nums;
 	color: #c2ced1;
 }
 .previews-steps .icon-button {
 	color: var(--cream);
+}
+/* The games, each with its pictures: the one in view is marked. */
+#previews-games {
+	position: relative; /* the names are measured from it */
+	display: flex;
+	gap: 4px 6px;
+	margin-top: 6px;
+	padding: 3px; /* room for the ring of the keys */
+	overflow-x: auto;
+	scrollbar-width: none;
+}
+#previews-games button {
+	flex: none;
+	min-height: 34px;
+	padding: 0 14px;
+	font-weight: 500;
+	color: #c2ced1;
+	white-space: nowrap;
+	background: transparent;
+	border: 1px solid transparent;
+	border-radius: 999px;
+	transition:
+		background-color 0.15s,
+		color 0.15s;
+}
+#previews-games button:hover {
+	color: var(--cream);
+	background: rgb(255 241 214 / 0.08);
+}
+#previews-games button[aria-pressed="true"] {
+	color: var(--cream);
+	background: rgb(255 241 214 / 0.12);
+	border-color: rgb(237 198 138 / 0.55);
+}
+/* The mood: the picture in view, blurred behind everything, under the bar as well. */
+#mood {
+	position: fixed;
+	inset: 0;
+	z-index: -1;
+	display: none;
+	overflow: hidden;
+	background: var(--night);
+}
+[data-phase="welcome"] #mood {
+	display: block;
+}
+#mood i {
+	position: absolute;
+	inset: -120px;
+	background: center / cover no-repeat;
+	filter: blur(60px) saturate(1.5) brightness(1.15);
+	opacity: 0;
+	transition: opacity 0.9s;
+}
+#mood i[data-shown="true"] {
+	opacity: 1;
+}
+/* A shade for the words, deepest where they stand. */
+#mood::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	background:
+		linear-gradient(90deg, rgb(10 20 28 / 0.84), rgb(10 20 28 / 0.66) 42%, rgb(10 20 28 / 0.4)),
+		linear-gradient(transparent 60%, rgb(10 20 28 / 0.7));
 }
 #previews-next svg {
 	transform: scaleX(-1);
@@ -242,18 +354,10 @@
 	visibility: hidden;
 }
 
-/* The castle stands where the pictures are: the scenery steps back, and is whole again while a game loads. */
-@media (min-width: 641px) {
-	[data-phase="welcome"] #empty {
-		background:
-			linear-gradient(90deg, rgb(10 20 28 / 0.86), rgb(10 20 28 / 0.7) 40%, rgb(10 20 28 / 0.76)),
-			var(--night) url("../dusk.svg") 72% 100% / cover no-repeat;
-	}
-}
 @media (min-width: 1080px) {
 	[data-phase="welcome"] #empty {
-		grid-template-columns: minmax(0, 460px) minmax(0, 1fr);
-		column-gap: clamp(32px, 5vw, 88px);
+		grid-template-columns: minmax(0, 440px) minmax(0, 1fr);
+		column-gap: clamp(32px, 4.5vw, 80px);
 	}
 	[data-phase="welcome"] #empty footer {
 		grid-column: 1 / -1;
@@ -280,6 +384,12 @@
 	}
 	#empty > section {
 		padding-bottom: 250px;
+	}
+	[data-phase="welcome"] #empty > .previews {
+		padding-bottom: 24px;
+	}
+	#mood::after {
+		background: rgb(10 20 28 / 0.58);
 	}
 	.choices button {
 		width: 100%;

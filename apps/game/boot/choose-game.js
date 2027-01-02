@@ -1,21 +1,24 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Where the game's files come from: a folder of the player's, a copy that this browser keeps, or an address. Also the
-// welcome screen, which offers them.
+// Where the game's files come from: a folder of the player's, a copy that this browser keeps, or an address. All of them are
+// games of the library (library/library.js), which the welcome screen and the Game menu offer.
 import { ArchiveFilesystem, logTo, mainLogger } from "@gemrb-js/engine";
 import { CachedFilesystem, ImportedFilesystem } from "@gemrb-js/platform-web/cache-filesystem";
 import { WebFilesystem } from "@gemrb-js/platform-web/filesystem";
 import { HttpFilesystem } from "@gemrb-js/platform-web/http-filesystem";
+import { openSaveShelf } from "@gemrb-js/platform-web/save-shelf";
 import {
-	gameName,
 	openRefusal,
 	reportBootFailure,
 	setPhase,
 	setStatus,
 	showLoading,
 } from "../chrome/page-chrome.js";
-import { keepFolder, lastFolder } from "./last-folder.js";
+import { drawGames, drawOtherGames } from "../library/game-list.jsx";
+import { gameIdOf, openLibrary, titleOf } from "../library/library.js";
+import { openShelf } from "../pictures/picture-shelf.js";
+import { openSavesDialog } from "../saves/saves-dialog.jsx";
 import { restartAddress } from "./restart.js";
-import { session, startOver } from "./session.js";
+import { goTo, session, startOver } from "./session.js";
 
 const byId = (id) => document.getElementById(id);
 const GAME_KEY = "chitin.key"; // every game of the Infinity Engine has it
@@ -27,11 +30,16 @@ const gb = (bytes) => `${(bytes / 1e9).toFixed(2)} GB`;
  * @typedef {object} Choice
  * @property {string} label the game's name for the player
  * @property {() => Promise<void>} open
- * @property {{game?: string, imported?: string}} [source] how a new page finds it; empty for a folder
+ * @property {{game?: string, imported?: string, play?: string}} [source] how a new page finds it: by its address, as a copy, or a folder by
+ *   the name of its game
  */
 
-/** @param {(files: object, label: string, source: object) => Promise<void>} openGame */
-export function createGameChooser(openGame) {
+/**
+ * @param {(files: object, label: string, source: object, id: string) => Promise<void>} openGame
+ * @param {(game: {id: string, title: string}) => void} showPictures
+ */
+export function createGameChooser(openGame, showPictures) {
+	const library = openLibrary();
 	const params = new URLSearchParams(location.search);
 	/** @type {Choice | null} */
 	let last = null; // for "Try again"
@@ -50,14 +58,27 @@ export function createGameChooser(openGame) {
 		}
 	}
 	/** The page still has the address of the game before it. */
-	function forgetAddress(source = {}) {
-		if (!session.opens) history.replaceState(null, "", restartAddress(location.href, source));
+	function forgetAddress(source) {
+		if (!session.opens && !session.used)
+			history.replaceState(null, "", restartAddress(location.href, source));
 	}
-	/** Refuses files that hold no game before anything is closed for them. */
-	async function openFiles(files, label, source = {}) {
+	/**
+	 * Refuses files that hold no game before anything is closed for them, and puts the game first in the library.
+	 * @param {object} files
+	 * @param {(source: object) => object} keeping what reads them in the end, such as `withCache`
+	 * @param {string} label
+	 * @param {object} place the way into the game, as the library keeps it
+	 * @param {object} [source] for a new page; by the game's name when there is none
+	 */
+	async function openFiles(files, keeping, label, place, source) {
 		if (!(await files.exists(GAME_KEY)))
 			throw openRefusal("NO_GAME_KEY", `no ${GAME_KEY} in ${label}`);
-		await openGame(files, label, source);
+		const id = await gameIdOf(files);
+		await library.remember(id, { label, ...place });
+		const way = source ?? { play: id };
+		last.source = way; // for "Try again" on a new page
+		forgetAddress(way);
+		await openGame(keeping(files), label, way, id);
 	}
 	/** Keeps what has been read in the browser's storage; `?nocache=1` does not. */
 	function withCache(source, namespace) {
@@ -73,14 +94,20 @@ export function createGameChooser(openGame) {
 	}
 
 	/** @returns {Choice} */
-	const fromFolder = (folder) => ({
+	const fromFolder = (folder, source) => ({
 		label: folder.name,
+		source,
 		async open() {
 			const allowed =
 				(await folder.queryPermission(READ)) === "granted" ||
 				(await folder.requestPermission(READ)) === "granted";
 			if (!allowed) throw openRefusal("NO_PERMISSION", `reading ${folder.name} was not allowed`);
-			await openFiles(withCache(new WebFilesystem(folder), `folder:${folder.name}`), folder.name);
+			await openFiles(
+				new WebFilesystem(folder),
+				(files) => withCache(files, `folder:${folder.name}`),
+				folder.name,
+				{ way: "folder", folder },
+			);
 		},
 	});
 	/** @returns {Choice} */
@@ -88,18 +115,26 @@ export function createGameChooser(openGame) {
 		label: address,
 		source: { game: address },
 		open: () =>
-			openFiles(withCache(new HttpFilesystem(address), `http:${address}`), address, {
-				game: address,
-			}),
+			openFiles(
+				new HttpFilesystem(address),
+				(files) => withCache(files, `http:${address}`),
+				address,
+				{ way: "address", address },
+				{ game: address },
+			),
 	});
 	/** @returns {Choice} */
 	const fromCopy = (copy) => ({
 		label: copy.label,
 		source: { imported: copy.namespace },
 		open: () =>
-			openFiles(new ImportedFilesystem(copy.namespace, { encoded: true }), copy.label, {
-				imported: copy.namespace,
-			}),
+			openFiles(
+				new ImportedFilesystem(copy.namespace, { encoded: true }),
+				(files) => files,
+				copy.label,
+				{ way: "copy", copy: copy.namespace },
+				{ imported: copy.namespace },
+			),
 	});
 	/** @returns {Choice} the copy that the address names; the list of copies is read when it is opened */
 	const fromCopyNamed = (namespace) => {
@@ -132,64 +167,105 @@ export function createGameChooser(openGame) {
 			else reportBootFailure(error);
 			return;
 		}
-		forgetAddress();
-		const choice = fromFolder(folder);
-		await launch({
-			...choice,
-			async open() {
-				// only a folder with a game is worth remembering; without that the player picks it again
-				if (await new WebFilesystem(folder).exists(GAME_KEY))
-					await keepFolder(folder).catch((error) =>
-						mainLogger.debug("Host", "folder handle not persisted: {}", error?.message ?? error),
-					);
-				await choice.open();
-			},
-		});
+		await launch(fromFolder(folder));
 	}
 
-	/** The welcome screen's first choice: the game played last. The button for finer pictures is for the same one. */
-	function offer(choice) {
-		const button = byId("resume");
-		button.querySelector(".lbl").textContent = `Continue with ${gameName(choice.label)}`;
-		button.onclick = () => launch(choice);
-		button.hidden = false;
-		offerPreparing(() => launch(choice));
-		setPhase("welcome");
-	}
-	function offerPreparing(open) {
-		const button = byId("prepare");
-		button.hidden = false;
-		button.onclick = () => {
+	/** @returns {Choice} the way into a game of the library */
+	const fromLibrary = ({ id, way, folder, copy, address, label }) =>
+		way === "folder"
+			? fromFolder(folder, id ? { play: id } : undefined)
+			: way === "copy"
+				? fromCopy({ namespace: copy, label })
+				: fromAddress(address);
+
+	/** What can be done with a game of the list. */
+	const act = {
+		play: (game) => launch(fromLibrary(game)),
+		prepare(game) {
 			session.preparing = true;
-			return open();
-		};
-	}
-	function openOrOffer(choice) {
-		if (!session.opens) return offer(choice);
-		showLoading(choice.label);
-		void launch(choice);
+			return launch(fromLibrary(game));
+		},
+		pictures: (game) => showPictures({ id: game.id, title: titleOf(game) }),
+		saves: (game) =>
+			openSavesDialog(byId("saves-dialog"), {
+				title: titleOf(game),
+				shelf: openSaveShelf(game.id),
+				play: (save) => playSave(game, save),
+				closed: () => void showLibrary(),
+			}).catch((error) =>
+				mainLogger.error("Library", "The saves cannot be read: {}", error.message),
+			),
+		async forget(game) {
+			await library.forget(game);
+			await showLibrary();
+		},
+		async deleteCopy(game) {
+			await library
+				.deleteCopy(game)
+				.catch((error) => mainLogger.error("Library", "The copy stays: {}", error.message));
+			await showLibrary();
+		},
+	};
+	/** A new page with that save in its address, as from the game's own window (saves/saving.js). */
+	async function playSave(game, save) {
+		const { way, folder } = game;
+		// the right to read the folder is asked for while the click is fresh; the next page cannot ask
+		if (way === "folder" && (await folder.requestPermission(READ)) !== "granted")
+			return reportBootFailure(
+				openRefusal("NO_PERMISSION", `reading ${folder.name} was not allowed`),
+				folder.name,
+			);
+		const url = new URL(restartAddress(location.href, fromLibrary(game).source));
+		url.searchParams.set("save", save.path);
+		if (save.expansion) url.searchParams.set("saveWorldMap", "WORLDM25");
+		goTo(url);
 	}
 
-	/** The newest copy in this browser, on the welcome screen and in the Game menu. */
-	async function offerCopies() {
-		if (!navigator.storage?.getDirectory) return;
-		const copies = await ImportedFilesystem.list();
-		const [copy] = copies.sort((a, b) => String(b.date).localeCompare(String(a.date)));
-		if (!copy) return;
-		const choice = fromCopy(copy);
-		const about = `${copy.files} files, ${gb(copy.bytes)}, copied ${copy.date ?? "earlier"}`;
-		for (const button of [byId("play-imported"), byId("play-copy")]) {
-			button.hidden = false;
-			button.title = `${copy.label}: ${about}`;
-			button.onclick = () => {
-				forgetAddress(choice.source);
-				return launch(choice);
-			};
-		}
-		if (session.playsCopy) byId("play-copy").hidden = true;
+	/** How many saves and finer pictures there are of each game. */
+	async function withSums(games) {
+		const pictures = await openShelf().catch((error) => {
+			mainLogger.debug("Library", "The kept pictures cannot be read: {}", error?.message ?? error);
+			return null;
+		});
+		const saves = (id) =>
+			openSaveShelf(id)
+				.list()
+				.catch((error) => {
+					mainLogger.debug("Library", "The saves cannot be read: {}", error?.message ?? error);
+					return [];
+				});
+		return Promise.all(
+			games.map(async (game) => {
+				if (!game.id) return game;
+				const own = (pictures?.entries ?? []).filter(({ games }) => games?.includes(game.id));
+				return {
+					...game,
+					saves: (await saves(game.id)).length,
+					pictures: own.length,
+				};
+			}),
+		);
 	}
+	/** @param {(game: object) => boolean} [asked] the one the address names comes first */
+	async function showLibrary(asked = () => false) {
+		const games = (await library.list())
+			.filter(({ way }) => way !== "folder" || canPickFolders)
+			.sort((a, b) => asked(b) - asked(a));
+		document.body.classList.toggle("has-games", games.length > 0);
+		byId("start-folder").querySelector(".lbl").textContent = games.length
+			? "Add a game"
+			: "Choose game folder";
+		drawGames(byId("library"), games, act);
+		void withSums(games).then((full) => drawGames(byId("library"), full, act));
+		return games;
+	}
+	async function showOthers(id) {
+		const games = (await library.list()).filter((game) => game.id !== id && game.id);
+		drawOtherGames(byId("other-games"), games, act.play);
+	}
+
 	/** Copies the whole game into the browser, so that it needs neither the folder nor the network again. */
-	async function makeCopy(label, button) {
+	async function makeCopy(id, label, button) {
 		button.disabled = true;
 		try {
 			const { files, skipped } = await cache.importAll({
@@ -202,10 +278,10 @@ export function createGameChooser(openGame) {
 			});
 			const missing = skipped.length ? `, ${skipped.length} skipped (storage full?)` : "";
 			setStatus(
-				`Game copied into this browser: ${files} files${missing}. Start it from the Game menu`,
+				`Game copied into this browser: ${files} files${missing}. Next time it can start without the folder`,
 			);
 			button.hidden = true;
-			await offerCopies();
+			await library.note(id, { copy: cache.namespace });
 		} catch (error) {
 			mainLogger.error("Import", "Copying the game failed: {}", error?.message ?? error);
 			setStatus(`Copy failed: ${error.message}`);
@@ -215,18 +291,16 @@ export function createGameChooser(openGame) {
 	}
 
 	return {
-		/** Offers to copy the game that has just been opened, unless it is a copy. */
-		offerCopy(label, source) {
-			if (source.imported) {
-				session.playsCopy = true;
-				byId("play-copy").hidden = true;
-			}
-			if (!cache?.importAll) return;
+		/** A game runs: its name goes into the library, the other games into the menu, and it may be copied unless it is a copy. */
+		opened({ id, type, label, source }) {
+			void library.note(id, { type });
+			void showOthers(id);
+			if (source.imported || !cache?.importAll) return;
 			const button = byId("import-game");
 			button.hidden = false;
-			button.onclick = () => makeCopy(label, button);
+			button.onclick = () => makeCopy(id, label, button);
 		},
-		/** Opens the game of the address or of the last visit, or waits on the welcome screen. */
+		/** Opens the game that the address names, or waits on the welcome screen. */
 		async start() {
 			for (const id of ["pick", "start-folder", "failure-folder"])
 				byId(id).addEventListener("click", pickFolder);
@@ -236,26 +310,32 @@ export function createGameChooser(openGame) {
 					void startOver("game", last.source ?? {}, { label: last.label, again: true });
 				else void launch(last);
 			});
-			if (canPickFolders) offerPreparing(pickFolder);
-			else {
-				byId("prepare").hidden = true;
-				document.body.classList.add("no-folders");
+			const prepare = byId("prepare");
+			prepare.hidden = !canPickFolders;
+			prepare.onclick = () => {
+				session.preparing = true;
+				return pickFolder();
+			};
+			if (!canPickFolders) document.body.classList.add("no-folders");
+			const [address, copy, id] = ["game", "imported", "play"].map((key) => params.get(key));
+			const asked = (game) =>
+				(copy && game.copy === copy) ||
+				(address && game.address === address) ||
+				(id && game.id === id) ||
+				false;
+			if (session.opens && (copy || address)) {
+				const choice = copy ? fromCopyNamed(copy) : fromAddress(address);
+				showLoading(choice.label);
+				void launch(choice);
+				return;
 			}
-			offerCopies().catch((error) =>
-				mainLogger.debug("Host", "imported-game offer failed: {}", error?.message ?? error),
-			);
-			if (params.has("imported")) return openOrOffer(fromCopyNamed(params.get("imported")));
-			if (params.get("game")) return openOrOffer(fromAddress(params.get("game")));
-			try {
-				const folder = "indexedDB" in window ? await lastFolder() : null;
-				if (!folder) return setPhase("welcome");
-				const choice = fromFolder(folder);
-				if (session.opens && (await folder.queryPermission(READ)) === "granted") launch(choice);
-				else offer(choice);
-			} catch (error) {
-				setPhase("welcome");
-				mainLogger.error("Host", "re-opening the saved folder failed: {}", error?.message ?? error);
+			const games = await showLibrary(asked);
+			const game = id && games.find((one) => one.id === id);
+			if (session.opens && game?.way === "folder") {
+				if ((await game.folder.queryPermission(READ)) === "granted")
+					return void launch(fromLibrary(game));
 			}
+			setPhase("welcome");
 		},
 	};
 }

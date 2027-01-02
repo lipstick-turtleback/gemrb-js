@@ -524,6 +524,12 @@ export class ImportedFilesystem {
 		return out;
 	}
 
+	/** Delete one of `list()`, to free its space. */
+	static async remove(namespace, root = () => navigator.storage.getDirectory()) {
+		const top = await (await root()).getDirectoryHandle("grb-cache");
+		await top.removeEntry(namespace, { recursive: true });
+	}
+
 	async prepareSync() {
 		if (this.tree) return;
 		const top = await (await this.rootProvider()).getDirectoryHandle("grb-cache", { create: true });

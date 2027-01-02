@@ -28,7 +28,10 @@
 	--large: 12px;
 	--bar-h: 36px;
 	--bar-button: 28px;
-	--shadow: 0 16px 40px rgb(0 0 0 / 0.55);
+	--shadow: 0 1px 0 rgb(255 241 214 / 0.06) inset, 0 20px 50px rgb(0 0 0 / 0.55);
+	--gold: linear-gradient(#f6d6a2, #e6bb7b);
+	--gold-hover: linear-gradient(#ffe4b8, #f2c98b);
+	--chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a3b3ba' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E");
 	--mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 	--display: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
 	font:
@@ -124,11 +127,11 @@ button {
 .button.primary {
 	font-weight: 600;
 	color: var(--accent-ink);
-	background: var(--accent);
+	background: var(--gold);
 	border-color: transparent;
 }
 .button.primary:hover:not(:disabled) {
-	background: var(--accent-hover);
+	background: var(--gold-hover);
 }
 .button.danger {
 	color: #fff;
@@ -199,9 +202,15 @@ button {
 	height: 32px;
 	padding: 0 9px;
 	color: var(--text);
-	background: var(--field);
+	background-color: var(--field);
 	border: 1px solid var(--line-strong);
 	border-radius: var(--small);
+}
+select {
+	appearance: none;
+	padding-right: 30px;
+	text-overflow: ellipsis;
+	background: var(--chevron) right 7px center / 18px no-repeat;
 }
 :is(select, input):hover:not(:disabled) {
 	border-color: var(--muted);
@@ -330,8 +339,26 @@ progress::-moz-progress-bar {
 }
 /* Something to open. */
 summary {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 6px;
 	cursor: pointer;
 	border-radius: var(--small);
+}
+summary::-webkit-details-marker {
+	display: none;
+}
+summary::after {
+	content: "";
+	flex: none;
+	width: 18px;
+	height: 18px;
+	background: var(--chevron) center / contain no-repeat;
+	transition: rotate 0.15s;
+}
+details[open] > summary::after {
+	rotate: 180deg;
 }
 :is(.cards, .dd-log) > details > summary {
 	margin: -4px -6px;

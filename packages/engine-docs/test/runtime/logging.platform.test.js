@@ -12,7 +12,7 @@
  *      reimplementation of its rule;
  *   2. the four ex-`silent-by-contract` sites the page's table names all report today:
  *      `platform-web/src/filesystem.js:129` (logs), `cache-filesystem.js:88` (logs),
- *      `save-filesystem.js:102` (rethrows), `http-filesystem.js:176/204` (logs) — and
+ *      `save-filesystem.js:115` (rethrows), `http-filesystem.js:176/204` (logs) — and
  *      `#statSync` (`:218`) has no catch at all, which is the row's point;
  *   3. the `save-filesystem` manifest catch rethrows anything that is not `NotFoundError`.
  *

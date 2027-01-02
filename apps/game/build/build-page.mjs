@@ -70,13 +70,17 @@ export function siteOptions(outdir) {
 }
 /** What the page needs besides its script. Everything else in the repository stays off the web. */
 const manifest = "manifest.webmanifest";
-const { icons, screenshots } = JSON.parse(readFileSync(join(GAME, manifest), "utf8"));
+const { icons } = JSON.parse(readFileSync(join(GAME, manifest), "utf8"));
+/** The pictures of the welcome screen. The manifest names eight of them for the browser's install dialog. */
+export const previewsOf = (html) =>
+	[...html.matchAll(/<img src="\.\/(previews\/[^"]+)"/g)].map((match) => match[1]);
 export const SITE_FILES = [
 	"index.html",
 	"styles/base.css",
 	"styles/bar.css",
 	"styles/stage.css",
 	"styles/welcome.css",
+	"styles/library.css",
 	"styles/dialogs.css",
 	"styles/debug.css",
 	"gem.svg",
@@ -84,7 +88,8 @@ export const SITE_FILES = [
 	"social.jpg",
 	manifest,
 	"apple-touch-icon.png",
-	...[...icons, ...screenshots].map(({ src }) => src.slice(2)),
+	...icons.map(({ src }) => src.slice(2)),
+	...previewsOf(readFileSync(join(GAME, "index.html"), "utf8")),
 ];
 /**
  * Fetched only when they are needed, so not a part of what works without a network connection: the numbers of the networks, by address.

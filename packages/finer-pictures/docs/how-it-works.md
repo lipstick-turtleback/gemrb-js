@@ -234,6 +234,8 @@ the ground under a figure, joining colors and opacity, and what is [kept in the 
 The browser keeps enlarged pictures between visits (`packages/finer-pictures/src/making/twin-store.js`, owner request 2026-12-25).
 Window art has up to 256 MB, and icons with what figures wear 192 MB, each in its own database (`grb-twins-…`).
 
+- **Games share the store.** A picture that two games have is kept once, and `games` beside it lists who has used it. The page names the game with
+  the option `game` of `installFinerPictures`; without it nothing is noted.
 - A picture is found by its size, a name of 128 bits for what it shows, and the way it is made. When the way changes, `PICTURE_VERSIONS`
   in `twin-store.js` gets a higher number, and older pictures are deleted when the game or the wizard next opens.
 - They are packed without loss. First a guess from the neighbouring pixels is taken away, and each colour lies by itself

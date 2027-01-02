@@ -6,7 +6,7 @@ import { asShown, isSuper } from "@gemrb-js/finer-pictures";
 import { render } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { Head, Icon, Picture } from "./dialog-parts.jsx";
-import { bundles, GROUPS, search, totals } from "./picture-shelf.js";
+import { bundles, GROUPS, ofGame, search, totals } from "./picture-shelf.js";
 import { count, megabytes } from "./prepare-dialog.js";
 
 /** Tiles added at a time. */
@@ -141,11 +141,11 @@ function Details({ shelf, bundle, close }) {
 	);
 }
 
-function Foot({ shelf, cleared }) {
+function Foot({ shelf, entries, game, cleared }) {
 	const [asking, ask] = useState(false);
 	const clear = () =>
 		shelf
-			.clear()
+			.clear(game?.id)
 			.catch((error) => mainLogger.error("Pictures", "They stay: {}", error.message))
 			.then(() => {
 				ask(false);
@@ -156,13 +156,17 @@ function Foot({ shelf, cleared }) {
 			<footer class="dialog-foot">
 				<p>The game makes a picture when it first shows it, and keeps it here.</p>
 				<button type="button" class="button" onClick={() => ask(true)}>
-					Delete all…
+					{game ? `Delete those of ${game.title}…` : "Delete all…"}
 				</button>
 			</footer>
 		);
 	return (
 		<footer class="dialog-foot" role="alert">
-			<p>Delete all {count(shelf.entries.length)} pictures? The game can make them again.</p>
+			<p>
+				{game
+					? `Delete the ${count(entries.length)} pictures of ${game.title}? Those that other games use too stay for them.`
+					: `Delete all ${count(entries.length)} pictures, of all games? The games can make them again.`}
+			</p>
 			<button type="button" class="button" onClick={() => ask(false)}>
 				Keep them
 			</button>
@@ -173,13 +177,15 @@ function Foot({ shelf, cleared }) {
 	);
 }
 
-function Viewer({ shelf, close }) {
+function Viewer({ shelf, games, game: first, close }) {
+	const [id, setGame] = useState(first);
 	const [kind, setKind] = useState("");
 	const [query, setQuery] = useState("");
 	const [pages, setPages] = useState(1);
 	const [chosen, look] = useState(null);
 	const [, redraw] = useState(0);
-	const { entries } = shelf;
+	const game = games.find((one) => one.id === id);
+	const entries = useMemo(() => ofGame(shelf.entries, id), [shelf, shelf.entries.length, id]);
 	const found = useMemo(
 		() => bundles(search(entries, kind, query)),
 		[entries, entries.length, kind, query],
@@ -195,12 +201,30 @@ function Viewer({ shelf, close }) {
 		<>
 			<Head id="pictures-title" title="Your finer pictures" close={close}>
 				{entries.length
-					? `${count(entries.length)} pictures, ${megabytes(bytes)} in this browser`
+					? `${count(entries.length)} ${entries.length === 1 ? "picture" : "pictures"}, ${megabytes(bytes)} in this browser${game ? `, of ${game.title}` : ""}`
 					: "There are none yet. Prepare them on the title page, or play: each is made when it first shows."}
 			</Head>
-			{entries.length > 0 && (
+			{shelf.entries.length > 0 && (
 				<>
 					<div class="sieve">
+						{games.length > 0 && (
+							<select
+								aria-label="Game"
+								value={id}
+								onChange={({ currentTarget }) => {
+									look(null);
+									sift(() => setGame(currentTarget.value));
+									setKind("");
+								}}
+							>
+								<option value="">All games</option>
+								{games.map(({ id, title }) => (
+									<option key={id} value={id}>
+										{title}
+									</option>
+								))}
+							</select>
+						)}
 						<input
 							type="search"
 							placeholder="Search by name or file"
@@ -225,7 +249,7 @@ function Viewer({ shelf, close }) {
 						</div>
 					</div>
 					<div class="dialog-body shelf-and-details">
-						<div class="shelf" key={`${kind} ${query}`}>
+						<div class="shelf" key={`${id} ${kind} ${query}`}>
 							{found.slice(0, pages * PAGE).map((bundle) => (
 								<Tile
 									key={bundle.id}
@@ -235,7 +259,9 @@ function Viewer({ shelf, close }) {
 									look={look}
 								/>
 							))}
-							{!found.length && <p>No picture has that name.</p>}
+							{!found.length && (
+								<p>{entries.length ? "No picture has that name." : "None of this game yet."}</p>
+							)}
 							{found.length > pages * PAGE && (
 								<button type="button" class="button more" onClick={() => setPages(pages + 1)}>
 									Show more ({count(found.length - pages * PAGE)} left)
@@ -248,10 +274,13 @@ function Viewer({ shelf, close }) {
 					</div>
 					<Foot
 						shelf={shelf}
+						entries={entries}
+						game={game}
 						cleared={() => {
 							look(null);
+							setGame("");
 							sift(() => setKind(""));
-							redraw((times) => times + 1); // the shelf is the same, only empty
+							redraw((times) => times + 1); // the shelf is the same, with less on it
 						}}
 					/>
 				</>
@@ -263,9 +292,13 @@ function Viewer({ shelf, close }) {
 /**
  * @param {HTMLDialogElement} dialog of index.html
  * @param {Awaited<ReturnType<typeof import("./picture-shelf.js").openShelf>>} shelf
- * @param {() => void} [closed]
+ * @param {{games?: {id: string, title: string}[], game?: string, closed?: () => void}} [options] `game`: the one shown at first
  */
-export function openPictureViewer(dialog, shelf, closed = () => {}) {
+export function openPictureViewer(
+	dialog,
+	shelf,
+	{ games = [], game = "", closed = () => {} } = {},
+) {
 	dialog.onclose = () => {
 		render(null, dialog); // its pictures leave the memory
 		closed();
@@ -275,6 +308,6 @@ export function openPictureViewer(dialog, shelf, closed = () => {}) {
 	};
 	// a game may run behind it, and listens to the keys of the whole page
 	dialog.onkeydown = (event) => event.stopPropagation();
-	render(<Viewer shelf={shelf} close={() => dialog.close()} />, dialog);
+	render(<Viewer shelf={shelf} games={games} game={game} close={() => dialog.close()} />, dialog);
 	dialog.showModal();
 }

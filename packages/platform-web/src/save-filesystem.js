@@ -6,7 +6,25 @@
 import { normalizeGamePath } from "@gemrb-js/formats/core/Resources/game-path.js";
 import { consoleLog } from "./console-log.js";
 
-const MANIFEST = "__saves.json";
+/** Shared with save-shelf.js, which shows the saves of games that are not open. */
+export const MANIFEST = "__saves.json";
+export const SAVES_FOLDER = "grb-saves";
+export const lockOf = (namespace) => `grb-saves:${namespace}`;
+
+/**
+ * Which game these files are: the fingerprint of its `chitin.key`. Every copy of the same installation has the same one.
+ * @param {import("@gemrb-js/formats/core/Resources/contracts.js").GameFilesystem} files
+ */
+export async function installationOf(files) {
+	const key = await (files.open?.("chitin.key") ?? files.openSync("chitin.key"));
+	try {
+		const bytes = await (key.read?.(0, key.size) ?? key.readSync(0, key.size));
+		const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+		return Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
+	} finally {
+		await key.close?.();
+	}
+}
 
 /** One path grammar for every host (audit-platform-portability UNI-1). */
 const normalize = normalizeGamePath;
@@ -67,15 +85,10 @@ export class SaveFilesystem {
 
 	async #prepare() {
 		await this.base.prepareSync?.();
-		const key = await (this.base.open?.("chitin.key") ?? this.base.openSync("chitin.key"));
-		try {
-			const bytes = await (key.read?.(0, key.size) ?? key.readSync(0, key.size));
-			const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
-			this.namespace = Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
-		} finally {
-			await key.close();
-		}
-		const top = await (await this.rootProvider()).getDirectoryHandle("grb-saves", { create: true });
+		this.namespace = await installationOf(this.base);
+		const top = await (await this.rootProvider()).getDirectoryHandle(SAVES_FOLDER, {
+			create: true,
+		});
 		this.directory = await top.getDirectoryHandle(this.namespace, { create: true });
 		await this.#withLock(async () => {
 			this.overlay = await this.#readOverlay();
@@ -89,7 +102,7 @@ export class SaveFilesystem {
 
 	#withLock(task) {
 		// Web Locks spans tabs; the instance queue also supports single-context hosts and tests.
-		return globalThis.navigator?.locks?.request(`grb-saves:${this.namespace}`, task) ?? task();
+		return globalThis.navigator?.locks?.request(lockOf(this.namespace), task) ?? task();
 	}
 
 	async #readOverlay() {

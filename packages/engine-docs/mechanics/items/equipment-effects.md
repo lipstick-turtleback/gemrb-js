@@ -432,7 +432,7 @@ Port answers:
   `SetBaseHP(Actor*, ieDword)` stores `0xFFFFFFF6`. Because the array is a plain JS array the value
   stays negative, so **every consumer whose C++ line compares or adds an `ieDword` must fold it**:
   `Actor::Heal`'s `stat_t newHp = BaseStats + hp` and `GetHpAdjustment`'s `<= 0` guard
-  (`Actor.js:1769, 7126`), `MaximumHpModifier`'s `BASE_GET(...) <= 0` (`FXOpcodes/handlers.js:5851`)
+  (`Actor.js:1769, 7133`), `MaximumHpModifier`'s `BASE_GET(...) <= 0` (`FXOpcodes/handlers.js:5851`)
   and `GemRB.LeaveParty`'s `GetBase(IE_HITPOINTS) > 0` (`GUIScript.js:2071`) each take `>>> 0` first.
   The HP paths that already folded (`Actor.js:4518–4866`, `Rest.js:18`, `ScriptLinks.js:394–396`)
   were verified in the same pass. Making the storage itself unsigned is the cleaner law and would
@@ -510,6 +510,8 @@ equipped item's magical flag. Magical armor reduces its penalty by one
 to a minimum of zero. Armor sounds use the same slot and derive the
 sound family from the item's animation code, then release the item
 reference (`Actor.cpp:11458–11478,11825–11872`, `Inventory.cpp:1281–1284`).
+Upstream draws from eight lettered sounds of plate. Baldur's Gate: Enhanced Edition has six, so the port
+draws only from those the game has (PLATESTEP-1).
 
 ## 11. Opcode 25 — State:Poisoned (fx_set_poisoned_state)
 

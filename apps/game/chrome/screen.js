@@ -74,8 +74,9 @@ export function createScreen(canvas, { sdl, params }) {
 		 * (Video.cpp:54–69); the size of the page only changes the black around it.
 		 * @param {{w: number, h: number}} frame
 		 * @param {AbortSignal} signal
+		 * @param {string} game its name in the library
 		 */
-		async open(frame, signal) {
+		async open(frame, signal, game) {
 			video = await createSDLVideo(canvas, {
 				backend: params.get("sdl") ?? "webgl",
 				SDL: sdl,
@@ -94,6 +95,7 @@ export function createScreen(canvas, { sdl, params }) {
 				// ?iconlines=0, for pictures of the game as it was drawn in 2000 (npm run release:check)
 				lines: params.get("iconlines") !== "0",
 				pool,
+				game,
 			});
 			signal.addEventListener("abort", finer.stop, { once: true });
 			window.__grbRenderStats = finer.stats;

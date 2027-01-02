@@ -7,6 +7,7 @@
 //
 //   --seconds N   how long the party stays (4)     --out DIR   another folder for the pictures
 //   --from N      skips the first areas            --count N   stops after so many
+//   --alone       only the hero a new game opens with, without the five who go along otherwise
 //   --talk        also talks to everybody there, each time with the answers not given before; nobody can die then
 //
 // It writes a picture of each area, report.txt (what was wrong, area by area) and log.txt (the same with the lines that are
@@ -28,6 +29,8 @@ const STEPS_A_SECOND = 15;
 const LONGEST_OPENING = 180;
 const MOST_MEMORY = 1100 * 1024 * 1024;
 const MOST_TALKS = 60;
+/** A petrified hero leaves the party, and without one the game is over: basilisks in Durlag's Tower. */
+const LOST = "the party was lost here";
 /** Lines that say nothing about an area. */
 const KNOWN =
 	/did not talk|PLT|INVBUT|Bad signature|BALDUR\.bmp|compressing|Skipping empty section/;
@@ -39,6 +42,7 @@ const { values, positionals } = parseArgs({
 		out: { type: "string" },
 		from: { type: "string", default: "0" },
 		count: { type: "string", default: "100000" },
+		alone: { type: "boolean", default: false },
 		talk: { type: "boolean", default: false },
 		worker: { type: "boolean", default: false },
 	},
@@ -65,6 +69,7 @@ async function lead() {
 		const before = next;
 		const args = ["--worker", "--seconds", values.seconds, "--out", out, "--from", String(next)];
 		if (values.talk) args.push("--talk");
+		if (values.alone) args.push("--alone");
 		args.push("--count", String(last - next), "--", name, ...asked);
 		const child = fork(fileURLToPath(import.meta.url), args);
 		child.on("message", (message) => {
@@ -156,8 +161,24 @@ async function visit() {
 		return best?.pos ?? new Point(w >> 1, h >> 1);
 	};
 
+	/** A game that opens with one hero gets the five of our prepared saves beside them: nobody plays most areas alone. */
+	const gatherParty = async () => {
+		const [hero, second] = game.pcs;
+		if (second || values.alone) return;
+		const { createDebugMember, DEBUG_PARTY, standApart } = await import("@gemrb-js/scenarios");
+		for (const [index, member] of DEBUG_PARTY.entries()) {
+			const pc = createDebugMember(eng, member);
+			game.joinParty(pc, 1 | 2); // JP_JOIN | JP_SELECT (Game.h)
+			pc.updateAnimationID(false);
+			player.map.addActor(pc, true);
+			standApart(pc, hero.Pos, index);
+		}
+	};
+
 	await goOn(3);
 	for (let i = 0; i < LONGEST_OPENING && inCutSceneMode(() => eng.control); i++) await goOn(1);
+
+	await gatherParty();
 
 	const areas = asked.length
 		? asked.map((one) => one.toUpperCase())
@@ -192,7 +213,8 @@ async function visit() {
 			await goOn(seconds);
 			if (game.gameTime - gameTime < seconds * 5) notes.push("the game stood still");
 			if (player.map !== map) notes.push(`the party is in ${player.map?.getScriptName()} now`);
-			await player.lookAt(game.pcs[0].Pos);
+			if (!game.pcs.length) notes.push(LOST);
+			await player.lookAt(game.pcs[0]?.Pos ?? new Point(x, y));
 			await player.picture(join(out, `${area}.png`));
 			if (values.talk) await talkToAll(map, notes);
 		} catch (error) {
@@ -206,7 +228,7 @@ async function visit() {
 		appendFileSync(join(out, "report.txt"), report);
 		appendFileSync(join(out, "log.txt"), entry(notes));
 		process.send({ next: index + 1, total: areas.length });
-		const why = spent();
+		const why = game.pcs.length ? spent() : LOST;
 		if (why && index + 1 < end) {
 			console.log(`  (${why}: a new game for the next area)`);
 			break;

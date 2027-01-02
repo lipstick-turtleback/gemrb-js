@@ -47,6 +47,28 @@ body:not([data-phase="menu"], [data-phase="playing"]) #status {
 	background: var(--bar);
 	border-bottom: 1px solid var(--line);
 }
+/* Before a game the bar is a part of the screen below it. */
+body:not([data-phase="menu"], [data-phase="playing"]) #topbar {
+	background: transparent;
+	border-color: transparent;
+}
+/* An installed app may give its title bar to the page (the manifest's display_override): the bar stands between the
+   window's own buttons, and moves the window where it has none of its own. */
+@media (display-mode: window-controls-overlay) {
+	:root {
+		--bar-h: max(36px, env(titlebar-area-height, 36px));
+	}
+	#topbar {
+		padding-left: calc(env(titlebar-area-x, 0px) + 12px);
+		padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 6px);
+		-webkit-app-region: drag;
+		app-region: drag;
+	}
+	#topbar :is(button, .popover) {
+		-webkit-app-region: no-drag;
+		app-region: no-drag;
+	}
+}
 .brand {
 	display: flex;
 	align-items: center;
@@ -84,8 +106,12 @@ h1 span {
 .tools {
 	margin-left: auto;
 }
-#install-app {
+#install-app,
+#update-app {
 	color: var(--accent);
+}
+body:not([data-phase="welcome"]) #update-app {
+	display: none;
 }
 #install-help:popover-open {
 	position: fixed;
@@ -227,6 +253,15 @@ body:not([data-phase="welcome"]) #offline-status,
 	border: 1px solid var(--line-strong);
 	border-radius: var(--large);
 	box-shadow: var(--shadow);
+	transition:
+		opacity 0.14s,
+		translate 0.14s;
+}
+@starting-style {
+	.popover {
+		opacity: 0;
+		translate: 0 -6px;
+	}
 }
 #install-help {
 	padding-block: 14px;

@@ -14,9 +14,19 @@
 .pictures[open] {
 	display: flex;
 	flex-direction: column;
+	transition:
+		opacity 0.18s,
+		translate 0.18s;
 }
 .pictures::backdrop {
 	background: rgb(6 12 17 / 0.72);
+	backdrop-filter: blur(6px);
+}
+@starting-style {
+	.pictures[open] {
+		opacity: 0;
+		translate: 0 10px;
+	}
 }
 .dialog-head {
 	display: flex;
@@ -300,6 +310,9 @@
 }
 .sieve input {
 	flex: 1 1 200px;
+}
+.sieve select {
+	padding-right: 30px;
 }
 .sieve .tabs {
 	max-width: 100%;

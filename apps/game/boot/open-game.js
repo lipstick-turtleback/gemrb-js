@@ -192,16 +192,17 @@ function debugLoop({ loop }, video) {
  * @property {ReturnType<typeof import("../chrome/screen.js").createScreen>} screen
  * @property {object} audio the page's sound (`createSDLAudio`)
  * @property {(eng: object, video: object, label: string, source: object) => Promise<void>} preparePictures
- * @property {(label: string, source: object) => void} offerCopy offers to keep the game's files in the browser
+ * @property {(game: {id: string, type: string, label: string, source: object}) => void} opened hears which game it is
  */
 
 /**
  * @param {object} files the game's files
  * @param {string} label the game's name
- * @param {{game?: string, imported?: string}} source where a new page finds the same files
+ * @param {{game?: string, imported?: string, play?: string}} source where a new page finds the same files
+ * @param {string} id of the game in the library
  * @param {PageParts} page
  */
-export async function openGame(files, label, source, page) {
+export async function openGame(files, label, source, id, page) {
 	if (session.used) return startOver("game", source, { label });
 	session.used = true;
 	showLoading(label);
@@ -212,7 +213,7 @@ export async function openGame(files, label, source, page) {
 	const params = new URLSearchParams(location.search);
 	const frame = gameFrame(params.get("frame"));
 	// GemRB stops when its video driver cannot start (Interface::Init); so does this, with the reason on the page
-	const video = await screen.open(frame, signal);
+	const video = await screen.open(frame, signal, id);
 	setStatus("Reading the game files…");
 	const storage = await openSaves(files);
 	session.saves = storage.saves;
@@ -224,16 +225,16 @@ export async function openGame(files, label, source, page) {
 		life.abort();
 		eng.close(); // a load that still runs refuses by itself (SAVELOAD24-F3)
 	};
+	page.opened({ id, type: eng.gameType, label, source });
 	if (session.preparing) {
 		session.preparing = false;
-		return page.preparePictures(eng, video, label, source);
+		return page.preparePictures(eng, video, label, source, id);
 	}
 	eng.dictionary.set("SeenIntroVideos", session.films); // no opening films again after a quit
 
 	const saveConfig = () => writeStoredConfig(eng.getConfigText());
 	const shortcuts = bindShortcuts(eng, params);
 	bindVolumes(eng, saveConfig);
-	page.offerCopy(label, source);
 	const mounted = mountEngine(eng, video, {
 		canvas: screen.canvas,
 		frame,

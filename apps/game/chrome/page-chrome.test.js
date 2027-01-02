@@ -29,7 +29,7 @@ const css = globSync("styles/*.css", { cwd: page }).map(read).join("\n");
 
 test("ids are unique, and every id the host scripts look up is on the page", () => {
 	assert.equal(new Set(ids).size, ids.length, "no id is used twice");
-	const files = globSync(["*.js", "{boot,chrome,debug,pictures,saves,warmup}/*.{js,jsx}"], {
+	const files = globSync(["*.js", "{boot,chrome,debug,library,pictures,saves,warmup}/*.{js,jsx}"], {
 		cwd: page,
 	}).filter((file) => !file.endsWith(".test.js"));
 	assert.ok(files.length > 25, "the scripts of the page were found");
@@ -49,7 +49,7 @@ test("ids are unique, and every id the host scripts look up is on the page", () 
 });
 
 test("every icon the page uses is drawn, and every drawn one is used", () => {
-	const dialogs = globSync("pictures/*.jsx", { cwd: page }).map(read).join("\n");
+	const dialogs = globSync("{library,pictures,saves}/*.jsx", { cwd: page }).map(read).join("\n");
 	const used = new Set([
 		...[...html.matchAll(/href="#(i-[\w-]+)"/g)].map((m) => m[1]),
 		...[...dialogs.matchAll(/<Icon name="([\w-]+)"/g)].map((m) => `i-${m[1]}`),

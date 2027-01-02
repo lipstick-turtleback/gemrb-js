@@ -35,18 +35,24 @@ const better = (log) =>
 		clock: createFrameBudget(),
 		log: (why) => log(`the network for super quality cannot run: ${why}`),
 	});
+/** The game that this page plays. */
+let game = "";
+const playing = () => game;
 const host = createScaleHost(
 	{
-		windows: (log) => createWindowScale("windows", log, shared(log), WINDOWS_ON_DISK),
+		windows: (log) => createWindowScale("windows", log, shared(log), WINDOWS_ON_DISK, { playing }),
 		icons: (log) =>
 			createWindowScale("icons", log, shared(log), ICONS_ON_DISK, {
 				better: better(log),
 				smooth: true,
+				playing,
 			}),
 		shadows: (log) => createShadowFinder({ load: () => loadNumbers("shadow-finder"), log }).start,
 	},
 	(message, give) => self.postMessage(message, give),
 );
-self.addEventListener("message", ({ data, ports }) =>
-	data.stats ? ports[0].postMessage(diskStats()) : host(data),
-);
+self.addEventListener("message", ({ data, ports }) => {
+	if (data.game !== undefined) game = data.game;
+	else if (data.stats) ports[0].postMessage(diskStats());
+	else host(data);
+});

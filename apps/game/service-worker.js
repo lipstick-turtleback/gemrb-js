@@ -31,7 +31,26 @@ self.addEventListener("install", (event) => {
 	);
 });
 
-// Let an update wait for all running games to close. Never reload a player's session.
+// An update waits until all windows are closed, or until the player asks for it in the only one that is open.
+// Never reload a player's session.
+self.addEventListener("message", (event) => {
+	if (event.data !== "update") return;
+	event.waitUntil(
+		(async () => {
+			const [answer] = event.ports;
+			try {
+				const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+				const others = windows.length - 1;
+				if (others <= 0) await self.skipWaiting();
+				answer.postMessage({ others });
+			} catch (error) {
+				console.error("GemRB.js update failed", name, error);
+				answer.postMessage({ error: String(error) });
+			}
+		})(),
+	);
+});
+
 self.addEventListener("activate", (event) => {
 	event.waitUntil(
 		(async () => {

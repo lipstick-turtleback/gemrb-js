@@ -29,7 +29,7 @@ import {
 	redrawDebugGeometry,
 } from "./debug/log-console.js";
 import { mountLogView } from "./debug/log-view.js";
-import { offerPictures, preparePictures } from "./pictures/pictures.js";
+import { offerPictures, preparePictures, showPictures } from "./pictures/pictures.js";
 
 const byId = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -96,20 +96,24 @@ mountRangeReadouts();
 mountPreviews();
 const { sdl, audio } = openSDL();
 const screen = createScreen(byId("view"), { sdl, params });
-const chooser = createGameChooser((files, label, source) =>
-	openGame(files, label, source, {
-		screen,
-		audio,
-		preparePictures,
-		offerCopy: chooser.offerCopy,
-	}),
+const chooser = createGameChooser(
+	(files, label, source, id) =>
+		openGame(files, label, source, id, {
+			screen,
+			audio,
+			preparePictures,
+			opened: chooser.opened,
+		}),
+	showPictures,
 );
 void offerPictures();
 chooser.start().catch(reportBootFailure);
 
 if (import.meta.GRB_SITE) {
 	offerInstall(window, byId("install-app"));
-	void prepareOffline(navigator, byId("offline-status"));
+	void prepareOffline(navigator, byId("offline-status"), byId("update-app"), () =>
+		location.reload(),
+	);
 }
 // apps/game/build/server.mjs says "change" after each build
 if (typeof __GRB_DEV__ !== "undefined" && __GRB_DEV__)

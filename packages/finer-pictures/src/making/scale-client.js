@@ -16,6 +16,7 @@ export function createScaleClient(start = startWorker) {
 	let worker = null;
 	let nextId = 0;
 	let broken = false;
+	let game = "";
 	const fail = (why) => {
 		if (broken) return;
 		client.close();
@@ -41,6 +42,7 @@ export function createScaleClient(start = startWorker) {
 					fail(why || "it could not be loaded"),
 				);
 				worker.addEventListener("messageerror", () => fail("its answer could not be read"));
+				if (game) worker.postMessage({ game });
 			}
 			worker.postMessage(message);
 			return true;
@@ -85,6 +87,10 @@ export function createScaleClient(start = startWorker) {
 			return true;
 		};
 		return scale;
+	};
+	/** Whose pictures these are, before the first one is asked for. The store writes it beside each. */
+	client.playing = (id) => {
+		game = id;
 	};
 	/** Not needed any more: what it still works on is never answered. */
 	client.close = () => {

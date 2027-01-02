@@ -2,17 +2,18 @@
 
 [`main.js`](../main.js) puts the parts together and then opens a game or waits on the welcome screen. [`@gemrb-js/host`](../../../packages/host/README.md) runs the game; the page adds what lies around it:
 
-| Folder      | What is in it                                                                                  |
-| ----------- | ---------------------------------------------------------------------------------------------- |
-| `boot/`     | the choice of a game, its opening from the files to the first frame, and the way to a new page |
-| `chrome/`   | toolbar, status line, settings, zoom, volumes, filters, and the canvas with its finer pictures |
-| `saves/`    | saves in the browser's storage, and as files                                                   |
-| `pictures/` | the wizard that makes finer pictures ahead, and the viewer                                     |
-| `warmup/`   | what is read before it is needed                                                               |
-| `debug/`    | the debug tools: a drawer beside the picture, the counters over it, and the live log           |
-| `styles/`   | the look of the page, a file for each part; `base.css` has the colors and controls all share   |
-| `harness/`  | pages that show one thing each, for tests by eye                                               |
-| `build/`    | bundles the page, for development and for a web host, and serves it on this computer           |
+| Folder      | What is in it                                                                                   |
+| ----------- | ----------------------------------------------------------------------------------------------- |
+| `boot/`     | the choice of a game, its opening from the files to the first frame, and the way to a new page  |
+| `chrome/`   | toolbar, status line, settings, zoom, volumes, filters, and the canvas with its finer pictures  |
+| `saves/`    | saves in the browser's storage, and as files                                                    |
+| `library/`  | the games of the player: what the browser remembers of each, and the list on the welcome screen |
+| `pictures/` | the wizard that makes finer pictures ahead, and the viewer                                      |
+| `warmup/`   | what is read before it is needed                                                                |
+| `debug/`    | the debug tools: a drawer beside the picture, the counters over it, and the live log            |
+| `styles/`   | the look of the page, a file for each part; `base.css` has the colors and controls all share    |
+| `harness/`  | pages that show one thing each, for tests by eye                                                |
+| `build/`    | bundles the page, for development and for a web host, and serves it on this computer            |
 
 A page has one engine in its life (ONEENGINE-1): the end of a game, a loaded save and another game each go to a new page (`boot/session.js`).
 
@@ -22,11 +23,41 @@ The engine draws the game. The page reads some files before they are needed, and
 
 ## The welcome screen
 
-Beside the words are seven pictures of the games that run well (`apps/game/chrome/previews.js`). The browser scrolls the strip and snaps it to
-a picture; the script adds the buttons and the count. Nothing moves by itself. The files in `apps/game/previews/` are small copies from the
+Beside the words are three pictures of each game, of which the manifest gives eight to the browser’s install dialog (`apps/game/chrome/previews.js`), game by game. The browser scrolls the strip and snaps it to
+a picture; the script adds the buttons, the count and the names of the games, which jump to their first picture. The picture in view also lies
+blurred behind the whole screen and sets its colors (`#mood`). Nothing moves by itself. While a game opens, the castle of `dusk.svg` takes its place. The files in `apps/game/previews/` are small copies from the
 [gallery](../../../gallery/README.md), 0.7 MB together, and a part of what works without a network connection. `manifest.webmanifest` names
 the same ones as `screenshots`, for the browser's install dialog, and a test keeps the two lists the same. To choose others, change both lists
 and run `npm run gallery:collage`.
+
+## Several games
+
+Everything the browser keeps of a game hangs on one name: the fingerprint (SHA-256) of its `chitin.key`, of which the page uses the first
+16 digits. A folder and a copy of the same installation are therefore one game, wherever they lie.
+
+| What           | Where                                            | How it belongs to a game                                                        |
+| -------------- | ------------------------------------------------ | ------------------------------------------------------------------------------- |
+| the game       | IndexedDB `grb-js`, one record a game            | `library/library.js`: its type, folder, copy or address, and when it was played |
+| its copy       | `grb-cache/` in the browser's own file system    | the record names it; a copy no record names is offered as a game of its own     |
+| its saves      | `grb-saves/<fingerprint>/` in that file system   | always apart; `save-shelf.js` lists, shows and deletes them without an engine   |
+| finer pictures | IndexedDB `grb-twins-windows`, `grb-twins-icons` | games share equal pictures; each picture lists in `games` who has used it       |
+
+- **One game runs in one window.** The address of a folder's game is `?play=<name>`, so a reload, a restart or a save in one window never
+  opens the game of another. Two windows can run two games. Changing games replaces the page (`boot/session.js`).
+- **The game is remembered before it starts** and its type is added once the engine knows it, so a game that fails is on the list too.
+- **Deleting the pictures of one game** leaves those that another has used. Pictures from before 2027-01-02 belong to no game until one shows them.
+- **Taking a game off the list** leaves its saves and pictures. Settings are the same for all games.
+
+## The installed app
+
+`apps/game/chrome/pwa.js`, `service-worker.js` and `manifest.webmanifest`.
+
+- **Its bar.** Where the browser offers it (`window-controls-overlay`; in Chrome and Edge the player turns it on with the small arrow in the
+  title bar), the page's bar is the title bar: it stands between the window's own buttons and moves the window.
+- **One window.** Opening the app again brings its window to the front (`launch_handler`), so a game is not left behind in a second one.
+- **Updates.** A new version is saved beside the old one and waits. **Update now** on the welcome screen starts it, but only if no other
+  window or tab of the page is open: a game there would lose the files it still has to read. Otherwise it says so, and the update starts once
+  all are closed.
 
 ## First opening
 

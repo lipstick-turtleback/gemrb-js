@@ -45,12 +45,18 @@ export function fitting(start, { times = 2, smooth = false } = {}) {
  * @param {"windows"|"icons"} name of the kind, for the log and the browser's database
  * @param {ReturnType<import("@gemrb-js/upscalers").createUpscaler>} upscaler
  * @param {number} limit bytes in the browser, packed
- * @param {{ better?: typeof upscaler, smooth?: boolean }} [more] `better`: a slower one, for what is prepared before the game; `smooth`: hard
- *   edges become smooth lines, which is not for windows, whose corners have to meet
+ * @param {{ better?: typeof upscaler, smooth?: boolean, playing?: () => string }} [more] `better`: a slower one, for what is prepared before the game; `smooth`: hard
+ *   edges become smooth lines, which is not for windows, whose corners have to meet; `playing`: the game they are made for
  */
-export function createWindowScale(name, log, upscaler, limit, { better, smooth = false } = {}) {
+export function createWindowScale(
+	name,
+	log,
+	upscaler,
+	limit,
+	{ better, smooth = false, playing } = {},
+) {
 	const forgets = (why) => log(`enlarged ${name} are not kept in the browser: ${why}`);
-	const store = createTwinStore(() => openDisk(`grb-twins-${name}`), limit, forgets);
+	const store = createTwinStore(() => openDisk(`grb-twins-${name}`), limit, forgets, { playing });
 	const recipes = PICTURE_VERSIONS[name];
 	store.opened.then(() => store.only(Object.values(recipes)));
 	const sized = (one) => fitting(one.start, { times: one.times, smooth });
