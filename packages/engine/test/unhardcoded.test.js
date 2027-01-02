@@ -103,7 +103,7 @@ test("ResourceManager consults its search path in add order (first wins)", () =>
 
 test("avatarTablesFromUnhardcoded loads the vendored bg2ee table", () => {
 	assert.ok(typeof UNHARDCODED_BG2EE["avatars.2da"] === "string"); // text, not { b64 }
-	const rows = avatarTablesFromUnhardcoded();
+	const rows = avatarTablesFromUnhardcoded({}, UNHARDCODED_BG2EE);
 	assert.ok(rows.length > 300);
 	const golem = findAvatarRow(rows, 0x7f07);
 	assert.equal(golem.prefixes[0], "MGLC");

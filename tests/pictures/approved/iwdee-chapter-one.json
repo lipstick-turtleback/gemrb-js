@@ -38,6 +38,9 @@
 			"run": "(g) => g.explore()"
 		},
 		{
+			"play": 45000
+		},
+		{
 			"mouse": [1272, 745]
 		},
 		{
@@ -175,8 +178,5 @@
 			}
 		}
 	],
-	"log": [
-		"warning: [other:RLE] DecodeRLEData: RLE stream ended early (13x13)",
-		"warning: [resource:INIImporter] Skipping empty section in 'AR2100', entry: 'locals'"
-	]
+	"log": []
 }

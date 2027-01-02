@@ -144,9 +144,5 @@
 			}
 		}
 	],
-	"log": [
-		"warning: [other:RLE] DecodeRLEData: RLE stream ended early (13x13)",
-		"warning: [resource:ResourceManager] Couldn't find MOS 'HMF_L'.",
-		"warning: [resource:ResourceManager] Couldn't find MOS 'XXXXGRBG'."
-	]
+	"log": ["warning: [resource:ResourceManager] Couldn't find MOS 'XXXXGRBG'."]
 }

@@ -168,6 +168,7 @@ function mkSvc(session, { gameType = "bg2ee", flags = 0 } = {}) {
 }
 
 test("r1921: the store title is upper-cased everywhere but IWD2 (GUISTORE.py:973–992)", () => {
+	// The Enhanced Editions write it as a heading (HEADCASE-1), but a name with a number in it stays: gui-inventory.test.js has a real one.
 	for (const [gameType, expected] of [
 		["bg2ee", "NAME100"],
 		["bg2", "NAME100"],

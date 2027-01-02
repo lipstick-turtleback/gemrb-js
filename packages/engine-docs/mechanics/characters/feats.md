@@ -14,7 +14,7 @@ reached only for `CREVersion::V2_2` at `:901–903`), and the BCS action that
 grants one is `SetFeatValue` (`Actions.cpp:7016–7020`). BG/BG2 CREs never carry
 them, so on BG2 every feat gate reads a zero word. The GemRB.js CRE importer
 decodes only the `CRE V1.0` signature (`creVersionFromSignature`,
-`plugins/CREImporter/CREImporter.js:1787–1798`, pinned by `cre-v2-2.test.js`),
+`plugins/CREImporter/CREImporter.js:1801–1812`, pinned by `cre-v2-2.test.js`),
 so in this port feats can only be set by hand (`setFeatValue`) — no demo area
 can boot an actor that has one. That is why the pins below use a bare stat array, not a
 CRE fixture.
@@ -40,6 +40,22 @@ Feats are a **96-bit bitfield** spread across three stats: `IE_FEATS1=131`,
   the one method that checked the raw index, so `hasFeat(-200)` read `undefined`
   past the first feats word and answered false where upstream narrows to 56).
 
+## Who may take a feat
+
+The requirements stand in `featreq.2da`, a table of GemRB, because the original has them in its code. `IsFeatUsable`
+(`GUIScripts/iwd2/Feats.py:34–75`) asks the engine for each row.
+
+**Port deviation (FEATREQ-1).** For seven feats the table contradicts the text the game shows, and the port follows the text:
+
+| Feats                                                        | Text                                                                                                                 | `featreq.2da`                   |
+| ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| Aegis of Rime, Aqua Mortis, Scion of Storms, Spirit of Flame | able to cast 4th level spells: bard 11, cleric, druid and wizard 7, sorcerer 8, paladin and ranger 15; Spellcraft 10 | wizard or sorcerer 7            |
+| Armored Arcana                                               | able to cast arcane spells                                                                                           | no bards                        |
+| Heretic's Bane                                               | able to cast divine spells, attack bonus 4                                                                           | cleric, or paladin from level 3 |
+| Combat Casting                                               | for spells cast in combat                                                                                            | everybody                       |
+
+Spell Focus and Spell Penetration have no requirement, in the original neither.
+
 ## The Feat enum
 
 `Feat` (`includes/ie_feats.js`) is the 0-indexed enum in header order (ie_feats.h:12–90): 75 named
@@ -48,6 +64,9 @@ feats, 0–74, plus `count = 96`. The order is alphabetical except that
 `BlindFight=6`, `ExtraTurning=23`, `ImprovedTurning=33`, `LingeringSong=36`,
 `WildshapeShambler=74`. The full enum is ported verbatim (`includes/ie_feats.js`);
 the mechanics that consume individual feats are listed below.
+
+Port deviation (rule 25; SHAPEBOOK-1): the three wild shapes that feats give (boar, panther, shambling mound) are learned in the book of shapes, as in
+the original game. Upstream learns them as innate abilities, which `LISTINNT.2DA` does not list, so a saved game lost them.
 
 The same file carries the **Python spelling** the IWD2 GUI scripts import, `FEAT`
 (`GUIScripts/ie_feats.py`, 75 `FEAT_*` rows from `FEAT_AEGIS_OF_RIME = 0`). Both
@@ -65,7 +84,7 @@ irregular pair and `count = 96`.
 - **BlindFight:** the Dexterity AC bonus is negated under `STATE_BLIND` unless the
   actor has BlindFight (`GetDexterityAC`, `Actor.cpp:2389`) — **third-edition
   path only**: the `!third` early return at `:2370–2372` skips the gate, so on BG2
-  the feat is inert here (port `getDexterityAC`, `Actor.js:2470–2472` returns
+  the feat is inert here (port `getDexterityAC`, `Actor.js:2541–2543` returns
   before `:2334`). The feat also gates the concealment reroll in the attack roll
   (`:7528`) and the blindness opcode (`FXOpcodes.cpp:3105`).
 - **SnakeBlood / ResistPoison:** +2 / +4 to the IWD2 Fortitude save

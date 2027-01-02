@@ -7,6 +7,7 @@ import {
 	EE_EXTRA_FONTS,
 	EE_FACE_SIZES,
 	EE_LABEL_FONTS,
+	EE_PAGE_FONT,
 	EE_SLIDER_ENDS,
 	EE_TABLE_ALIASES,
 	HEADING_SHIFTS,
@@ -20,6 +21,7 @@ import {
 
 /** Window file, window and control → the margins that are missing on the left and at the top (TEXTMARGIN-1). */
 const textMargins = {
+	GUIJRNL: { "2:1": [0, 0, 16] }, // the lowest line stood on the frame
 	GUICG: {
 		"0:9": [7, 4],
 		"1:5": [6, 3],
@@ -194,6 +196,7 @@ export const bg2ee = Object.freeze({
 	extraFonts: EE_EXTRA_FONTS,
 	faceSizes: EE_FACE_SIZES,
 	plainFonts: EE_LABEL_FONTS,
+	pageFont: EE_PAGE_FONT,
 	extendedSpellControls: true,
 	effectColumns: 4,
 	staticLoadArt: true,

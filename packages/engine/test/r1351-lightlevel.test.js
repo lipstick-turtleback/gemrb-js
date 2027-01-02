@@ -21,15 +21,15 @@ function mapWithLighting(rgb) {
 
 test("r1351: GetLightLevel is trunc-toward-zero then unsigned wrap (Map.cpp:478–487)", () => {
 	const m = mapWithLighting([255, 255, 255]);
-	m.services = { game: { getGlobalTint: () => null } };
+	m.services = { game: { getStealthTint: () => null } };
 	assert.equal(m.getLightLevel(new Point(0, 0)), 100, "white = 100");
 
-	m.services = { game: { getGlobalTint: () => ({ r: 55, g: 55, b: 55 }) } };
+	m.services = { game: { getStealthTint: () => ({ r: 55, g: 55, b: 55 }) } };
 	assert.equal(m.getLightLevel(new Point(0, 0)), 78, "tinted: 200*1000/2550 trunc = 78");
 
 	// negative numerator: (10-200)*1000/2550 = -74.5 → C++ trunc -74 → unsigned 4294967222
 	const dark = mapWithLighting([10, 10, 10]);
-	dark.services = { game: { getGlobalTint: () => ({ r: 200, g: 200, b: 200 }) } };
+	dark.services = { game: { getStealthTint: () => ({ r: 200, g: 200, b: 200 }) } };
 	assert.equal(
 		dark.getLightLevel(new Point(0, 0)),
 		4294967222,

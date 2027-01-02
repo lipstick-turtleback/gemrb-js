@@ -51,6 +51,7 @@ import {
 } from "../PathFinderRequest.js";
 import { PATH_MAP_FLAGS } from "./../Searchmap.js";
 import { memoSvc } from "../ServiceCache.js";
+import { computeActorFootprint } from "../TraversabilityCache.js";
 import { IF } from "./Scriptable.js";
 import { Selectable } from "./Selectable.js";
 
@@ -242,7 +243,7 @@ export class Movable extends Selectable {
 			arg !== IE_ANI.TWITCH
 		) {
 			if (this.getInternalFlag() & IF.REALLYDIED) {
-				Log(LogLevel.WARNING, "Movable", "Stance overridden by death");
+				Log(LogLevel.MESSAGE, "Movable", "Stance overridden by death"); // QUIETLOG-1: upstream warns
 				return;
 			}
 		}
@@ -447,6 +448,17 @@ export class Movable extends Selectable {
 				request.canRePathIgnoringActors,
 			);
 		} else this.onPathCalculated([], request);
+	}
+
+	/** Did the route finder leave this pixel free of a creature that stands still? (WEDGE-1) */
+	#routePasses(blocker, x, y, area) {
+		if (!area.tileProps) return false;
+		const next = new Point(x, y);
+		const { w, h } = area.tileProps.size;
+		const ground = computeActorFootprint(blocker.Pos, blocker.circleSize, w, h);
+		if (!ground.covers(new SearchmapPoint(next))) return true;
+		// who already stands too close may step back
+		return squaredDistance(next, blocker.Pos) > squaredDistance(this.Pos, blocker.Pos);
 	}
 
 	cancelPathRequest() {
@@ -723,7 +735,18 @@ export class Movable extends Selectable {
 		const flags = GA.NO_DEAD | GA.NO_UNSCHEDULED | GA.NO_SELF;
 		const blocker = area.getActorAt(new Point(x, y), flags, this, game);
 		const blocks = this.blocksSearchMap();
-		if (blocks && blocker?.blocksSearchMap()) {
+		const control = area.services.gameControl ?? game?.services.gameControl;
+		const inScene = Boolean(control?.inCutSceneMode?.() ?? control?.inCutscene?.());
+		const canPush = () =>
+			this.validTarget(GA.CAN_BUMP, null, game) &&
+			blocker.validTarget(GA.ONLY_BUMPABLE, null, game);
+		// Port deviation (rule 25; SCENEWEDGE-1): a cut scene waits for its actors, so one that stands wedged between two
+		// that never move hangs the game: Torak of Shaengarne between his kegs. Walls do not hold them either (:505).
+		const fixed = blocker && !blocker.hasMovementInProgress?.() && !canPush();
+		// Port deviation (rule 25; WEDGE-1): the route leads around whoever stands still by whole tiles, this probe asks for
+		// a pixel in an ellipse around another centre. A route that brushed a keg was refused at each step, for ever.
+		const through = fixed && (inScene || this.#routePasses(blocker, x, y, area));
+		if (blocks && !through && blocker?.blocksSearchMap()) {
 			// Movable.cpp:432–464 — distance to the destination and personal distance
 			// to the step are separate checks. Path.Size() counts already-reached nodes.
 			const distToDest = distance(this.Destination, this);
@@ -778,10 +801,7 @@ export class Movable extends Selectable {
 				this.pathAbandoned = true;
 				return;
 			}
-			if (
-				this.validTarget(GA.CAN_BUMP, null, game) &&
-				blocker.validTarget(GA.ONLY_BUMPABLE, null, game)
-			) {
+			if (canPush()) {
 				// Movable.cpp:468–470
 				logDebugPathfinder(
 					"Movable::DoStep",
@@ -820,11 +840,10 @@ export class Movable extends Selectable {
 				return;
 			}
 		}
-		const control = area.services.gameControl ?? game?.services.gameControl;
 		const wall = (px, py) => area.getBlocked(new Point(px, py)) & PATH_MAP_FLAGS.SIDEWALL;
 		if (
 			blocks &&
-			!(control?.inCutSceneMode?.() ?? control?.inCutscene?.()) &&
+			!inScene &&
 			wall(x, y) &&
 			wall(x + 1, y) &&
 			wall(x, y + 1) &&

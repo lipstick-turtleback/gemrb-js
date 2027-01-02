@@ -120,8 +120,8 @@ Consequences worth knowing before reading a `wildmag` row:
   or 7 — the case-'3' reroll sets 7 — spends nothing.
 
 Port: `fxForceSurge` writes through the same macro
-(`packages/engine/src/plugins/FXOpcodes/handlers.js:2289–2294`) and `spellCast`
-performs the same removal (`core/Scriptable/Scriptable.js:1374–1379`). Pinned by
+(`packages/engine/src/plugins/FXOpcodes/handlers.js:2294–2299`) and `spellCast`
+performs the same removal (`core/Scriptable/Scriptable.js:1376–1381`). Pinned by
 [`wild-surge.forcesurge.test.js`](../../test/magic/wild-surge.forcesurge.test.js):
 the constant value, the additive and percent arms, the Parameter2-vs-Parameter1
 matchers, and the cast-time spend with its `0` / `7` controls.
@@ -264,7 +264,7 @@ Each case-'3' iteration calls the port's own `castSpell`/`castSpellPoint`, and
 those run `checkWildSurge` first (`Scriptable.cpp:1332`), so the chain really
 does reroll per iteration. One caveat remains: the `+` arm reaches
 `core->ApplySpell` through the `svc().applySpell` seam, whose bare default is a
-no-op (`Scriptable.js:395`); boot installs the real one (`boot.js:3397`), so only
+no-op (`Scriptable.js:396`); boot installs the real one (`boot.js:3397`), so only
 a `Scriptable` built without services skips that extra cast.
 
 ## Case '3' exact law (dug round 377)

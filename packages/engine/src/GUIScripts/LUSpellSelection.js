@@ -13,6 +13,9 @@ import { GEM_KEY } from "../core/GUI/EventMgr.js";
 import { getWindow, registerScriptableControl } from "../core/GUI/GUIScriptInterface.js";
 import { ModalShadow } from "../core/GUI/Window.js";
 import {
+	IE_IWD2_SPELL_CLERIC,
+	IE_IWD2_SPELL_DOMAIN,
+	IE_IWD2_SPELL_DRUID,
 	IE_IWD2_SPELL_WIZARD,
 	IE_SPELL_TYPE_WIZARD,
 	LSR_KNOWN,
@@ -31,8 +34,12 @@ import { getCommonTables } from "./CommonTables.js";
 import { showHint } from "./Descriptions.js";
 import { isAnyEE, isBG1, isBG2, isIWD2 } from "./GameCheck.js";
 import { addGridScrollBar } from "./GUIClasses.js";
+import { getClassRowName } from "./GUICommon.js";
+import { placeOverPage } from "./GUICommonWindows.js";
+import { positionCharGenWin as positionCharGenWinIwd2 } from "./iwd2/CharOverview.js";
 import { finishLevelUp } from "./iwd2/GUIREC.js";
 import {
+	getKnownSpellsLevel,
 	getMageSpells,
 	getSpellLearningTable,
 	hasSorcererBook,
@@ -44,6 +51,24 @@ const BUTTON_COUNT = 25;
 const GENERALIST_KIT = 0x4000;
 const PROHIBITED = new Color(200, 0, 0, 100);
 const SPECIALIST = new Color(0, 200, 0, 100);
+const PICKED = { ...SPECIALIST, r: 230, g: 190, b: 60, a: 255 };
+
+/**
+ * NeedsOnlyMemoStep (LUSpellSelection.py:280–301) — whether the class knows its spells already and only prepares some of them.
+ * Icewind Dale II's rule; rangers and paladins have no spells at their first level.
+ */
+export function needsOnlyMemoStep(svc, bookType, chargen) {
+	const priests = [IE_IWD2_SPELL_CLERIC, IE_IWD2_SPELL_DRUID, IE_IWD2_SPELL_DOMAIN];
+	return Boolean(chargen) && isIWD2(svc) && priests.includes(bookType);
+}
+
+/** The title and the hint of a page that prepares spells. Port deviation (PRIESTPREP-1): upstream has one hint for all three. */
+const MEMO_TEXTS = new Map([
+	[IE_IWD2_SPELL_CLERIC, { title: 17224, hint: 17254 }],
+	[IE_IWD2_SPELL_DRUID, { title: 17224, hint: 17254 }],
+	[IE_IWD2_SPELL_DOMAIN, { title: 39848, hint: 39852 }],
+]);
+const ARCANE_MEMO_TEXTS = { title: 17189, hint: 17253 };
 
 /**
  * OpenSpellsWindow (LUSpellSelection.py:51–301) — the spell picker of every game family.
@@ -56,7 +81,7 @@ const SPECIALIST = new Color(0, 200, 0, 100);
  */
 export function openSpellsWindow(
 	pc,
-	table,
+	mageTable,
 	level,
 	diff,
 	kit,
@@ -96,6 +121,12 @@ export function openSpellsWindow(
 			svc.setNextScript("CharGen7"); // :103–103
 		else svc.setNextScript("GUICG6");
 	};
+	// :90–95 — a priest's table is another one than the mage's the caller names
+	const memoOnly = needsOnlyMemoStep(svc, bookType, chargen);
+	const classSkills = getCommonTables()?.ClassSkills;
+	const table = memoOnly
+		? tableGetValue(classSkills, getClassRowName(pc), "CLERICSPELL", GTV.STR)
+		: mageTable;
 	const slots = svc.gameData.loadTable(table, true);
 	if (!slots) {
 		Log(LogLevel.WARNING, "LUSpellSelection", "Missing slot table {}", table);
@@ -105,7 +136,7 @@ export function openSpellsWindow(
 		nextCharGenStep();
 		return null;
 	}
-	const learning = svc.gameData.loadTable(getSpellLearningTable(table), true);
+	const learning = memoOnly ? slots : svc.gameData.loadTable(getSpellLearningTable(table), true);
 	if (!learning) {
 		Log(LogLevel.WARNING, "LUSpellSelection", "Missing learning table for {}", table);
 		return null;
@@ -121,6 +152,24 @@ export function openSpellsWindow(
 		chargen &&
 		kitMask !== GENERALIST_KIT &&
 		(!isIWD2(svc) || spellBookType === IE_IWD2_SPELL_WIZARD);
+	/** GetBonusSlots (:247–277) — the specialist's extra spell, and on IWD2 those of a high ability. */
+	const bonusSlots = (spellLevel) => {
+		const bonus = Number(specialistBonus);
+		if (!iwd2 || !chargen) return bonus;
+		const wizard = spellBookType === IE_IWD2_SPELL_WIZARD;
+		if (!wizard && !memoOnly) return bonus;
+		const bonusSpells = svc.gameData.loadTable("mxsplbon", true);
+		if (!bonusSpells) {
+			Log(
+				LogLevel.WARNING,
+				"LUSpellSelection",
+				"Missing table mxsplbon: no spells for a high ability",
+			);
+			return bonus;
+		}
+		const ability = pc.getStat(wizard ? IE.IE_INT : IE.IE_WIS);
+		return bonus + bonusSpells.queryFieldSigned(String(ability), String(spellLevel));
+	};
 	// :172–179 — `Class` is the actor's CLASSID, except on an IWD2 level-up, where upstream reads
 	// the level-up's own class row and its CLASSID (the row is an index into classes.2da).
 	let classId = pc.getStat(IE.IE_CLASS);
@@ -139,8 +188,40 @@ export function openSpellsWindow(
 			return null;
 		}
 	}
+	/** One page of ShowKnownSpells: the spells to choose from, and how many of them can be prepared. */
+	const memoPage = (spells, learned, points, bonus = 0) => ({
+		level: 1,
+		memo: new Map(),
+		memoizing: true,
+		// Port addition (PRIESTPREP-1): never more than there are spells, or Done stays shut.
+		points: Math.min(points, learned.size),
+		bonus,
+		spells,
+		learned,
+		selected: new Set(),
+	});
+	/** GetKnownPriestSpells (Spellbook.py:565–573) — what the book holds at its first level. */
+	const knownPriestPage = (points) => {
+		const spells = getKnownSpellsLevel(pc, spellBookType, 0, svc).map((spell) => ({
+			ref: spell.SpellResRef,
+			type: 1,
+			spell,
+		}));
+		return memoPage(spells, new Set(spells.map(({ ref }) => ref)), points);
+	};
 	const pages = [];
-	for (let i = 1; i <= 9; i++) {
+	if (memoOnly) {
+		const page = knownPriestPage(1 + bonusSlots(1)); // :203–210
+		if (page.points > 0) pages.push(page);
+		else
+			Log(
+				LogLevel.WARNING,
+				"LUSpellSelection",
+				"{} knows no spell to prepare",
+				pc.getName?.() ?? "",
+			);
+	}
+	for (let i = 1; i <= 9 && !memoOnly; i++) {
 		const col = String(i);
 		const points =
 			learning.queryFieldSigned(String(level), col) -
@@ -158,8 +239,8 @@ export function openSpellsWindow(
 			memo: new Map(),
 			// Memorization flag (:172, :389) — only the post-learn pass sets it
 			memoizing: false,
-			points: points + Number(specialistBonus),
-			bonus: Number(specialistBonus),
+			points: points + bonusSlots(i),
+			bonus: bonusSlots(i),
 			spells,
 			selected: new Set(),
 		});
@@ -180,9 +261,13 @@ export function openSpellsWindow(
 		Log(LogLevel.WARNING, "LUSpellSelection", "{} window {} unavailable", pack, id);
 		return null;
 	}
-	if (main) positionCharGenWin(window, main);
+	// :110–115 — the page goes where the other pages of that game's creation go
+	if (main && isIWD2(svc)) positionCharGenWinIwd2(window);
+	else if (main) positionCharGenWin(window, main);
+	else if (iwd2) placeOverPage(window, svc);
 	spellsWindow = window;
 	const ee = gameProfile(svc).extendedSpellControls; // the numbers of its controls
+	const ownFrames = isBG2(svc) || isAnyEE(svc); // their pressed button is easy to tell
 	const inGrid = corrects(svc, "GRIDBAR-1");
 	// :117–150 — the record sheet's own ids on IWD2 (done 33, text 30, points 0x10000022)
 	const done = window.getControl(chargen ? 0 : iwd2 ? 33 : ee ? 42 : 28);
@@ -197,6 +282,7 @@ export function openSpellsWindow(
 	// (LUSpellSelection.py:133–138); BG2:EE's level-up window authors the same plate as 43, blank
 	// and without an action.
 	if (corrects(svc, "HLA-SPARE-1") && !chargen) window.getControl(ee ? 43 : 29)?.setVisible(false);
+	else if (iwd2 && !chargen) window.getControl(32)?.setVisible(false); // the same plate of IWD2
 	const title = window.getControl(0x10000000);
 	// :68–70 — EnhanceGUI is set for every classic non-EE build and never on IWD2, so the added
 	// scrollbar and the sorcerer's 25th button do not exist there.
@@ -226,6 +312,12 @@ export function openSpellsWindow(
 	// memorisation pass disables it (:470–474).
 	let pickButton = null;
 
+	/** LUSpellSelection.py:541–556 — the frame of a spell: red and shaded, none, or green for the own school. */
+	function frameSpell(button, type, picked = false) {
+		const color = picked ? PICKED : type === 2 ? SPECIALIST : PROHIBITED;
+		button?.setBorder?.(0, color, picked || type !== 1, !picked && type === 0);
+	}
+
 	function mark() {
 		const page = pages[pageIndex];
 		const { spells, selected, memo, points } = page;
@@ -243,6 +335,9 @@ export function openSpellsWindow(
 						? ButtonState.UNPRESSED
 						: ButtonState.LOCKED;
 			buttons[i]?.setState(state);
+			// Port addition (PICKFRAME-1): the pressed picture of the classic button is a thin red frame, as on a forbidden
+			// spell, and the green frame of the own school covers it. So a picked spell gets a golden one.
+			if (!ownFrames) frameSpell(buttons[i], type, picked);
 		}
 		remaining.setText(String(points));
 	}
@@ -360,16 +455,11 @@ export function openSpellsWindow(
 			button.setTooltip(svc.getString(entry.spell.SpellName));
 			button.setAction(ControlAction.Click, () => choose(index));
 			// :583–586 — BG2/EE use the unpressed/pressed pair 2/3, everything else 24/25
-			if (isBG2(svc) || isAnyEE(svc)) setSprites(svc, button, "GUIBTBUT", 0, 0, 1, 2, 3);
+			if (ownFrames) setSprites(svc, button, "GUIBTBUT", 0, 0, 1, 2, 3);
 			else setSprites(svc, button, "GUIBTBUT", 0, 0, 1, 24, 25);
 			setSpellIcon(svc, button, entry.ref, 1);
 			button.setFlags(ButtonFlags.PICTURE, BitOp.OR);
-			button.setBorder(
-				0,
-				entry.type === 2 ? SPECIALIST : PROHIBITED,
-				entry.type !== 1,
-				entry.type === 0,
-			);
+			frameSpell(button, entry.type);
 		}
 		mark();
 		// LUSpellSelection.py:461,561 — the remaining-points token; the memorisation
@@ -382,7 +472,9 @@ export function openSpellsWindow(
 		// the new mage's as 55489 ("knowledge of"); a dual class starts at its first level (diff).
 		const levelUpHint = diff < level ? textRef(svc, 55488) : 55489;
 		const learnHint = ee && !chargen ? levelUpHint : 17250;
-		showHint(hint, svc.getString(page.memoizing ? 17253 : learnHint), svc);
+		const memoTexts = (memoOnly && MEMO_TEXTS.get(spellBookType)) || ARCANE_MEMO_TEXTS;
+		showHint(hint, svc.getString(page.memoizing ? memoTexts.hint : learnHint), svc);
+		if (page.memoizing) title?.setText(svc.getString(memoTexts.title));
 		// :426–427 — ShowKnownSpells() owns the title during the memorisation pass
 		// (17189); ShowSpells() only relabels it for a learn page.
 		if (title && !page.memoizing) {
@@ -435,20 +527,9 @@ export function openSpellsWindow(
 		// the refetch returns the same spells, but the learn page had already filtered some out.
 		const learned = new Set([...level1.selected].map((i) => level1.spells[i]?.ref).filter(Boolean));
 		pages.length = 0;
-		pages.push({
-			level: 1,
-			memo: new Map(),
-			memoizing: true,
-			points: 1 + level1.bonus,
-			bonus: level1.bonus,
-			spells,
-			learned,
-			selected: new Set(),
-		});
+		pages.push(memoPage(spells, learned, 1 + level1.bonus, level1.bonus));
 		pageIndex = 0;
 		svc.setVar?.("SpellTopIndex", 0);
-		// :426–427 — the title switches to the memorisation string.
-		title?.setText(svc.getString(17189));
 		// :470–474 — recommendations are a learn-phase affordance.
 		pickButton?.setDisabled(true);
 		showPage();
@@ -475,6 +556,16 @@ export function openSpellsWindow(
 		// BG1/IWD2 chargen memo mode. MemoBook stores HasSpell(...)+1; 0 is skipped.
 		if (page.memo.size) {
 			const book = pc.spellbook ?? pc.Spellbook;
+			// Port addition (PRIESTPREP-1): the places a high ability adds come with the hero's next refresh, which is later
+			// than this page; without them a spell that was just picked would be refused.
+			const places = book?.getMemorizableSpellsCount?.(spellBookType, page.level - 1, true) ?? 0;
+			if (iwd2 && places < page.memo.size)
+				book.setMemorizableSpellsCount(
+					page.memo.size - places,
+					spellBookType,
+					page.level - 1,
+					true,
+				);
 			for (const [index, knownPlus1] of page.memo) {
 				if (!knownPlus1) continue; // spell not in the known book — upstream skips
 				const known = book?.getKnownSpell?.(spellBookType, page.level - 1, knownPlus1 - 1);
@@ -492,6 +583,17 @@ export function openSpellsWindow(
 		}
 		// :329–337 — a memorisation page only memorises; it never learns.
 		if (page.memoizing) {
+			// :341–351 — a cleric prepares one spell of the domain after that
+			if (memoOnly && spellBookType === IE_IWD2_SPELL_CLERIC) {
+				spellBookType = IE_IWD2_SPELL_DOMAIN;
+				const domainPage = knownPriestPage(1);
+				if (domainPage.points > 0) {
+					pages[pageIndex] = domainPage;
+					showPage();
+					return;
+				}
+				Log(LogLevel.WARNING, "LUSpellSelection", "The domain has no spell to prepare");
+			}
 			closeAndContinue();
 			return;
 		}
@@ -549,7 +651,7 @@ export function openSpellsWindow(
 		});
 		if (recommend) {
 			pickButton = window.getControl(ee ? 43 : 30);
-			pickButton?.setDisabled(false);
+			pickButton?.setDisabled(memoOnly); // :469–473
 			pickButton?.setText(svc.getString(textRef(svc, 34210)));
 			pickButton?.setAction(ControlAction.Click, pickRecommended);
 		}

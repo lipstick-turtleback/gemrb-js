@@ -97,3 +97,14 @@ test("r1755 S6-05: a non-BG2 game keeps control 9 (the Python branch is gated)",
 	assert.equal(win.getControl(0x10000000).text, "");
 	assert.equal(win.getControl(3).text, "str1403", "PST's Done strref on its own button");
 });
+
+test("STORENAME-1: IWD2 writes the name on its own label, and says when an item is not identified", () => {
+	const win = mkInfoWindow();
+	infoWindow(mkSvc(win, "iwd2"), { ItemResRef: "dart01", Flags: 0 }, ITEM);
+	assert.equal(win.getControl(0x10000000).text, "str100");
+	assert.equal(win.getControl(0x10000007).text, "str17108");
+	const known = mkInfoWindow();
+	infoWindow(mkSvc(known, "iwd2"), { ItemResRef: "dart01", Flags: 1 }, ITEM);
+	assert.equal(known.getControl(0x10000000).text, "str101");
+	assert.equal(known.getControl(0x10000007).text, "");
+});

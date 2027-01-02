@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // r2286 (SOAK-13): a truecolour <wed>HT heightmap goes through LoadImageAs8bit
 // (AREImporter.cpp:139–154) → ConvertFormatTo(Paletted8Bit) → SDL_ConvertSurfaceFormat(INDEX8)
-// (SDLSurfaceSprite2D.cpp:115–124). The port's loadImageAs8bit must give what the @gemrb-js/sdl
-// proxy (rule 23: SDL's own semantics) gives for the same pixels.
+// (SDLSurfaceSprite2D.cpp:115–124). SDL makes one white entry of every pixel, which the @gemrb-js/sdl proxy does too
+// (rule 23); the port keeps the heights that were painted (rule 25; TRUELIGHT-1).
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { loadImageAs8bit } from "@gemrb-js/engine/core/Video/AreaView.js";
@@ -36,7 +36,7 @@ function bmp24(w, h, grey) {
 	return b;
 }
 
-test("a 24-bit heightmap converts like SDL's INDEX8 conversion", () => {
+test("TRUELIGHT-1: a 24-bit heightmap keeps its heights, where SDL's conversion levels them", () => {
 	const w = 5;
 	const h = 3;
 	const grey = (x, y) => (x * 40 + y * 17) & 0xff;
@@ -52,16 +52,10 @@ test("a 24-bit heightmap converts like SDL's INDEX8 conversion", () => {
 	const dst = SDL_ConvertSurfaceFormat(src, SDL_PIXELFORMAT_INDEX8, 0);
 	for (let y = 0; y < h; y++)
 		for (let x = 0; x < w; x++) {
-			const sdlIndex = dst.pixels[y * dst.pitch + x];
-			const i = y * w + x;
-			assert.equal(ported.indices[i], sdlIndex, `index at ${x},${y}`);
-			assert.equal(
-				ported.palette.getColorAt(ported.indices[i]).r,
-				dst.format.palette.colors[sdlIndex].r,
-				`red at ${x},${y}`,
-			);
+			assert.equal(dst.format.palette.colors[dst.pixels[y * dst.pitch + x]].r, 255, "SDL: white");
+			const index = ported.indices[y * w + x];
+			assert.equal(ported.palette.getColorAt(index).r, grey(x, y), `height at ${x},${y}`);
 		}
-	assert.equal(ported.palette.getColorAt(ported.indices[0]).r, 255);
 });
 
 test("a paletted heightmap passes through unchanged", () => {

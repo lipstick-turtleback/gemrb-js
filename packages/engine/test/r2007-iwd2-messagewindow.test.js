@@ -212,9 +212,22 @@ test("UpdateControlStatus (:67–84, :113–122): a dialogue swaps the two text 
 	const largeArea = areaIn(dlg);
 	assert.ok(smallArea && largeArea, "both windows carry a text area");
 
+	const gold = { setText: (text) => (gold.text = text) };
+	const { getControl } = dlg;
+	dlg.getControl = (id) => (id === 0x10000009 ? gold : getControl.call(dlg, id));
+	svc.game.partyGold = 462;
 	svc.game.controlStatus = GS.DIALOG | GS.MEDIUMDIALOG;
-	svc.gameGetFirstSelectedPC = () => null;
+	svc.gameGetFirstSelectedPC = () => 1;
+	const faces = [];
+	svc.GetPlayerPortrait = (pc) => faces.push(pc) && null;
+	svc.dictionary.set("DLG_SPEAKER", 2);
 	Iwd2.updateControlStatus();
+	assert.deepEqual(
+		faces,
+		[2],
+		"the face of the hero who talks, not of the first selected (TALKFACE-1)",
+	);
+	assert.equal(gold.text, "462", "the party's gold beside the talk (TALKGOLD-1)");
 
 	assert.equal(dlg.isVisible(), true, ":81 largeMW.SetVisible(True)");
 	assert.equal(dlg.isDisabled?.(), false, ":82 largeMW.SetDisabled(False)");
@@ -270,7 +283,7 @@ test("every dialogue finds the text area, not only the first (GUIScript.cpp:1953
 	}
 });
 
-test("UpdateControlStatus (:86–99): an inventory sheet gets its own MsgSys overlay", () => {
+test("UpdateControlStatus leaves the log readable while the inventory is open (INVLOG-1)", () => {
 	Iwd2.resetIwd2MessageWindow();
 	const svc = makeSvc();
 	const opt = Iwd2.onLoad(svc);
@@ -279,20 +292,9 @@ test("UpdateControlStatus (:86–99): an inventory sheet gets its own MsgSys ove
 
 	const before = Array.from(opt.controls).length;
 	Iwd2.updateControlStatus();
-	const overlay = getScriptingView("MsgSys", 1);
-	assert.ok(overlay, ':96 AddAlias("MsgSys", 1)');
-	assert.deepEqual(
-		[overlay.colors.normal.r, overlay.colors.normal.g, overlay.colors.normal.b],
-		[215, 215, 215],
-		":94 SetColor(ColorWhitish) — GUIDefines.py:71, not ColorWhite (CHU-26)",
-	);
-	assert.equal(Array.from(opt.controls).length, before + 1, ":93 one CreateTextArea");
-	assert.equal(svc.getView("MsgSys", 0).isVisible(), false, ":98 the main area hides behind it");
-	assert.equal(
-		Iwd2.getHudState().mtasize,
-		GS.SMALLDIALOG,
-		":99 — the overlay branch returns before the size logic",
-	);
+	assert.equal(Array.from(opt.controls).length, before, "nothing is laid over it (:93)");
+	assert.equal(getScriptingView("MsgSys", 1) ?? null, null);
+	assert.equal(svc.getView("MsgSys", 0).isVisible(), true, "and it is not hidden (:98)");
 });
 
 test("UpdateControlStatus refuses when the HUD was never bound (rule 12)", () => {

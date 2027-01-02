@@ -2631,6 +2631,10 @@ function extractPaths(strings, dirIt, type, dirs) {
 	do {
 		const name = dirIt.getName();
 		if (name[0] === "." || dirIt.isDirectory() !== dirs) continue;
+		if (dirs) {
+			strings.push(name); // :4609–4612 — each voice set of Icewind Dale is a folder
+			continue;
+		}
 		let pos = name.lastIndexOf(".");
 		if (pos === -1) continue;
 		if (type === RESOURCE_DIRECTORY.CHR_SOUNDS) {

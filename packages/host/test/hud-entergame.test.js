@@ -220,6 +220,11 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 	for (const pc of [fighter, mage]) eng.game.joinParty(pc);
 	mage.setPortrait("TESTPORT", 1);
 	assert.equal(eng.cache.peekImageMgr("TESTPORT")?.getSize().w, 2, "PNG imports through the cache");
+	assert.equal(
+		eng.guiScriptSvc().gs?.getImage("TESTPORT")?.Frame.w,
+		2,
+		"and as a picture of any kind",
+	);
 	assert.equal(mage.copyPortrait(0)?.Frame.w, 2, "the actor resolves the custom portrait");
 	mage.StrRefs[Verbal.Bio] = 10645;
 	mage.setBase(IE.IE_MC_FLAGS, mage.getStat(IE.IE_MC_FLAGS) | IE.MC_EXPORTABLE);

@@ -397,7 +397,7 @@ test("INV-27: the PST two-control form colours both labels", () => {
 			return controls.get(id);
 		},
 	};
-	// encumbrance 5 of 100 → the white branch; the second control is always red.
+	// encumbrance 5 of 100 → the white branch; the limit is plain whatever the load (MAXWEIGHT-1).
 	setEncumbranceLabels(window, 0, 1, h.pc, h.svc.getFont, {
 		isPST: true,
 		getString: h.svc.getString,
@@ -408,9 +408,5 @@ test("INV-27: the PST two-control form colours both labels", () => {
 	// second label keeps whatever the CHU gave it.
 	assert.equal(controls.get(1).text, "", "PST sets no text on the second label");
 	assert.equal(colors.length, 2, "both labels recoloured");
-	assert.deepEqual(
-		[colors[1][1].r, colors[1][1].g, colors[1][1].b],
-		[255, 0, 0],
-		"the maximum is red",
-	);
+	assert.deepEqual([colors[1][1].r, colors[1][1].g, colors[1][1].b], [255, 255, 255], "the limit");
 });

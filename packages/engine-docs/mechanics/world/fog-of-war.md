@@ -44,7 +44,10 @@ For drawing, `FogRenderer` chooses geometry only when BAM rendering was not
 forced and the video driver reports raw-geometry support. Edge cells and
 diagonal smoothing construct triangle fans with twelve colors, use alpha 128
 for half-transparent fog, and submit them to that same driver's
-`DrawRawGeometry` with `BLENDED`. Viewport-edge fuzz uses the geometry path
+`DrawRawGeometry` with `BLENDED`. **Port deviation (rule 25, FOGTEETH-1):** along a single edge the
+middle of the fan has half the darkness. Upstream says so in a comment but its mask never lets it
+happen (`FogRenderer.cpp:196–226`), and a straight edge looks like a saw. At a corner the middle lies on the
+dark diagonal and stays full. Viewport-edge fuzz uses the geometry path
 when available and fog BAMs otherwise (`FogRenderer.cpp:38–44,191–289,334–341`,
 `Video.h:148,187–191`).
 
@@ -129,7 +132,7 @@ constructor builds both from `FogMapSize()` (`Map.cpp:193–194`) — so its nul
 only reachable through a `nullptr` argument. The port can hold a map with no fog bitmap at all
 (a harness map), and in that state `isVisible`/`isExplored` delegate to a
 `services.isVisible`/`isExplored` hook and answer false when none is supplied
-(`Map.js:1563`). That is a test seam, not upstream behaviour; the bitmap path is what
+(`Map.js:1592`). That is a test seam, not upstream behaviour; the bitmap path is what
 [fog-of-war.bits.test.js](../../test/world/fog-of-war.bits.test.js) pins.
 
 `Explore()` and `UndoExplore()` fill or clear the explored mask only.

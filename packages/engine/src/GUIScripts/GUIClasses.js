@@ -93,6 +93,7 @@ export function createView(id, type, frame, services = {}, args = {}) {
 		case ViewType.TEXTAREA:
 			// GUIScript.cpp:2006 → TextArea.cpp:232 → ScrollView.cpp:99,114–118 (SBGLOB).
 			view = new TextArea(frame, args.font ?? null, null, services.getScrollbarTemplate?.());
+			view.wholeLines = corrects(services, "WHOLELINES-1");
 			break;
 		case ViewType.LABEL: {
 			// GUIScript.cpp:2012–2020 — Label(rgn, font, text) then SetAlignment.

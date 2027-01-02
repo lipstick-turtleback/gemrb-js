@@ -827,6 +827,7 @@ export class Inventory {
 		// tests below then stopped after a single item
 		const count = countArg >>> 0;
 		let destructed = 0;
+		let lost = null; // its name goes into the message (GOTITEM-1)
 		for (let slot = this.Slots.length - 1; slot >= 0; slot--) {
 			if (slot === SLOT_FIST) continue;
 			let item = this.Slots[slot];
@@ -834,6 +835,7 @@ export class Inventory {
 			if ((flags & item.Flags) !== flags) continue;
 			if (resref !== "" && !resRefEquals(item.ItemResRef, resref)) continue; // ResRef compare
 			let removed;
+			lost = item;
 			if (item.Flags & IE_INV_ITEM.STACKED) {
 				removed = item.Usages[0];
 				if (count && removed + destructed > count) {
@@ -851,7 +853,8 @@ export class Inventory {
 		}
 		if (destructed && this.Owner?.InParty) {
 			// Inventory.cpp:528–530 — the centred "Item Lost" float, party members only
-			if (displaymsg) displaymsg.displayMsgCentered(HCStrings.LostItem, FT.ANY, GUIColors.XPCHANGE);
+			if (displaymsg)
+				displaymsg.displayMsgCentered(HCStrings.LostItem, FT.ANY, GUIColors.XPCHANGE, lost);
 			else
 				Log(LogLevel.WARNING, "Inventory", "DestroyItem: missing displaymsg; Item Lost not shown");
 		}
@@ -957,7 +960,10 @@ export class Inventory {
 
 	/** Whether this creature has the weapon slot: its quick slot is not 0xffff (Inventory.cpp:648–651). */
 	#hasQuickSlot(slot) {
-		return !this.Owner?.getQuickSlot || this.Owner.getQuickSlot(slot - SLOT_MELEE) !== 0xffff;
+		// Port deviation (rule 25; CHRSETS-1): upstream asks by the distance from the first slot, which names a wrong set
+		// where a set has two slots.
+		const set = Inventory.getWeaponQuickSlot(slot);
+		return !this.Owner?.getQuickSlot || this.Owner.getQuickSlot(set) !== 0xffff;
 	}
 
 	/** AddSlotItemRes (Inventory.cpp:1652–1671) — create from resref, remainder to ground. */

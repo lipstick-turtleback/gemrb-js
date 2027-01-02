@@ -232,6 +232,19 @@ export function makeVariable(sv) {
 	return out;
 }
 
+/**
+ * Is the thing of this scripting name the one a script asks for? Names lose their spaces when they are set
+ * (Scriptable.cpp:86). Port deviation (rule 25; SPACENAME-1): so does the name asked for; upstream compares it as it is
+ * written (GameScript.h:129), and "Container 1" or "Bear Cage" is never found.
+ */
+export function scriptNameEquals(scriptName, asked) {
+	return (
+		typeof scriptName === "string" &&
+		typeof asked === "string" &&
+		variableEquals(makeVariable(scriptName), makeVariable(asked))
+	);
+}
+
 /** DiffMode (ie_types.h:209–225) — trigger/stat comparison modes. */
 export const DiffMode = Object.freeze({
 	NO_OPERATION: -1,

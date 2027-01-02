@@ -115,12 +115,5 @@
 			}
 		}
 	],
-	"log": [
-		"warning: [script:GameScript] ambientactivate(o:object*,i:state*boolean): target Object: DoorMist01",
-		"warning: [script:GameScript] ambientactivate(o:object*,i:state*boolean): target Object: DoorMist02",
-		"warning: [script:GameScript] ambientactivate(o:object*,i:state*boolean): target Object: DoorMist03",
-		"warning: [script:GameScript] ambientactivate(o:object*,i:state*boolean): target Object: DoorMist04",
-		"warning: [script:GameScript] ambientactivate(o:object*,i:state*boolean): target Object: DoorMist05",
-		"warning: [gui:GUI] CloseWindow refused: window 62 is not open"
-	]
+	"log": ["warning: [gui:GUI] CloseWindow refused: window 62 is not open"]
 }

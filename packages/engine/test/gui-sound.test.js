@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Font } from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
 import { Region } from "@gemrb-js/formats/core/Region.js";
 import { getPlatformFilesystem, setPlatformFilesystem } from "@gemrb-js/formats/core/System/VFS.js";
 import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
@@ -144,6 +145,29 @@ test("TextArea_ListResources honours the CHR_SOUNDS wav filter and empty directo
 		const voices = textAreaListResources(svc.gs, voiceList, 1);
 		assert.deepEqual(voices, []);
 		assert.equal(SClassID.IE_WAV_CLASS_ID, 4);
+	} finally {
+		setPlatformFilesystem(previous);
+	}
+});
+
+test("each voice set of Icewind Dale is a folder, and its name is listed whole (VOICEDIRS-1)", () => {
+	const previous = getPlatformFilesystem();
+	const folders = ["Female_Bard_1", "Male_Monk_2"];
+	setPlatformFilesystem({
+		listSync: (path) => (path === "sounds" ? ["README.txt", ...folders] : []),
+		isDirectorySync: (path) => path === "sounds" || folders.some((f) => path.endsWith(f)),
+		existsSync: (path) => path.startsWith("sounds/"),
+	});
+	try {
+		const voiceList = new TextArea(new Font(null, 10, 8), new Region(10, 10, 200, 120));
+		const hasFeature = (flag) => flag === GFFlags.SOUNDFOLDERS;
+		const config = { GamePath: "", GameSoundsPath: "sounds", GameProfile: "profile" };
+		const gs = {
+			hasFeature,
+			getResourceDirectory: (type, profile) =>
+				getResourceDirectory({ config, hasFeature }, type, profile),
+		};
+		assert.deepEqual(textAreaListResources(gs, voiceList, 1), folders);
 	} finally {
 		setPlatformFilesystem(previous);
 	}

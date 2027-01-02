@@ -47,6 +47,7 @@ import { Slider, SliderImage } from "../../core/GUI/Slider.js";
 import { COLOR_TYPE, TextArea } from "../../core/GUI/TextArea.js";
 import { TextEdit, TextEditBG } from "../../core/GUI/TextEdit.js";
 import { WindowManager } from "../../core/GUI/WindowManager.js";
+import { titleCase } from "../../GUIScripts/ChuMeasures.js";
 import { corrects, gameProfile } from "../../games/index.js";
 
 export const CHU_HEADER_SIZE = 20;
@@ -371,9 +372,6 @@ export function parseChu(input, name = "<memory>") {
 	return { name, signature, version, windows, controls };
 }
 
-/** The font of the titles over the pages. */
-const TITLE_FONT = "REALMS";
-
 /** GetButton (CHUImporter.cpp:41–116). Missing art leaves a scriptable button. */
 function getButton(c, frame, noImage, services, location) {
 	const button = new Button(frame);
@@ -411,7 +409,7 @@ function getButton(c, frame, noImage, services, location) {
 		// must still resolve GetControl(id)). The wording is upstream's, although its
 		// "skipping control" means only that the images are skipped (IWE-4).
 		Log(
-			LogLevel.ERROR,
+			c.image ? LogLevel.ERROR : LogLevel.MESSAGE, // a spare button names no picture (QUIETLOG-1)
 			"CHUImporter",
 			"Cannot Load Button Images, skipping control: {} names BAM '{}'",
 			location,
@@ -446,8 +444,11 @@ function getButton(c, frame, noImage, services, location) {
 		["disabled", disabledIndex],
 	].filter(([, index]) => index >= cycleSize);
 	if (unpaintable.length) {
+		// An empty cycle is how the files make a button that cannot be seen, and a button that is never off has no
+		// picture for it: notes, both (QUIETLOG-1). One that loses its usual face is worth a warning.
+		const hurt = cycleSize > 0 && c.frameUnpressed >= cycleSize;
 		Log(
-			LogLevel.WARNING,
+			hurt ? LogLevel.WARNING : LogLevel.MESSAGE,
 			"CHUImporter",
 			"{}: BAM '{}' cycle {} has {} frames; frame index out of range ({}), so those button states paint nothing",
 			location,
@@ -599,6 +600,7 @@ export function createWindowFromChu(chu, windowIndex, services = {}, importer = 
 		scrollbarTemplate,
 	);
 	if (!win) return null;
+	win.fixedPage = true; // drawn for this size: it never scrolls as a whole (PAGESTILL-1)
 	// CHUImporter.cpp:412–420 — attach the MOS through the window's background.
 	if (w.backgroundFlag === 1 && w.backgroundMos) {
 		win.setBackground(services.getBackgroundSprite?.(w.backgroundMos) ?? null);
@@ -640,12 +642,7 @@ export function createWindowFromChu(chu, windowIndex, services = {}, importer = 
 			// Port deviation (rule 25; LABELCASE-1): the text file of the Enhanced Editions has labels
 			// in both cases, often on one page.
 			const mixed = labelFeature(GFFlags.HAS_EE_EFFECTS) && !labelFeature(GFFlags.LOWER_LABEL_TEXT);
-			// Port deviation (rule 25; TITLECASE-1): BG2:EE has "SKILLS" and "SPELL INFORMATION" over its pages, beside "Level Up".
-			const shouted =
-				named.toUpperCase() === TITLE_FONT &&
-				authored === authored.toUpperCase() &&
-				corrects(services, "TITLECASE-1");
-			const text = mixed ? labelCase(shouted ? authored.toLowerCase() : authored) : authored;
+			const text = mixed ? labelCase(titleCase(authored, services)) : authored;
 			ctrl = new Label(frame, font, text);
 			ctrl.fontResRef = fontRef.toUpperCase();
 			const j = c.justification ?? 0;
@@ -673,7 +670,11 @@ export function createWindowFromChu(chu, windowIndex, services = {}, importer = 
 			ctrl = getProgressbar(c, frame, services);
 		} else if (c.type === CHU_CONTROL.TEXTEDIT) {
 			ctrl = new TextEdit(frame, c.maxLength ?? 32, { x: c.carotX ?? 0, y: c.carotY ?? 0 });
-			ctrl.setFont(services.getFont?.(c.font) ?? null);
+			ctrl.setFont(
+				services.getFont?.(pageFontFor(c.font, frame, services) ?? c.font) ??
+					services.getFont?.(c.font) ??
+					null,
+			);
 			// CHUImporter.cpp:243–253 — the BAM frame from cursorResRef is the view's
 			// cursor override (View::SetCursor), not the text caret; the caret is
 			// core->GetCursorSprite() (TextCursorBam) drawn by TextContainer.
@@ -700,15 +701,18 @@ export function createWindowFromChu(chu, windowIndex, services = {}, importer = 
 			// the ref→sprite resolution is the loader's gamedata seam.
 			ctrl.setBackground(services.getBackgroundSprite?.(c.background1) ?? null, TextEditBG.Normal);
 		} else if (c.type === CHU_CONTROL.TEXTAREA) {
+			// PLAINLABEL-1, as for the labels: IWD:EE's record was in small capitals
+			const plainMain =
+				pageFontFor(c.fontMain, frame, services) ??
+				gameProfile(services).plainFonts?.[c.fontMain?.toUpperCase()];
 			ctrl = new TextArea(
 				frame,
-				services.getFont?.(c.fontMain) ?? null,
+				(plainMain ? services.getFont?.(plainMain) : null) ??
+					services.getFont?.(c.fontMain) ??
+					null,
 				services.getFont?.(c.fontInitials) ?? null,
 				scrollbarTemplate,
 			);
-			// Port deviation (owner request, rule 25; PLAINSTART-1): no painted letter at the start of a text. Three pages of the
-			// Enhanced Editions named one, the others none. The font stays, for the signs in a record.
-			if (corrects(services, "PLAINSTART-1")) ctrl.capital = false;
 			ctrl.wholeLines = corrects(services, "WHOLELINES-1");
 			// CHUImporter.cpp:271–281 reads the bytes into Color and forces opaque alpha.
 			for (const [rgb, which] of [
@@ -719,7 +723,7 @@ export function createWindowFromChu(chu, windowIndex, services = {}, importer = 
 				if (rgb != null) ctrl.setColor(new Color(rgb, rgb >>> 8, rgb >>> 16, 255), which);
 			}
 			// Port deviation (rule 25; TEXTMARGIN-1): a game can add space between a text and its painted frame
-			const inset = services.getTextInset?.(chu.name, w.windowId, c.controlId);
+			const inset = services.getTextInset?.(chu.name, w.windowId, c.controlId, frame.h);
 			if (inset) ctrl.setMargins({ ...ctrl.getMargins(), ...inset });
 			linked = getLinkedControl(win, c.scrollbarId, CHU_CONTROL.SCROLLBAR);
 		} else if (c.type === CHU_CONTROL.SCROLLBAR) {
@@ -756,6 +760,13 @@ export function createWindowFromChu(chu, windowIndex, services = {}, importer = 
 	// Port addition (QUITBOX-1): the corrections a game makes to a whole window, not to one control.
 	services.dressWindow?.(win);
 	return win;
+}
+
+/** Port addition (owner request; PAGETEXT-1): a text to read is in larger letters where its box has the room for it. */
+function pageFontFor(named, frame, services) {
+	const page = gameProfile(services).pageFont;
+	const fits = page && frame.w >= page.width && frame.h >= page.height;
+	return fits && page.from === named?.toUpperCase() ? page.to : null;
 }
 
 /**

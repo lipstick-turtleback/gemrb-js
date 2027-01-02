@@ -387,13 +387,40 @@ export class ImageSpan extends Content {
 }
 
 /** A box lower than this shows what it can of its lines. */
-const FEW_LINES = 3;
+export const FEW_LINES = 3;
 /** The space a font leaves above and below its letters may be cut. */
 const LOOSE = 3;
 
-/** Is a line wholly inside the part of its text that shows? Both are in the screen's pixels once `at` is added. */
-const isWithin = ({ y, h }, at, clip) =>
-	y + at.y >= clip.y - LOOSE && y + at.y + h <= clip.y + clip.h + LOOSE;
+/**
+ * Port addition (owner request, rule 25; WHOLELINES-1): the part of a scrolled text that shows, without the lines that its edges cut
+ * through the middle of their letters. Every line is still drawn, because a text counts its letters while it is drawn.
+ * @param {Region} shown the visible part, on the screen
+ * @param {{content: object, regions: {region: Region}[]}[]} layout
+ * @param {Point} at where the layout begins on the screen
+ */
+export function wholeLinesIn(shown, layout, at) {
+	let top = shown.y;
+	let bottom = shown.y + shown.h;
+	for (const { content, regions } of layout) {
+		const height = content.layoutFont?.()?.LineHeight;
+		if (!height) continue; // a picture
+		for (const { region } of regions) {
+			// one region may have many lines; only those at the two edges matter
+			const y = region.y + at.y;
+			const cut = (edge) => y + Math.floor((edge - y) / height) * height;
+			const inside = (edge) => edge > y && edge < y + region.h;
+			if (inside(shown.y)) {
+				const line = cut(shown.y);
+				if (shown.y - line > LOOSE) top = Math.max(top, line + height);
+			}
+			if (inside(shown.y + shown.h)) {
+				const line = cut(shown.y + shown.h);
+				if (line + height - shown.y - shown.h > LOOSE) bottom = Math.min(bottom, line);
+			}
+		}
+	}
+	return new Region(shown.x, top, shown.w, Math.max(0, bottom - top));
+}
 
 /** ContentContainer (TextContainer.h:112, ctor at cpp:269–273). */
 export class ContentContainer extends View {
@@ -447,7 +474,11 @@ export class ContentContainer extends View {
 		}
 		sc.y += this.margin.top;
 		sc.h -= this.margin.top + this.margin.bottom;
-		video.setScreenClip(sc); // :307
+		// Port addition (WHOLELINES-1)
+		if (this.wholeLines?.(sc.h)) {
+			const at = new Point(drawFrame.x + this.margin.left, drawFrame.y + this.margin.top);
+			video.setScreenClip(wholeLinesIn(sc, this.layout, at));
+		} else video.setScreenClip(sc); // :307
 	}
 
 	/** DidDraw (TextContainer.cpp:323–326). */
@@ -469,15 +500,7 @@ export class ContentContainer extends View {
 		}
 		if (!this.layout.length) return; // :320
 		const dp = new Point(drawFrame.x + this.margin.left, drawFrame.y + this.margin.top); // :321
-		// Port addition (owner request, rule 25; WHOLELINES-1): the first or last line of a scrolled box was cut through the
-		// middle of its letters. It is drawn once there is room for it.
-		const whole = this.wholeLines?.() && clip.h >= FEW_LINES * (this.font?.LineHeight ?? 1);
-		for (const l of this.layout) {
-			const regions = whole
-				? l.regions.filter((line) => isWithin(line.region, dp, clip))
-				: l.regions;
-			if (regions.length) this.drawContents({ content: l.content, regions }, dp, video); // :323–327
-		}
+		for (const l of this.layout) this.drawContents(l, dp, video); // :323–327
 	}
 
 	/** DrawContents (TextContainer.cpp:355–358). */
@@ -928,9 +951,7 @@ export class TextContainer extends ContentContainer {
 			if (cursorRegion && printFont) {
 				const begin = cursorRegion.beginCharIdx;
 				this.cursorPoint = new Point(cursorRegion.region.x, cursorRegion.region.y);
-				this.cursorPoint.x += printFont.stringSizeWidth(
-					ts.text.slice(begin, this.cursorPos - begin),
-				);
+				this.cursorPoint.x += printFont.stringSizeWidth(ts.text.slice(begin, this.cursorPos));
 			}
 			const sprite = this.textCursorSprite(); // :769
 			if (!sprite) {

@@ -20,6 +20,7 @@ import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import {
 	Actor,
 	applyDamageTable,
+	applyHitSounds,
 	babClassMap,
 	booksiwd2,
 	csound,
@@ -38,6 +39,7 @@ import {
 } from "../src/core/Scriptable/Actor.js";
 import { ModalFeat } from "../src/core/Scriptable/PCStatStruct.js";
 import { IE_IWD2_SPELL_WIZARD } from "../src/core/Spellbook.js";
+import { gameProfile } from "../src/games/index.js";
 import { DAMAGE } from "../src/includes/damages.js";
 import { Feat } from "../src/includes/ie_feats.js";
 import { VOODOO_EXISTENCE_DELAY_DEFAULT } from "../src/includes/voodooconst.js";
@@ -94,6 +96,54 @@ test("applyDamageTable overwrites the damage statics; '*' resets a ResRef (Actor
 		damageSparks.splice(0, damageSparks.length, ...snapshot[1]);
 		damageGradients.splice(0, damageGradients.length, ...snapshot[2]);
 		damageBlendFlags.splice(0, damageBlendFlags.length, ...snapshot[3]);
+	}
+});
+
+test("HITSOUND-1: a hit sounds as the game says: its table, or the profile of a game without one", () => {
+	const played = [];
+	const victim = (size = 2, picture = "", animation = 0x6000) => ({
+		BaseStats: { [IE.IE_ANIMATION_ID]: animation },
+		Modified: { [IE.IE_ARMOR_TYPE]: 0 },
+		circleSize: size,
+		inventory: { getSlotItem: () => (picture ? { ItemResRef: "ARMOR" } : null) },
+		services: {
+			gameData: { getItem: () => ({ AnimationType: picture }) },
+			hasFeature: () => false,
+			playSound: (sound) => played.push(sound),
+		},
+	});
+	const hit = (type, ...who) => {
+		played.length = 0;
+		Actor.prototype.playHitSound.call(
+			who[0]?.services ? who[0] : victim(...who),
+			null,
+			type,
+			false,
+		);
+		return played.join();
+	};
+	try {
+		const sounds = { FIRE: "FIRE", COLD: "EFF_M46", SLASHING: "HIT_02", ACID: "*" };
+		applyHitSounds({ queryField: (word) => sounds[word] ?? "*" }, undefined, (s) => s !== "FIRE");
+		assert.equal(hit(DAMAGE.DAMAGE_COLD), "EFF_M46");
+		assert.equal(hit(DAMAGE.DAMAGE_FIRE), "", "no game has the sound FIRE");
+		assert.equal(hit(DAMAGE.DAMAGE_SLASHING), "HIT_02A", "a blow still tells of the armor");
+		applyHitSounds(null, gameProfile({ gameType: "iwd2" }).hitSounds);
+		assert.equal(hit(DAMAGE.DAMAGE_FIRE), "MISC_01C");
+		assert.equal(hit(DAMAGE.DAMAGE_ACID), "EFF_M47");
+		assert.match(hit(DAMAGE.DAMAGE_SLASHING, 2, "4A"), /^H_SL_PT[1-4]$/);
+		assert.match(hit(DAMAGE.DAMAGE_PIERCING, 2, "2W"), /^H_PC_MM[1-4]$/, "a robe is no armor");
+		assert.match(hit(DAMAGE.DAMAGE_CRUSHING, 2, "", 0x6403), /^H_BL_BN[1-3]$/, "a skeleton");
+		assert.match(hit(DAMAGE.DAMAGE_MISSILE, 7), /^H_ML_ML[1-5]$/, "a giant");
+		const same = victim(1);
+		let last = "";
+		for (let i = 0; i < 30; i++) {
+			const now = hit(DAMAGE.DAMAGE_SLASHING, same);
+			assert.notEqual(now, last, "never the same take twice");
+			last = now;
+		}
+	} finally {
+		applyHitSounds(null);
 	}
 });
 

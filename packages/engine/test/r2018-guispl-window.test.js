@@ -310,6 +310,50 @@ test("SelectedNewPlayer runs once per actor because it resets the scrollbar (:84
 	assert.equal(scrolls.length, before, "a second call for the same actor leaves the scroll alone");
 });
 
+/** A window with a real book of two pages, its buttons for the names and a list that remembers where it was sent. */
+function twoBooks() {
+	const window = makeWindow([...FULL_IDS, ...Array.from({ length: 8 }, (_, i) => 46 + i)]);
+	const scrolls = [];
+	window.getControl(54).scrollTo = (point) => scrolls.push(point);
+	const known = { "1|0": [{ SpellResRef: "SPPR101" }, { SpellResRef: "SPPR102" }] };
+	known["6|0"] = [{ SpellResRef: "SPWI101" }];
+	known["5|0"] = [{ SpellResRef: "SPWI102" }];
+	return { window, scrolls, known };
+}
+
+test("the left arrow leads back to the first book, and each change goes to the top of the list (BOOKBACK-1, BOOKTOP-1)", () => {
+	const { window, scrolls, known } = twoBooks();
+	const h = makeSvc({ book: makeBook({ memorizable: { "1|0": 2, "6|0": 1 }, known }) });
+	newSpellBookWindow(window, h.svc);
+	press(window.getControl(93));
+	assert.equal(h.dict.get("SelectedBook"), 1);
+	press(window.getControl(92));
+	assert.equal(h.dict.get("SelectedBook"), 0);
+	press(window.getControl(89));
+	press(window.getControl(57));
+	assert.deepEqual(scrolls, Array(4).fill({ x: 0, y: 0 }));
+});
+
+test("the name of a spell does what its icon does, and nothing for a sorcerer (BOOKNAMES-1)", () => {
+	const { window, known } = twoBooks();
+	const book = makeBook({ memorizable: { "1|0": 2 }, known });
+	const h = makeSvc({ book });
+	newSpellBookWindow(window, h.svc);
+	press(window.getControl(47));
+	assert.deepEqual(book.calls.at(-1)?.slice(0, 2), ["memorizeSpell", "SPPR102"]);
+	press(window.getControl(47), ControlAction.RightClick);
+	assert.ok(h.subWindows[3], "the page about the spell");
+	press(window.getControl(50));
+	assert.equal(book.calls.length, 1, "an empty line");
+
+	const sorcerer = makeBook({ memorizable: { "5|0": 3 }, known });
+	h.pc.spellbook = sorcerer;
+	updateSpellBookWindow(h.svc, window);
+	press(window.getControl(46));
+	press(window.getControl(30));
+	assert.deepEqual(sorcerer.calls, [], "the action of the cleric before is gone");
+});
+
 /* ---------------------------------------------------------------------- update --- */
 
 function paintedHarness(opts = {}) {

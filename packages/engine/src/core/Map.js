@@ -16,6 +16,7 @@ import {
 	isStar,
 	RESREF_SIZE,
 	resRefEquals,
+	scriptNameEquals,
 	variableEquals,
 } from "@gemrb-js/formats/core/ie_types.js";
 import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
@@ -387,6 +388,12 @@ function mapInCutSceneMode(control) {
 	return interfaceInCutSceneMode(() => control);
 }
 
+/** Port addition (QUIETLOG-1): a script that still calls somebody who was here has lost nobody. */
+function noteGone(map, actor) {
+	const name = actor.getScriptName?.();
+	if (name && map.goneNames?.size < 500) map.goneNames.add(name);
+}
+
 export class AreaMap extends Scriptable {
 	constructor(name, tileMap, services = {}) {
 		super(ScriptableType.ST_AREA, services);
@@ -400,6 +407,8 @@ export class AreaMap extends Scriptable {
 		// the only representation (TileProps.h:42–127).
 		this.tileProps = services.tileProps ?? null;
 		this.actors = [];
+		/** Port addition (QUIETLOG-1): who was here and is not any more, by script name; 500 names at most. */
+		this.goneNames = new Set();
 		this.traversabilityCache = new TraversabilityCache(this); // Map.cpp:195
 		this.projectiles = []; // Map.h — active projectiles
 		this.mapnotes = []; // Map.h — map notes
@@ -503,6 +512,7 @@ export class AreaMap extends Scriptable {
 	deleteActor(idx) {
 		const actor = this.actors[idx];
 		if (actor) {
+			noteGone(this, actor);
 			const game = this.game ?? this.services.game;
 			actor.stop(); // Map.cpp:1759 just in case
 			// game->LeaveParty(actor): a PC is demoted to NPC (Map.cpp:1760–1762)
@@ -807,7 +817,7 @@ export class AreaMap extends Scriptable {
 	 * unsigned int with C++ truncating division: Math.trunc + >>> 0, not Math.floor. */
 	getLightLevel(p) {
 		const c = this.getLighting(p);
-		const tint = this.services.game?.getGlobalTint();
+		const tint = this.services.game?.getStealthTint();
 		if (tint) {
 			return (
 				Math.trunc(((c.r - tint.r) * 114 + (c.g - tint.g) * 587 + (c.b - tint.b) * 299) / 2550) >>>
@@ -931,8 +941,17 @@ export class AreaMap extends Scriptable {
 				actor.getStat(IE.IE_STATE_ID) & IE.STATE_HELPLESS &&
 				(!third || actor.getStat(IE.IE_RACE) !== 190)
 			) {
-				actor.InternalFlags &= ~IF.JUSTDIED;
-				continue;
+				// Port deviation (rule 25; SLEEPDEATH-1): upstream skips one that dies asleep or held as well (Map.cpp:510–513).
+				// Its script never learned of the death, and the order it had kept it from dying until it woke. It gets its turn
+				// now: what it was about to do is forgotten, its script runs with Die(), and then it is dead.
+				if (
+					!(actor.InternalFlags & IF.REALLYDIED) ||
+					actor.getBase(IE.IE_STATE_ID) & IE.STATE_DEAD
+				) {
+					actor.InternalFlags &= ~IF.JUSTDIED;
+					continue;
+				}
+				if (actor.InternalFlags & IF.JUSTDIED) actor.clearActions();
 			}
 			actor.update();
 			// First limb of UpdateActorState (Actor.cpp:7917–7921).
@@ -1322,11 +1341,20 @@ export class AreaMap extends Scriptable {
 			log(LogLevel.WARNING, "Map", "RemoveActor: actor not found?"); // Map.cpp:2595
 			return;
 		}
+		noteGone(this, actor);
 		actor.clearPath(true);
 		this.clearSearchMapFor(actor);
 		actor.setMap(null);
 		actor.AreaName = "";
 		this.actors.splice(index, 1);
+	}
+
+	/** Port addition (QUIETLOG-1): was somebody of this scripting name here, and is gone or lies dead? */
+	hadActor(name) {
+		// the areas of V9.1 have a set of creatures for each strength of the party, and their scripts name them all
+		if (this.AreaDifficulty) return true;
+		for (const gone of this.goneNames) if (scriptNameEquals(gone, name)) return true;
+		return this.actors.some((actor) => scriptNameEquals(actor.getScriptName?.(), name));
 	}
 
 	/**
@@ -1457,7 +1485,8 @@ export class AreaMap extends Scriptable {
 		if (typeof indexOrName === "string") {
 			return (
 				this.actors.findLast(
-					(actor) => sameName(actor.getScriptName(), indexOrName) && actor.validTarget(flagsOrAny),
+					(actor) =>
+						scriptNameEquals(actor.getScriptName(), indexOrName) && actor.validTarget(flagsOrAny),
 				) ?? null
 			);
 		}
@@ -1479,7 +1508,7 @@ export class AreaMap extends Scriptable {
 
 	/** GetActorByScriptName (Map.cpp:2175–2183). This lookup scans forwards. */
 	getActorByScriptName(name) {
-		return this.actors.find((actor) => sameName(actor.getScriptName(), name)) ?? null;
+		return this.actors.find((actor) => scriptNameEquals(actor.getScriptName(), name)) ?? null;
 	}
 
 	/** GetActorByGlobalID (Map.cpp:1841–1852). */
@@ -1888,7 +1917,7 @@ export class AreaMap extends Scriptable {
 	/** GetSpawn (Map.cpp:3114–3122) — name scan, case-insensitive (ieVariable ==). — verified, unit-tested (map-verify.test.js). */
 	getSpawn(nameOrIndex) {
 		if (typeof nameOrIndex === "number") return this.spawns[nameOrIndex] ?? null;
-		return this.spawns.find((spawn) => sameName(spawn.name, nameOrIndex)) ?? null;
+		return this.spawns.find((spawn) => scriptNameEquals(spawn.name, nameOrIndex)) ?? null;
 	}
 
 	/** GetSpawnCount (Map.h:589) — verified, unit-tested (map-verify.test.js). */
@@ -2896,10 +2925,12 @@ export class AreaMap extends Scriptable {
 		return mask.getAt(new FogPoint(p), false);
 	}
 
-	/** GetAnimation (Map.cpp:2531–2539) — verified. */
+	/** GetAnimation (Map.cpp:2531–2539) — verified. Capitals do not count in an ieVariable, nor do spaces here (SPACENAME-1).
+	 * No name asks for nothing: upstream gives the first animation without a name. */
 	getAnimation(name) {
+		if (!name) return null;
 		for (const anim of this.animations ?? []) {
-			if (anim.Name === name) return anim;
+			if (scriptNameEquals(anim.Name, name)) return anim;
 		}
 		return null;
 	}

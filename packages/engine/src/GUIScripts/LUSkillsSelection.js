@@ -116,6 +116,22 @@ export function saveAutomaticSkills(pc, classes, services) {
 }
 
 /**
+ * The controls of each row: counted from the first one, as upstream does, or listed one by one in the profile of a game that has
+ * more rows than that. IWD:EE has seven, whose numbers follow no order (SKILLROW7-1).
+ */
+function skillRows(offsets, listed) {
+	const rows = listed ?? {
+		names: Array.from({ length: offsets.num }, (_, i) => offsets.name + i * offsets.labelIncrement),
+	};
+	return rows.names.map((name, i) => ({
+		name: 0x10000000 + name,
+		points: 0x10000000 + (listed?.points[i] ?? offsets.points + i * offsets.labelIncrement),
+		press: listed?.press[i] ?? offsets.press + i,
+		pair: (listed ?? offsets).pairs?.[i] ?? [offsets.button1 + i * 2, offsets.button1 + i * 2 + 1],
+	}));
+}
+
+/**
  * SetupSkillsWindow (LUSkillsSelection.py:50–200). Mirrors the offset branches;
  * the window is NOT shown here. The dictionary copy of the budget is the module's public
  * output — upstream writes `GemRB.SetVar("SkillPointsLeft", …)` at the reset (`:66`), after the
@@ -245,7 +261,8 @@ export function setupSkillsWindow(
 			labelIncrement: 1,
 			increaseIsLeft: true,
 			textarea: window.getControl(19),
-			scrollbar: scroll ? window.getControl(26) : null,
+			// Port deviation (rule 25; SKILLBAR-1): :131 asks for 26 in every game, a button of the Enhanced Editions' page.
+			scrollbar: scroll ? window.getControl(ee ? 32 : 26) : null,
 			pairs: ee
 				? [
 						[11, 12],
@@ -261,6 +278,7 @@ export function setupSkillsWindow(
 		Log(LogLevel.WARNING, "LUSkillsSelection", "unsupported skilltype {}", skilltype);
 		return null;
 	}
+	const rows = skillRows(offsets, gameProfile(services).skillRows?.[skilltype]);
 	if (skilltype !== LUSKILLS_TYPE_LEVELUP) {
 		showHint(offsets.textarea, services.getString(17248), services);
 		if (scroll) window.setEventProxy(offsets.scrollbar);
@@ -271,15 +289,13 @@ export function setupSkillsWindow(
 	}
 
 	if (corrects(services, "POINTROWS-1")) {
-		const rows = Array.from({ length: offsets.num }, (_, i) => {
-			const [plus, minus] = offsets.pairs?.[i] ?? [
-				offsets.button1 + i * 2,
-				offsets.button1 + i * 2 + 1,
-			];
-			const name = [0x10000000 + offsets.name + i, offsets.press + i];
-			return { plus, minus, name, others: [0x10000000 + offsets.points + i] };
-		});
-		alignPointRows(window, rows, {
+		const aligned = rows.map(({ pair: [plus, minus], name, press, points }) => ({
+			plus,
+			minus,
+			name: [name, press],
+			others: [points],
+		}));
+		alignPointRows(window, aligned, {
 			title: { [LUSKILLS_TYPE_LEVELUP]: 0x10000027, [LUSKILLS_TYPE_CHARGEN]: 0x10000000 }[
 				skilltype
 			],
@@ -431,15 +447,15 @@ export function setupSkillsWindow(
 	const visibleSkill = (row) => indices[topIndex + row];
 	// Scrollbar (:170–179): OnChange → SkillsRedraw, range over the hidden rows,
 	// proxy over the press column when the window has one.
-	if (indices.length > offsets.num) {
+	if (indices.length > rows.length) {
 		const sb = offsets.scrollbar;
 		if (sb?.bindDictVariable) {
 			sb.setAction(ControlAction.ValueChange, () => {
 				topIndex = getGuiDictionary().get("SkillsTopIndex") ?? 0;
 				redraw();
 			});
-			sb.bindDictVariable("SkillsTopIndex", 0, [0, indices.length - offsets.num]);
-			const press = window.getControl(offsets.press);
+			sb.bindDictVariable("SkillsTopIndex", 0, [0, indices.length - rows.length]);
+			const press = window.getControl(rows[0].press);
 			if (press) {
 				addScrollbarProxy(window, sb, press);
 			} else {
@@ -458,19 +474,13 @@ export function setupSkillsWindow(
 
 	// Visible buttons (:181–196): press column shows the hint, +/- pairs repeat at
 	// 20ms (SetActionInterval).
-	const buttons = Array.from({ length: offsets.num }, (_, i) => {
-		const [plusId, minusId] = offsets.pairs?.[i] ?? [
-			offsets.button1 + i * 2,
-			offsets.button1 + i * 2 + 1,
-		];
-		return [
-			window.getControl(offsets.increaseIsLeft ? plusId : minusId),
-			window.getControl(offsets.increaseIsLeft ? minusId : plusId),
-		];
-	});
-	for (let i = 0; i < Math.min(indices.length, offsets.num); i++) {
+	const buttons = rows.map(({ pair: [plusId, minusId] }) => [
+		window.getControl(offsets.increaseIsLeft ? plusId : minusId),
+		window.getControl(offsets.increaseIsLeft ? minusId : plusId),
+	]);
+	for (let i = 0; i < Math.min(indices.length, rows.length); i++) {
 		if (offsets.press !== -1) {
-			const press = window.getControl(offsets.press + i);
+			const press = window.getControl(rows[i].press);
 			press?.setAction(ControlAction.Click, () => {
 				justPress(visibleSkill(i));
 			});
@@ -490,7 +500,7 @@ export function setupSkillsWindow(
 	/** SkillsRedraw (:318–350). */
 	function redraw(direction = 0) {
 		sumLabel?.setText(String(pointsLeft));
-		for (let i = 0; i < offsets.num; i++) {
+		for (let i = 0; i < rows.length; i++) {
 			if (indices.length <= i) {
 				hideSkill(i);
 				continue;
@@ -498,7 +508,7 @@ export function setupSkillsWindow(
 			const pos = visibleSkill(i);
 			const rowName = skillsTable.getRowName(pos);
 			window
-				.getControl(0x10000000 + offsets.name + i * offsets.labelIncrement)
+				.getControl(rows[i].name)
 				?.setText(services.getString(skillsTable.queryFieldUnsigned(rowName, "CAP_REF")));
 			const ok = skillRule(skillsTable, rowName, mapKitName) && assignable;
 			const [plus, minus] = buttons[i];
@@ -513,9 +523,7 @@ export function setupSkillsWindow(
 				plus?.setFlags(ButtonFlags.NO_IMAGE, BitOp.NAND);
 				minus?.setFlags(ButtonFlags.NO_IMAGE, BitOp.NAND);
 			}
-			window
-				.getControl(0x10000000 + offsets.points + i * offsets.labelIncrement)
-				?.setText(String(skillValues[pos] ?? 0));
+			window.getControl(rows[i].points)?.setText(String(skillValues[pos] ?? 0));
 		}
 		if (oldDirection === direction) {
 			clickCount++;
@@ -527,13 +535,13 @@ export function setupSkillsWindow(
 
 	/** SkillsHide (LUSkillsSelection.py:435–445 — the file's last function). */
 	function hideSkill(i) {
-		window.getControl(0x10000000 + offsets.name + i)?.setText("");
+		window.getControl(rows[i].name)?.setText("");
 		const [plus, minus] = buttons[i];
 		plus?.setState(ButtonState.DISABLED);
 		plus?.setFlags(ButtonFlags.NO_IMAGE, BitOp.OR);
 		minus?.setState(ButtonState.DISABLED);
 		minus?.setFlags(ButtonFlags.NO_IMAGE, BitOp.OR);
-		window.getControl(0x10000000 + offsets.points + i)?.setText("");
+		window.getControl(rows[i].points)?.setText("");
 	}
 
 	/** SkillJustPress (:360–364): hint text for the pressed skill column. */

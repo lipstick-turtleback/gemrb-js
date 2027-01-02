@@ -36,7 +36,8 @@ function glyphFlags(c) {
 		case "O":
 			return PASSABLE | DOOR_IMPASSABLE | DOOR_OPAQUE;
 		default:
-			return IMPASSABLE;
+			// SearchMapBuilder.h ParseSearchMapChar: "actors stand on plain floor", and a digit is an actor of that size
+			return /[1-9]/.test(c) ? PASSABLE : IMPASSABLE;
 	}
 }
 
@@ -337,6 +338,7 @@ test("Test_PathFinder.cpp:731 — a big actor cannot use the one-tile slit a sma
 		[],
 		"a three tile wide actor cannot fit through the slit",
 	);
+	assert.ok(route(rows, "3", "1", 3).length, "it still walks within its own hall");
 });
 
 test("Test_PathFinder.cpp:860 — minDistance ends the route short of the goal, and only then", () => {
@@ -406,4 +408,12 @@ test("PathFinder.cpp:660 — actor-list overload: 9 ft (≈144 px axis-aligned),
 	const repaints = paints.filter((p) => p.v === F.NPC);
 	assert.equal(repaints.length, 1, "only the 9-ft neighbour is re-marked");
 	assert.equal(repaints[0].p, near.SMPos);
+});
+
+test("NARROW-1: a large creature that stands where it does not fit finds its way out as a small one", () => {
+	const gap = ["#########", "#S.....E#", "#########"];
+	const wide = ["#########", "#...#...#", "#.S...E.#", "#...#...#", "#########"];
+	assert.ok(route(gap, "S", "E", 3).length, "pinned between rocks");
+	assert.equal(route(wide, "S", "E", 3).length, 0, "who stands free keeps out of narrow gaps");
+	assert.ok(route(wide, "S", "E", 2).length, "a small one walks through");
 });

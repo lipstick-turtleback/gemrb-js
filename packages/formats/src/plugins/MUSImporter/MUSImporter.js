@@ -85,6 +85,12 @@ export class MUSImporter extends MusicMgr {
 		this.plPos = 0; // :66
 		this.plName = ""; // :67
 		if (isStar(name)) return false; // :68–70
+		// Port addition (QUIETLOG-1): what the SONGLIST.2DA of the Enhanced Editions names where there is no song,
+		// and the row BLANK of the MUSIC.2DA of Icewind Dale II, whose file was never shipped.
+		if (/^(missing|mx0000)(\.mus)?$/i.test(name)) {
+			Log(LogLevel.MESSAGE, "MUSImporter", "No song here");
+			return false;
+		}
 
 		const path = `${this.gamePath}/${musicsubfolder}/${name}`; // :71
 		Log(LogLevel.MESSAGE, "MUSImporter", `Loading ${path}...`); // :72
@@ -245,6 +251,9 @@ export class MUSImporter extends MusicMgr {
 	end() {
 		if (!this.playing) return; // :161
 		if (this.playlist.length === 0) return; // :162
+		// Port deviation (rule 25; ENDTWICE-1): the ending already plays. Upstream looks for it again, without the name
+		// cleared below, finds nothing and cuts the music off; so does a party that passes two areas quickly.
+		if (!this.plName && this.plNext === -1) return;
 		const cur = this.playlist[this.plPos]; // :163
 		if (cur.PLEnd && !sameName(cur.PLEnd, "end")) {
 			this.#playMusicName(cur.PLEnd); // :164

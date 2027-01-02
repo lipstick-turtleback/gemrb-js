@@ -64,6 +64,9 @@ test("AddAnimation and AddVVCell keep height / y order (Map.cpp:1570–1582,2525
 	);
 	assert.equal(map.getAnimation("A3"), map.animations[1]);
 	assert.equal(map.getAnimation("NONE"), null);
+	// capitals do not count in an ieVariable: BG2:EE's AR4000 has AMB_HEAD1L, its script says AMB_Head1L (ANIMNAME-1)
+	assert.equal(map.getAnimation("a3"), map.animations[1]);
+	assert.equal(map.getAnimation(""), null, "no name asks for nothing");
 	for (const y of [20, 10, 15]) map.addVVCell({ Pos: new Point(0, y), ResName: `V${y}` });
 	assert.deepEqual(
 		map.vvcCells.map((v) => v.Pos.y),

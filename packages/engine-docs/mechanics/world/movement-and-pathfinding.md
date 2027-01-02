@@ -73,7 +73,15 @@ makes exactly one query (`Movable.cpp:395–403,427–431`, REF096-1).
 If a blocker is near the only node, the mover can abandon the path
 once it is within the requested range. Otherwise it bumps an eligible actor
 or backs off. A wall abort requires all four pixels around the prospective
-position to be SIDEWALL. Cutscenes bypass this wall check. A completed
+position to be SIDEWALL. Cutscenes bypass this wall check. Port deviation
+(rule 25; SCENEWEDGE-1): in a cutscene a creature that stands still and cannot
+be bumped does not stop the mover either, because the scene would wait for
+ever. In the Shaengarne of Icewind Dale II, Torak has to leave a gap between
+two powder kegs. Port deviation (rule 25; WEDGE-1): a blocker that stands still
+and cannot be bumped stops the mover only in the tiles that the route finder
+counts as taken (`computeActorFootprint`), and never on the way out of them.
+Upstream asks for a pixel in an ellipse around the centre of another tile
+(`Selectable.cpp:64–84`), so it refuses the steps of its own route. A completed
 ordinary route clears WALK or RUN to AWAKE
 (`Map.cpp:660–671`, `Movable.cpp:324–559,934–960`).
 
@@ -109,7 +117,7 @@ was first written for the retired `@grb/sim` and twice described guards upstream
 does not have — a per-tick `lastTickStep` stamp and a `stepTime == 0 → Stop()`
 branch — which the port correctly never grew (corrected 2026-12-15, DOC-1: neither
 name exists anywhere in GemRB master, and `DoStep`'s scale divides by the **speed**,
-never by the step time). The port's `core/Map.js:1067` gates and
+never by the step time). The port's `core/Map.js:1086` gates and
 `core/Scriptable/Movable.js` step states are the truth below.
 
 ```
@@ -379,7 +387,7 @@ the 15-second limit every 25 iterations (`PathFinder.cpp:308–339,430–470,550
 - Open list = **priority queue** ordered by `f + g/1000` (tie-break
   prefers deeper nodes); closed = hash of cells expanded.
 - Start = the actor's own pixel truncated to a searchmap cell (`smptSource`,
-  `PathFinder.cpp:322`; port `new SearchmapPoint(src)`, `core/PathFinder.js:430`).
+  `PathFinder.cpp:322`; port `new SearchmapPoint(src)`, `core/PathFinder.js:406`).
   A blocked start is **not** relocated — the mover's footprint is subtracted
   from the traversability it reads, so its own stamps never block it. End =
   `AdjustPositionDirected`
@@ -441,7 +449,7 @@ arc of `radius = 36 / 2` — "36 diameter is copied from make_formation.py" — 
 `maxStep = 4` times before leaving the rest to the pathfinder (`:137–229`, constants at
 `:145,172`); a slot past `FORMATIONSIZE` extends the last table point into a line
 (`:155–167`). The port keeps the split: `getFormation` (`GameControl.js:223`) owns the law and
-`boot.js` injects the loaded table (`engine/src/boot.js:4317–4318`), and `setFormation` accepts only 0–4,
+`boot.js` injects the loaded table (`engine/src/boot.js:4380–4381`), and `setFormation` accepts only 0–4,
 seeding `[0, 1, 2, 3, 4]` for a game with no saved presets (`:9189–9195`). The three properties
 above — ten pairs, the `j*2` column pair, the row clamp and the all-zero fallback — are pinned
 by `movement-and-pathfinding.formation.test.js` with a synthetic table whose cells are
@@ -478,6 +486,11 @@ Line endpoints clamp to the last tile origin. `RandomFly` turns by one
 orientation or keeps its heading, then uses a single line endpoint for
 20 steps (`PathFinder.cpp:212–271`, `Movable.cpp:117–130`,
 `Actions.cpp:5809–5824`).
+
+**Who stands too narrow (port deviation, rule 25; NARROW-1).** From size three on, upstream wants the tiles around a creature free
+as well (radius = size − 2). Some creatures were placed where they have no such room, for example a harpy among the rocks of AR2100. They
+could never leave, and only said that they attack. In the original engine a creature of that size needs its own tile alone. The port
+leads a creature that does not fit at its own place as one of size two; all others keep upstream's rule.
 
 ## 6. Blocking / personal space
 

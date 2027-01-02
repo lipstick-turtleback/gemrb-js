@@ -295,3 +295,20 @@ test("W10-PLG-18: the ambient log-dedupe cache is bounded (rule 21)", () => {
 		"after the flush an earlier message can be logged again instead of being retained forever",
 	);
 });
+
+test("a script switches one sound by its name, and the others play on (ONESOUND-1, :103–132)", () => {
+	const { mgr } = mgrStub();
+	const falls = mainAmbient();
+	const birds = mainAmbient();
+	falls.name = "AM-Waterfall 1";
+	birds.name = "Birds";
+	mgr.setAmbients([falls, birds]);
+	mgr.deactivateName("am-waterfall1");
+	assert.equal(mgr.isActive("AM-Waterfall 1"), false);
+	assert.equal(mgr.isActive("birds"), true, "capitals do not count");
+	assert.equal(mgr.active, true, "the area keeps its sounds");
+	mgr.activateName("AM-WATERFALL 1");
+	assert.equal(mgr.isActive("AM-Waterfall 1"), true);
+	mgr.deactivateName("nobody");
+	assert.equal(mgr.isActive("Birds"), true);
+});

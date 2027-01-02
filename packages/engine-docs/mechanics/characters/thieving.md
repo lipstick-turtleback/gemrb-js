@@ -295,7 +295,7 @@ uses its own entry and exit messages for search, bard song and turning
 ## Walk-triggered traps — `InfoPoint::Entered` (`InfoPoint.cpp:151–211`)
 
 The ST_PROXIMITY (type 1) trap-region arm, run each map tick after movement
-(`Map`'s `#updateInfoPoints`, `Map.js:1097`). For each trap region whose polygon (or bbox
+(`Map`'s `#updateInfoPoints`, `Map.js:1116`). For each trap region whose polygon (or bbox
 for the small clickable-radius regions) contains the actor:
 
 - `IF_INTRAP` already set → skip (`:191`, prevents re-triggering while inside).
@@ -554,7 +554,7 @@ and a missing key contributes nothing. A tiefling (`IE_RACE == 153`) gets a
 hardcoded +20 pickpocket, off-3ed only (`:3142–3143`). The block is PC-only (the
 `RefreshPCStats` `HasPlayerClass` gate). The skillrac/skilldex tables are retail
 data — injected via `services.skillrac` / `services.skilldex` (`boot.js:4771`, read at
-`Actor.js:7448`; arrays of rows, row[0] =
+`Actor.js:7557`; arrays of rows, row[0] =
 race/dex key). Pinned engine-side by `actor-refresh-pcstats.test.js` and
 `r1543-actor-skill-feat-cluster.test.js`, page-side by
 `thieving.skills.test.js`.

@@ -143,7 +143,7 @@ Upstream converts once, at the hit test: `HIT_TEST` is
 `w->HitTest(w->ConvertPointFromScreen(...))` (`WindowManager.cpp:360–361`) and
 `Window::HitTest` takes a window-local point, converting only for its controls
 (`ctrl->ConvertPointFromWindow(p)`, `Window.cpp:329–341`). The port does the same:
-`WindowManager` converts before `win.hitTest` (`WindowManager.js:288`, and the
+`WindowManager` converts before `win.hitTest` (`WindowManager.js:290`, and the
 hover refresh at `:762`); `Window`'s own target selection (`:615`, `:639`) and
 `#dispatchMouse` (`:873`, `:877`) use `convertPointFromScreen`; and the three
 handler-point adapters (`View.js:269`, `:322`, `:336`) convert `event.pos` once
@@ -345,7 +345,7 @@ Per portrait, the port draws, in order: the small portrait (`CopyPortrait(1)`),
 (`PortraitWindow.py:25–84`, `Button.cpp:159–172,669–677`; grey 64,64,64 when dead; the pulse shows
 its first colour from the first frame, where it used to flash black at each wound, PORTRAIT-FLASH-1;
 new colours are taken at once, where upstream takes them only when the clip falls, so a hero raised from the dead
-stayed grey, RAISEDGREY-1),
+stayed grey, RAISEDGREY-1; Icewind Dale II has no blood band, so there the grey is taken off on its own, RAISEDGREY-2),
 the status-flag label (control `199 + pcID`, STATES2 glyphs 154/155/255 padded with
 238 on BG2/EE), and — on the EE family, a port addition — the `hp/maxhp` label
 (control `99 + pcID`) in the severity-band colour. GemRB itself creates that label for
@@ -379,7 +379,7 @@ classic sprite inside a 71×48 frame.
    steps. Upstream draws it inside the visible-game-window branch, straight after
    `gameWin->Draw()` and **below every CHU window** (`WindowManager.cpp:647–649`); the port keeps
    that position, and additionally applies the fade when the host composites the world itself
-   (`WindowManager.js:390–397` — a marked port addition, since the fade must cover the host
+   (`WindowManager.js:392–399` — a marked port addition, since the fade must cover the host
    raster too). Order and flags are pinned by
    [the fade test](../../test/interface/window-drawing.fade.test.js).
 3. The two debug overlays are ported and headless: `DebugMode::VIEWS`

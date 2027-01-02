@@ -44,12 +44,12 @@ export function tail(page = readFileSync(PAGE, "utf8")) {
 		.map(Number);
 }
 
-/** The 100 undescribed ids, as the literal in the coverage test that derives them. */
+/** The 99 undescribed ids, as the literal in the coverage test that derives them. */
 export function undocumented(source = readFileSync(COVERAGE, "utf8")) {
 	const m = /assert\.deepEqual\(\s*undocumented,\s*\[([\s\S]*?)\]/u.exec(source);
 	assert.ok(
 		m,
-		"effects.coverage.test.js still spells the 100 ids as an array after `undocumented,`",
+		"effects.coverage.test.js still spells the 99 ids as an array after `undocumented,`",
 	);
 	return m[1]
 		.split(/[,\s]+/u)
@@ -57,10 +57,10 @@ export function undocumented(source = readFileSync(COVERAGE, "utf8")) {
 		.map(Number);
 }
 
-test("the undescribed list is 100 ids, and the 28 never occur in the shipped data", () => {
+test("the undescribed list is 99 ids, and the 28 never occur in the shipped data", () => {
 	const ids = undocumented();
-	assert.equal(ids.length, 100);
-	assert.equal(new Set(ids).size, 100, "no duplicates");
+	assert.equal(ids.length, 99);
+	assert.equal(new Set(ids).size, 99, "no duplicates");
 	const table = rows();
 	const unused = ids.filter((id) => !table.has(id));
 	assert.deepEqual(
@@ -71,25 +71,25 @@ test("the undescribed list is 100 ids, and the 28 never occur in the shipped dat
 	assert.equal(unused.length, 28);
 });
 
-test("72 of the 100 are used, and they carry 867 effect records", () => {
+test("71 of the 99 are used, and they carry 828 effect records", () => {
 	const table = rows();
 	const used = undocumented().filter((id) => table.has(id));
-	assert.equal(used.length, 72);
+	assert.equal(used.length, 71);
 	const records = used.reduce((sum, id) => sum + table.get(id).records, 0);
-	assert.equal(records, 867, "the used half's record sum");
+	assert.equal(records, 828, "the used half's record sum");
 	// §3 states both, so a wrong sum on either side fails here.
 	const page = readFileSync(PAGE, "utf8");
-	assert.match(page, /carry 867 effect records between them/u);
-	assert.match(page, /other 72 are the used half/u);
+	assert.match(page, /carry 828 effect records between them/u);
+	assert.match(page, /other 71 are the used half/u);
 });
 
-test("the dash column is 256 rows, which is 72 undescribed plus 184 mentioned", () => {
+test("the dash column is 256 rows, which is 71 undescribed plus 185 mentioned", () => {
 	const table = rows();
 	const derived = [...table.values()].filter((row) => row.derived).length;
 	assert.equal(derived, 37, "the curated `derived in` rows");
 	const dash = table.size - derived;
 	assert.equal(table.size, 293);
 	assert.equal(dash, 256);
-	assert.equal(dash - 72, 184, "72 used-and-undescribed leaves the mentioned-but-not-derived rest");
+	assert.equal(dash - 71, 185, "71 used-and-undescribed leaves the mentioned-but-not-derived rest");
 	assert.match(readFileSync(PAGE, "utf8"), /column is therefore 256 rows/u);
 });

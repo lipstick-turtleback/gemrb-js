@@ -84,7 +84,7 @@ test("a missing edge name is asked once, logged once (accepted), and never drawn
 		assert.deepEqual(video.blits, [], "no partial frame is drawn");
 		const mine = logs.filter((line) => /Window frame edge/u.test(line.message));
 		assert.equal(mine.length, 1, "the rule-12 line, once");
-		assert.equal(mine[0].level, LogLevel.WARNING);
+		assert.equal(mine[0].level, LogLevel.MESSAGE);
 		assert.equal(mine[0].message, "Window frame edge 'STON08L' unavailable");
 
 		// Cached per ref, misses included: the second pass asks nothing and stays quiet.

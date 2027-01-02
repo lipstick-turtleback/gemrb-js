@@ -473,11 +473,10 @@ export class FogRenderer {
 		return true;
 	}
 
-	/** DrawFogCellVertices (FogRenderer.cpp:191–232) — per-side fill bits, center vertices halved unless all outer vertices fill (0xDB6), HALFTRANS halves the base alpha. — verified, unit-tested (fog-vertices.test.js). */
+	/** DrawFogCellVertices (FogRenderer.cpp:191–232) — per-side fill bits, center vertices halved along a single edge, HALFTRANS halves the base alpha. — verified, unit-tested (fog-vertices.test.js). */
 	drawFogCellVertices(p, direction, flags) {
 		this.setFogVerticesByOrigin(p);
 		this.fogColors ??= Array.from({ length: 12 }, () => new Color(0, 0, 0, 255));
-		// don't always make center vertices dark, see below
 		const halvingBits = 1 | (1 << 3) | (1 << 6) | (1 << 9);
 		let fillBits = halvingBits;
 		const D = FogDirection;
@@ -485,6 +484,11 @@ export class FogRenderer {
 		if ((direction & D.S) !== D.O) fillBits |= (3 << 7) | (1 << 5) | (1 << 10);
 		if ((direction & D.E) !== D.O) fillBits |= (3 << 4) | (1 << 2) | (1 << 7);
 		if ((direction & D.W) !== D.O) fillBits |= (3 << 10) | (1 << 1) | (1 << 8);
+		// Port deviation (rule 25; FOGTEETH-1): upstream means to halve the centre too, "as it would be too dark", but starts
+		// fillBits with the centre bits, so it never does (FogRenderer.cpp:196–226) and a straight edge gets a tooth in each
+		// cell. Along one edge the centre lies halfway down the slope; at a corner it lies on the dark diagonal.
+		const edges = direction & 0xf;
+		const oneEdge = edges !== 0 && (edges & (edges - 1)) === 0;
 		const baseAlpha = flags & BlitFlags.HALFTRANS ? 128 : 255; // baseColor is black
 		for (let i = 0; i < this.fogColors.length; i++) {
 			// FogRenderer.cpp:218 `fogColors[i] = baseColor` copies into the vector's slot
@@ -494,12 +498,9 @@ export class FogRenderer {
 			c.b = 0;
 			c.a = baseAlpha;
 			if ((fillBits & (1 << i)) === 0) {
-				// 0xDB6 means all outer vertices are requested (fill); else reduce alpha
-				if (halvingBits & (1 << i) && fillBits !== 0xdb6) {
-					c.a = Math.floor(baseAlpha / 2);
-				} else {
-					c.a = 0;
-				}
+				c.a = 0;
+			} else if (oneEdge && halvingBits & (1 << i)) {
+				c.a = Math.floor(baseAlpha / 2);
 			}
 		}
 		return this.renderFogGeometry();

@@ -44,6 +44,7 @@ import { STRING_FLAGS } from "@gemrb-js/formats/core/StringMgr.js";
 import { WMP_ENTRY, WMPDirection } from "@gemrb-js/formats/core/WorldMap.js";
 import { GA, IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
+import { corrects } from "../../games/index.js";
 import { DS } from "../../includes/defsounds.js";
 import { HCStrings } from "../../includes/strrefs.js";
 import { AREA_TYPE } from "./../../plugins/AREImporter/AREFormat.js";
@@ -2124,7 +2125,12 @@ export const actionLinksBatch = [
 					); // :4254
 				}
 			} else if (act?.InParty) {
-				runtime.displaymsg?.displayMsgCentered(HCStrings.GotItem, FT.MISC, GUIColors.XPCHANGE); // :4257
+				runtime.displaymsg?.displayMsgCentered(
+					HCStrings.GotItem,
+					FT.MISC,
+					GUIColors.XPCHANGE,
+					item,
+				); // :4257
 			}
 		},
 		0,
@@ -2161,7 +2167,12 @@ export const actionLinksBatch = [
 					); // :4268
 				}
 			} else if (act?.InParty) {
-				runtime.displaymsg?.displayMsgCentered(HCStrings.GotItem, FT.MISC, GUIColors.XPCHANGE); // :4271
+				runtime.displaymsg?.displayMsgCentered(
+					HCStrings.GotItem,
+					FT.MISC,
+					GUIColors.XPCHANGE,
+					item,
+				); // :4271
 			}
 		},
 		0,
@@ -3017,9 +3028,17 @@ export const actionLinksBatch = [
 	// EquipWeapon (Actions.cpp:6765–6772) — regardless of range; verified (2026-11-20 sweep):
 	[
 		"equipweapon",
-		(sender) => {
-			const actor = asActor(sender);
-			if (actor) actor.inventory.equipBestWeapon(EQUIP.MELEE | EQUIP.RANGED);
+		(sender, action, runtime) => {
+			const inventory = asActor(sender)?.inventory;
+			if (!inventory) return;
+			// Port deviation (owner directive, EQUIPWEAPON-1): in Icewind Dale II a weapon in the hand stays there, and
+			// bare hands take a ranged one before any other. Upstream has the archers of every camp draw their swords.
+			if (corrects(runtime, "EQUIPWEAPON-1")) {
+				if (!inventory.fistsEquipped() || inventory.equipBestWeapon(EQUIP.RANGED)) return;
+				inventory.equipBestWeapon(EQUIP.MELEE);
+				return;
+			}
+			inventory.equipBestWeapon(EQUIP.MELEE | EQUIP.RANGED);
 		},
 		0,
 	],
@@ -3881,7 +3900,7 @@ export const actionLinksBatch = [
 			const actor = asActor(runtime.matching.getScriptableFromObject(sender, action));
 			if (!actor) {
 				(runtime.log ?? defaultRuntimeLog)(
-					"warning",
+					action.int0Parameter ? "debug" : "warning", // QUIETLOG-5: not here is as good as hidden
 					`Action ${action.actionID}: target object not found`,
 				);
 				return;
@@ -6110,7 +6129,7 @@ export const actionLinksBatch = [
 				// Actions.cpp:5845 — only Interface::SetCurrentContainer (Interface.cpp:3492–3499)
 				// arms this for the first selected PC, so a command from an unselected actor
 				// (or one superseded by a new selection) lands here and must say so.
-				Log(LogLevel.WARNING, "GameScript", "No container selected!"); // Actions.cpp:5845
+				Log(LogLevel.MESSAGE, "GameScript", "No container selected!"); // Actions.cpp:5845, a warning there (QUIETLOG-1)
 				sender.releaseCurrentAction();
 				return;
 			}
@@ -7245,7 +7264,6 @@ export const actionLinksBatch = [
 	["displaystringpoint", (s, a, r) => lookupActionHandler("floatmessagefixed")?.(s, a, r), 0],
 	["displaystringpointlog", (s, a, r) => lookupActionHandler("floatmessagefixed")?.(s, a, r), 0],
 	["endgame", (s, a, r) => lookupActionHandler("quitgame")?.(s, a, r), 0],
-	["gameover", (s, a, r) => lookupActionHandler("quitgame")?.(s, a, r), 0],
 	["gotostartscreen", (s, a, r) => lookupActionHandler("quitgame")?.(s, a, r), 0],
 	["losegame", (s, a, r) => lookupActionHandler("quitgame")?.(s, a, r), 0],
 	[
@@ -7400,8 +7418,9 @@ export const actionLinksBatch = [
 		0,
 	],
 	["finalsave", (s, a, r) => lookupActionHandler("savegame")?.(s, a, r), 0],
-	// Port addition (BG2:EE action 366, GameOver(I:STRREF)); upstream has no entry for it. The Black Pits'
-	// OHBDEF01.BCS is the only shipped caller: it ends an arena fight the party has lost.
+	// Port deviation (rule 25; GAMEOVER-1): action 366 of the Enhanced Editions, GameOver(I:STRREF), opens the window that
+	// says why the game is over, with Load and Quit. Upstream takes it for QuitGame (GameScript.cpp:718), which goes
+	// straight to the main menu. BALDUR.BCS calls it when nobody of the party lives, with -1: no text of its own.
 	[
 		"gameover",
 		(_sender, action, runtime) => {
@@ -7410,7 +7429,8 @@ export const actionLinksBatch = [
 				(runtime.log ?? defaultRuntimeLog)("error", "GameOver: no game is running");
 				return;
 			}
-			game.gameOver(action.int0Parameter);
+			const reason = action.int0Parameter | 0;
+			game.gameOver(reason === -1 ? undefined : reason);
 		},
 		0,
 	],
@@ -7916,8 +7936,8 @@ export const actionLinksBatch = [
 				Log(LogLevel.ERROR, "GameScript", "SoundActivate: no ambient manager");
 				return;
 			}
-			if (action.int0Parameter) ambientmgr?.activate(action.objects[1]?.objectName);
-			else ambientmgr?.deactivate(action.objects[1]?.objectName);
+			if (action.int0Parameter) ambientmgr.activateName(action.objects[1]?.objectName);
+			else ambientmgr.deactivateName(action.objects[1]?.objectName);
 		},
 		0,
 	],
@@ -7962,7 +7982,9 @@ export const actionLinksBatch = [
 	["addmapnotecolor", (s, a, r) => lookupActionHandler("addmapnote")?.(s, a, r), 0],
 	["buystuff", () => {}, 0],
 	["stopjoinrequests", () => {}, 0],
-	["resetjoinrequests", null, 0], // GameScript.cpp:904 nullptr → "Unknown Action" once (W16-S6-05)
+	// Port addition (IWD2JOIN-1): upstream leaves it out (GameScript.cpp:904) and warns when Icewind Dale II asks. It lets others
+	// join a game with several players again, the opposite of StopJoinRequests above, so there is nothing to do.
+	["resetjoinrequests", () => {}, 0],
 	// ExportParty (Actions.cpp:6210–6220) — verified (2026-11-20 sweep):
 	[
 		"exportparty",

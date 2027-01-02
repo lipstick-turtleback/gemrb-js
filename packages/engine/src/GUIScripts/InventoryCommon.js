@@ -437,7 +437,7 @@ export function onAutoEquip(svc) {
  * robe in the armour slot turns the paperdoll into DR and asks the open top window to
  * repaint it at once; any other animation-typed item below the inventory slots clears
  * APPEARANCE again. Both writes are GAME GLOBALS (`SetGlobal … "GLOBAL"`), read back by
- * `UpdateAnimation`'s `GetGameVar` (GUICommonWindows.js:40).
+ * `UpdateAnimation`'s `GetGameVar` (GUICommonWindows.js:41).
  * — verified, unit-tested (r1884-dragitem-laws.test.js).
  */
 export function applyDisguiseAfterDrop(svc, slot, dragged, itemData) {
@@ -984,7 +984,7 @@ function itemPress(window, action) {
  * Show one of the two side buttons. Upstream sets PICTURE in place of all flags (InventoryCommon.py:432), and so drops the
  * CAPS the window file gave it: "Abilities" stood beside "DONE" (ITEMCAPS-1).
  */
-function offer(button) {
+export function offer(button) {
 	button.setFlags(ButtonFlags.NO_IMAGE, BitOp.NAND);
 	button.setFlags(ButtonFlags.PICTURE, BitOp.OR);
 	button.setState(ButtonState.UNPRESSED);
@@ -1411,7 +1411,9 @@ export function setEncumbranceLabels(window, controlId, control2Id, pc, getFont,
 	if (ctx.isIWD2 || ctx.isPST) {
 		const color = ratio > 1.0 ? ColorRed : ratio > 0.8 ? ColorYellow : ColorWhite;
 		ctx.setColor?.(control, color);
-		if (control2Id != null) ctx.setColor?.(window.getControl(control2Id), ColorRed);
+		// Port deviation (owner directive, rule 25; MAXWEIGHT-1): upstream shows the limit in red whatever the load. In the
+		// original it is always plain, and red means too much.
+		if (control2Id != null) ctx.setColor?.(window.getControl(control2Id), ColorWhite);
 	} else {
 		control.setFont?.(
 			getFont(ratio > 1.0 ? "NUMBER3" : ratio > 0.8 ? "NUMBER2" : "NUMBER") ?? control.font,

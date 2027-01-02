@@ -139,9 +139,6 @@ function load(svc, portraitModification) {
 		if (usesBG2GUI(svc)) {
 			positionCharGenWin(AppearanceWindow, undefined, corrects(svc, "CGPOS-1") ? 0 : -6); // CGPOS-1
 			AppearanceWindow.getControl(7)?.setText("");
-			// Port deviation (rule 25; CGTITLE-1): in capitals, as RACE, CLASS and the other pages
-			const title = AppearanceWindow.getControl(0x10000003);
-			if (corrects(svc, "CGTITLE-1")) title?.setText(title.text.toUpperCase());
 		} else if (isIWD2(svc)) {
 			// :80–82 — IWD2's appearance page is positioned by the IWD2 chargen frame (CharOverview)
 			positionCharGenWinIwd2(AppearanceWindow);
@@ -156,7 +153,7 @@ function load(svc, portraitModification) {
 		return null;
 	}
 	if (InGUIRECMode) characterPortrait(svc, pc);
-	else randomPortrait(svc);
+	else LastPortrait = randomPortraitRow(PortraitsTable, Gender);
 
 	// Controls
 	const b = (name) => AppearanceWindow.getControl(WindowButtonPosition[name]);
@@ -261,18 +258,13 @@ export function findPortraitTableRowName(table, portraitName, genderToFind, svc)
 	return rowName;
 }
 
-/** RandomPortrait (:162–175) — females follow the first GENDER 2 row. */
-function randomPortrait(svc) {
-	const portraitsStart = PortraitsTable.findTableValue(0, 2);
-	let femaleCountAdd = 1;
-	let lastPortraitOffset = 0;
-	if (isIWD2(svc)) {
-		femaleCountAdd = 0;
-		lastPortraitOffset = -1;
-	}
-	const femaleCount = PortraitsTable.getRowCount() - portraitsStart + femaleCountAdd;
-	if (Gender === 2) LastPortrait = roll(1, femaleCount, portraitsStart - 1);
-	else LastPortrait = roll(1, PortraitsTable.getRowCount() - femaleCount, lastPortraitOffset);
+/**
+ * RandomPortrait (:162–175): the women follow the first row of theirs. Port deviation (rule 25; PORTROLL-1): upstream has the
+ * right bounds for IWD2 alone. In the other games a woman could get the row after the last, an empty head, and no man the first.
+ */
+export function randomPortraitRow(table, gender, dice = roll) {
+	const men = table.findTableValue(0, 2);
+	return gender === 2 ? dice(1, table.getRowCount() - men, men - 1) : dice(1, men, -1);
 }
 
 /** PortraitButtonRightPress / LeftPress (:182–193). */

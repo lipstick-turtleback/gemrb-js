@@ -12,7 +12,11 @@
 
 import { DebugMode, inDebugMode } from "@gemrb-js/formats/core/Debug.js";
 import { BitOp, GFFlags } from "@gemrb-js/formats/core/globals.js";
-import { IE_VARIABLE_SIZE, RESREF_SIZE } from "@gemrb-js/formats/core/ie_types.js";
+import {
+	IE_VARIABLE_SIZE,
+	RESREF_SIZE,
+	scriptNameEquals,
+} from "@gemrb-js/formats/core/ie_types.js";
 import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import { defaultRuntimeLog, log as Log, logData } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { Point, Region } from "@gemrb-js/formats/core/Region.js";
@@ -68,6 +72,19 @@ const QUIET_ACTIONS = new Set([
 import { scriptDebugLog } from "./ScriptDebugLog.js";
 
 export { scriptDebugLog };
+
+/** Is it an animation, a sound or a spawn point of the area that this name means? Their actions look for it themselves. */
+function namesAreaPart(sender, name) {
+	if (!name) return false;
+	const area = sender.getCurrentArea?.();
+	return Boolean(
+		area?.getAnimation?.(name) ||
+			area?.getSpawn?.(name) ||
+			area
+				?.getAmbients?.()
+				?.some((ambient) => scriptNameEquals(ambient.getName?.() ?? ambient.name, name)),
+	);
+}
 
 const nameAlias = (size, enumerable) => ({
 	get() {
@@ -176,8 +193,7 @@ export function dumpAction(action) {
 			? `${i + 1}. ${dumpObject(action.objects[i], false)}`
 			: `${i + 1}. Object - NULL\n`;
 	}
-	// TODO(unverified): Action::dump refcount (GameScript.cpp:2432) is unavailable with JS GC; omit that debug-only field.
-	Log(LogLevel.WARNING, "GameScript", "Action::dump cannot report the C++ shared_ptr refcount");
+	// Action::dump also prints the C++ reference count (GameScript.cpp:2432), which JavaScript does not have.
 	buffer += `actionID: ${action.actionID}\n`;
 	Log(LogLevel.DEBUG, "GameScript", "{}", buffer);
 	return buffer;
@@ -311,6 +327,8 @@ export class ScriptRuntime {
 		this.rand = rand;
 		this.roll = roll;
 		this.log = log;
+		/** What #logMissing told already. */
+		this.missingTold = new Set();
 		this.getTriggerName = getTriggerName;
 		this.getActionName = getActionName;
 		this.matching = matching;
@@ -406,9 +424,9 @@ export class ScriptRuntime {
 		const type = ai ? SClassID.IE_BS_CLASS_ID : SClassID.IE_BCS_CLASS_ID;
 		const stream = this.readScriptStream(name, type);
 		if (!stream) {
-			// GemRB is silent here (GameScript.cpp:1828–1841); logged as a marked port
-			// addition per rule 12 (no silent failures).
-			Log(LogLevel.WARNING, "GameScript", `Script file "${name}" not found`);
+			// Upstream is silent here (GameScript.cpp:1828–1841). The games name hundreds of scripts that they do not
+			// have, of areas most of all, so this is a note and no warning (QUIETLOG-1).
+			Log(LogLevel.MESSAGE, "GameScript", `Script file "${name}" not found`);
 			return null;
 		}
 		const script = this.parser.readScript(stream);
@@ -564,6 +582,18 @@ export class ScriptRuntime {
 		);
 	}
 
+	/**
+	 * Port addition (QUIETLOG-1): an order whose target is not here. It is told once for each script: that of Yxunomei sends
+	 * her first form away at every turn, long after it went. Who was here and is gone is a note, a name that nobody had is not.
+	 */
+	#logMissing(sender, level, name, text) {
+		if (this.missingTold.has(text)) return this.log("debug", text);
+		if (this.missingTold.size >= 500) this.missingTold.clear();
+		this.missingTold.add(text);
+		const gone = name && sender.getCurrentArea?.()?.hadActor?.(name);
+		this.log(gone ? "message" : level, text);
+	}
+
 	/** ExecuteAction (GameScript.cpp:2267–2349). */
 	executeAction(sender, action) {
 		const id = action.actionID;
@@ -609,9 +639,11 @@ export class ScriptRuntime {
 			} else {
 				const filter = overrider.objectFilters[0];
 				if (!(filter >= 21 && filter < 27))
-					this.log(
+					this.#logMissing(
+						sender,
 						"error",
-						`ActionOverride failed: target ${dumpObject(overrider, false)}, action ${this.getActionName(id)} (${id}), sender ${sender.scriptName || sender.Type}`,
+						overrider.objectName,
+						`ActionOverride failed: target ${dumpObject(overrider, false).trim()}, action ${this.getActionName(id)} (${id}), sender ${sender.scriptName || sender.Type}`,
 					);
 			}
 			return;
@@ -655,11 +687,17 @@ export class ScriptRuntime {
 			const filter = targetObject.objectFilters?.[0];
 			if (
 				!(filter >= 21 && filter < 27) &&
-				!this.matching.getScriptableFromObject(sender, targetObject)
+				!this.matching.getScriptableFromObject(sender, targetObject) &&
+				!namesAreaPart(sender, targetObject.objectName)
 			) {
-				this.log(
-					"warning",
-					`${actionName}: target ${dumpObject(targetObject, false)} not found (sender ${sender.getScriptName?.() || sender.Type})`,
+				// A name says that somebody is missed; "the nearest enemy" may just be dead by now (QUIETLOG-1).
+				// Nobody misses whom the order would have hidden anyway (QUIETLOG-5).
+				const hides = verb === "hidecreature" && action.int0Parameter;
+				this.#logMissing(
+					sender,
+					targetObject.objectName && !hides ? "warning" : "message",
+					targetObject.objectName,
+					`${actionName}: target ${dumpObject(targetObject, false).trim()} not found (sender ${sender.getScriptName?.() || sender.Type})`,
 				);
 			}
 		}
@@ -673,7 +711,7 @@ export class ScriptRuntime {
 		if (sender.Type === ST_ACTOR) {
 			sender.activate();
 			if (flags & AF_ALIVE && sender.getInternalFlag() & IF.STOPATTACK) {
-				this.log("warning", "Aborted action due to death!");
+				this.log("message", "Aborted action due to death!"); // QUIETLOG-1: upstream warns
 				sender.releaseCurrentAction();
 				return;
 			}
@@ -774,9 +812,12 @@ export class GameScript {
 				// GemRB logs the bare message + dumps the object in CUTSCENE debug mode
 				// (GameScript.cpp:1978–1981); retain the cutscene and sender as context.
 				const obj = firstAction.objects[1];
+				// "Player5" is nobody in a smaller party; a name says that somebody is missed (QUIETLOG-1).
 				this.runtime.log(
-					"error",
-					`Failed to find CutSceneID target in cutscene "${this.name}" (sender "${sender.getScriptName?.()}")`,
+					obj?.objectName && !sender.getCurrentArea?.()?.hadActor?.(obj.objectName)
+						? "error"
+						: "message",
+					`Failed to find CutSceneID target in cutscene "${this.name}" (sender "${sender.getScriptName?.()}"): ${obj ? dumpObject(obj, false).trim() : "no object"}`,
 				);
 				if (inDebugMode(DebugMode.CUTSCENE) && obj) dumpObject(obj);
 				continue;

@@ -139,7 +139,7 @@ test("r1436 usecontainer logs No container selected! / Could not get close enoug
 	};
 	const none = capture(() => handlers.usecontainer(sender, act(), rt));
 	assert.ok(
-		none.lines.some((l) => l === "WARNING [GameScript] No container selected!"),
+		none.lines.some((l) => l === "MESSAGE [GameScript] No container selected!"),
 		JSON.stringify(none.lines),
 	);
 	assert.equal(sender.released, 1, "ReleaseCurrentAction ran");

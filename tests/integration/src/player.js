@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Plays a real game as a player does, without a browser: the windows are open, the pointer and the keys go in where a
 // page puts them, and a second of the game takes a few milliseconds.
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { crc32, deflateSync } from "node:zlib";
 import {
@@ -12,7 +12,9 @@ import {
 	PATH_MAP_FLAGS,
 	Point,
 } from "@gemrb-js/engine";
+import { readEngineName } from "@gemrb-js/engine/core/Interface.js";
 import { getContainerWindowState } from "@gemrb-js/engine/GUIScripts/Container.js";
+import { setSaveDir } from "@gemrb-js/engine/GUIScripts/GUICommon.js";
 import { getWorldMapControl } from "@gemrb-js/engine/GUIScripts/GUIMACommon.js";
 import { getSlotType, isDraggingItem } from "@gemrb-js/engine/plugins/GUIScript/GUIScript.js";
 import { ArchiveFilesystem } from "@gemrb-js/formats/core/Resources/archive-fs.js";
@@ -27,7 +29,7 @@ import {
 	runMenus,
 } from "@gemrb-js/host";
 import { nodeCompression } from "@gemrb-js/platform-node/compression";
-import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
+import { NodeFilesystem, userProfilePathFromEnv } from "@gemrb-js/platform-node/filesystem";
 import { createRandomHero, startArea, trainMember } from "@gemrb-js/scenarios";
 import { linkInstall } from "@gemrb-js/scenarios/node";
 
@@ -111,13 +113,27 @@ const fill = (format, values) => {
 	return String(format).replace(/\{[^}]*\}/g, () => String(values[at++]));
 };
 
+/** Starts with the first party that the game has ready, through its own menus (Party.ini, only in Icewind Dale II). */
+async function takeReadyParty(player) {
+	const named = (text) => player.buttons().some((one) => one.text === text);
+	const press = async (text) => {
+		if (!(await player.until(() => named(text)))) throw new Error(`no button "${text}"`);
+		await player.pressButton(text);
+	};
+	await press("New Game");
+	await press("Lady's Lament");
+	await press("Done");
+	if (!(await player.until(() => named("Modify Characters")))) throw new Error("no party");
+	await press("Done");
+}
+
 /**
  * @param {object} options
  * @param {string} options.root a folder for the links to the install and for the saves
  * @param {string} options.game the install
  * @param {string} [options.save] a save made here before, instead of a new game
  * @param {(player: object) => Promise<void>} [options.menus] presses the buttons of the game's own menus until the game
- * starts, instead of a random hero
+ * starts, instead of a random hero, or of the first ready party where the game has some
  * @param {string} [options.frame] the size of the picture, as in the page's address: "1920x1080"
  * @param {() => number} [options.rand] rolls the new hero
  * @param {(line: string) => void} [options.tell] hears what the game says, and what the engine warns of
@@ -126,14 +142,23 @@ export async function startPlayer({
 	root,
 	game: install,
 	save,
-	menus,
+	menus: pressMenus,
 	frame: size,
 	rand = Math.random,
 	tell = () => {},
 }) {
 	linkInstall(root, install);
+	const ready = existsSync(join(root, "Party.ini")) ? takeReadyParty : null;
+	const menus = save ? null : (pressMenus ?? ready);
 	const { HOME } = process.env;
 	process.env.HOME = root; // what the engine keeps beside the game, such as a character it exports
+	const engineLua = join(root, "engine.lua");
+	if (existsSync(engineLua)) {
+		const profile = readEngineName(readFileSync(engineLua, "utf8"));
+		mkdirSync(join(userProfilePathFromEnv({ HOME: root }), profile, "characters"), {
+			recursive: true,
+		});
+	}
 	const browser = fakeBrowser();
 	const life = new AbortController();
 	let now = 1000;
@@ -258,6 +283,30 @@ export async function startPlayer({
 		}
 		await player.wait();
 	};
+	/** Turns the wheel over a place: down with a positive number of steps. */
+	player.wheel = async (spot, steps = 1) => {
+		const turn = { ...pointer(spot), deltaX: 0, deltaY: 100 * Math.sign(steps), deltaMode: 0 };
+		browser.send("window", "mousemove", { ...pointer(spot), button: 0 });
+		await player.wait();
+		for (let i = 0; i < Math.abs(steps); i++) browser.send("canvas", "wheel", turn);
+		await player.wait();
+	};
+	/** Drags from one place of the screen to another, through a place between them. */
+	player.drag = async (from, to) => {
+		// An item is taken when the pointer has moved a little and is still over it (Window.cpp:376)
+		const near = { x: from.x + 12, y: from.y };
+		const between = { x: (from.x + to.x) >> 1, y: (from.y + to.y) >> 1 };
+		const at = (spot) => ({ ...pointer(spot), button: 0, buttons: 1 });
+		browser.send("window", "mousemove", { ...pointer(from), button: 0 });
+		await player.wait();
+		browser.send("canvas", "mousedown", at(from));
+		for (const spot of [near, between, to]) {
+			browser.send("window", "mousemove", at(spot));
+			await player.wait();
+		}
+		browser.send("window", "mouseup", at(to));
+		await player.wait();
+	};
 	player.key = async (code, key = code) => {
 		const data = { ...pointer({ x: 0, y: 0 }), code, key };
 		browser.send("window", "keydown", data);
@@ -267,6 +316,7 @@ export async function startPlayer({
 		await player.wait();
 	};
 	const windows = () => mounted.windows.manager.windows;
+	player.windows = windows;
 	/** The control of an open window that shows such a text, for `pressButton`. */
 	player.buttons = () => {
 		const found = [];
@@ -312,26 +362,27 @@ export async function startPlayer({
 	};
 	let start;
 	if (save) {
+		setSaveDir(eng.guiScriptSvc()); // Icewind Dale II's are in `mpsave`
 		const slot = eng.getSaveGames().find((one) => one.getName() === save);
 		if (!slot) throw new Error(`no save "${save}" in ${root}`);
 		const dir = join(root, slot.getPath());
-		const read = (ending) =>
-			new Uint8Array(
-				readFileSync(
-					join(
-						dir,
-						readdirSync(dir).find((name) => name.toLowerCase().endsWith(ending)),
-					),
-				),
-			);
+		const read = (ending) => {
+			const file = readdirSync(dir).find((name) => name.toLowerCase().endsWith(ending));
+			return file && new Uint8Array(readFileSync(join(dir, file)));
+		};
 		eng.clearNextScript(); // the start menu
-		await eng.loadSavedGame({ gam: read(".gam"), sav: read(".sav") });
+		await eng.loadSavedGame({ gam: read(".gam"), sav: read(".sav"), wmp: read(".wmp") });
 		const leader = eng.game.getFirstSelectedPC(true) ?? eng.game.pcs[0];
 		start = { area: leader.AreaName || eng.game.currentArea, leader, saved: true };
 	} else if (menus) {
 		const entered = runMenus(mounted, { signal: life.signal });
 		await menus(player);
-		const { pc } = await entered;
+		let hero = null;
+		entered.then((one) => {
+			hero = one.pc;
+		});
+		if (!(await player.until(() => hero))) throw new Error("the menus did not start a game");
+		const pc = hero;
 		start = { area: pc.AreaName, leader: pc, saved: false };
 	} else {
 		eng.guiScriptSvc().setVar("oldgame", 1);
@@ -343,6 +394,9 @@ export async function startPlayer({
 		tell(`hero ${JSON.stringify(choices)}`);
 		start = { area: pc.AreaName || startArea(eng), leader: pc, saved: false };
 	}
+
+	// The menus do this on the way into a game: among other things, whose death ends it, and the windows around the map.
+	if (!menus) eng.guiScriptEngine.runFunction("Game", "EnterGame");
 
 	game = await enterGame(mounted, {
 		clock,

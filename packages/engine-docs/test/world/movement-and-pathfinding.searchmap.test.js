@@ -12,7 +12,7 @@
 //   AREImporter.cpp:197–241  the SR bitmap → cell map: `smval` is a nibble, asserted
 //                            `(smval & 0xf0) == 0`, and `r = Passable[smval]`.
 // Port side: core/Searchmap.js — DEFAULT_TERRAIN_FLAGS, readPathFinderCosts, parseSearchmap
-// (AreaView.js:556–562 composes an area's searchmap through readPathFinderCosts). The demo
+// (AreaView.js:545–551 composes an area's searchmap through readPathFinderCosts). The demo
 // half reads _blobs_/bg2-demo/game, so it runs only with GRB_TEST_DATA=1.
 
 import assert from "node:assert/strict";

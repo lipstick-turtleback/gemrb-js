@@ -202,3 +202,51 @@ test("INPT-3: a window's tracked drag scrolls its content (Window.cpp:660 → Sc
 	assert.equal(win.vscroll.value, 10, "ScrollDelta(me.Delta()) ran");
 	assert.deepEqual(win.scrollOffset(), new Point(0, -10));
 });
+
+test("PAGESTILL-1: a page of the game's own file never scrolls as a whole, whatever stood outside it for a moment", () => {
+	const sprites = Array(6).fill(new Sprite2D(new Region(0, 0, 8, 4)));
+	const win = new WindowManager().createWindow(
+		3,
+		new Region(100, 50, 100, 80),
+		new ScrollBar(new Region(), sprites),
+	);
+	win.fixedPage = true;
+	const area = new View(new Region(0, 0, 60, 400));
+	win.addSubview(area);
+	area.setFrame(new Region(0, 0, 60, 40)); // only now it gets its place, as in iwd2/MessageWindow.py:120–121
+	assert.equal(win.vscroll.isVisible(), false);
+	assert.equal(win.contentRegion().w, 100, "no room is kept for a bar");
+	win.onMouseWheelScroll(new Point(0, -3));
+	win.onMouseDrag({ deltaX: 0, deltaY: -10, buttonStates: GEM_MB.ACTION });
+	assert.deepEqual(win.scrollOffset(), new Point(0, 0));
+});
+
+test("WHEELLIST-1: the wheel over a page moves the list beside the pointer", () => {
+	const sprites = Array(6).fill(new Sprite2D(new Region(0, 0, 8, 4)));
+	const manager = new WindowManager();
+	const win = manager.createWindow(3, new Region(0, 0, 700, 300), null);
+	win.fixedPage = true;
+	const bar = (x, y) => {
+		const one = new ScrollBar(new Region(x, y, 12, 100), sprites);
+		one.setValueRange(0, 9);
+		one.setValue(0);
+		win.addSubview(one);
+		return one;
+	};
+	const [left, right, empty] = [bar(200, 100), bar(450, 100), bar(600, 100)];
+	empty.setValueRange(0, 0);
+	const events = new EventMgr({ windowManager: manager });
+	const wheel = (x, y) => {
+		events.dispatchEvent({
+			type: EventType.MouseScroll,
+			pos: new Point(x, y),
+			deltaX: 0,
+			deltaY: -1,
+		});
+		return [left.value, right.value, empty.value];
+	};
+	assert.deepEqual(wheel(150, 150), [1, 0, 0]);
+	assert.deepEqual(wheel(400, 150), [1, 1, 0]);
+	assert.deepEqual(wheel(590, 150), [1, 2, 0], "a list that fits leaves the wheel to the next");
+	assert.deepEqual(wheel(150, 20), [1, 2, 0], "above the lists nothing moves");
+});

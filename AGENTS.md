@@ -23,8 +23,8 @@ the player's own files (full statement: [README](README.md#why-this-exists--pres
   `@grb/sim` and the `@grb/core` package are retired (the `_archive_/` tree
   that held the sim, old web UI and e2e was deleted after `26dbfabf`); see [`core-absorption-audit.md`](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/core-absorption-audit.md).
 - **BG2:EE and BG1:EE.** (owner directive, 2026-12-23; BG1:EE with Siege of Dragonspear since 2026-12-27) IWD:EE comes after them. IWD2
-  and PST:EE are deferred until BG2:EE is complete and polished: no round is spent on
-  them, and what is ported for them stays working. What is special to one
+  is being made playable (owner directive, 2027-01-02). PST:EE is deferred: no round is spent on
+  it, and what is ported for it stays working. What is special to one
   game goes in its [profile](packages/engine-docs/mechanics/runtime/per-game-corrections.md), never in shared code. The stock game files with
   their normal **CHU UI and UI scripts** are the parity target for all UI/UX,
   cursor, CHU, window-layout and button-behaviour checks; classic BG2 and the
@@ -122,7 +122,7 @@ Rules are numbered for citation and the numbers never change. By theme:
    npm run test:changed                # the changed projects and all that use them; says what it skips
                                        # (-- --only: without the users, while you work)
    npm test                            # guarded (rule 22): unit + real BG2:EE checks
-                                       # (GRB_TEST_EE=1 by default; npm run test:public needs no game data)
+                                       # (GRB_TEST_EE=1 by default, GRB_TEST_IWDEE=1 where that game is; npm run test:public needs no game data)
    npm run check:fix && npm run check  # biome + prettier + the repo gates (purity, cites,
                                        # spec bare cites, doc commands, pins, ledger,
                                        # catch/refusal logs, loops, doc links…)
@@ -441,7 +441,7 @@ packages/scenarios       prepared moments of a game: parties, places, fights, he
 apps/game                the web page: main.js puts together boot/ chrome/ pictures/ saves/ warmup/ debug/; build/ bundles and serves it; harness/ diagnostic pages
 apps/cli                 `grb` inspect CLI
 scripts                  permanent tooling: repo gates, ledger + report
-tests/pictures           the engine's picture check: 295 set-up moments on a bare page, with the approved pictures (`npm run release:check`); originals/ has screenshots of the original games, the visual target (rule 2)
+tests/pictures           the engine's picture check: 303 set-up moments on a bare page, with the approved pictures (`npm run release:check`); originals/ has screenshots of the original games, the visual target (rule 2)
 tests/integration        tests that need several packages at once: the SDL drivers, and the real game on a canvas
 tools                    CHU window audit harness (`npm run chu:gallery` / `chu:interact` / `chu:live`)
 docs                     the log of the port (decisions, ledgers, plans; archive/ holds audits and old logs) — start at docs/engine/README.md
@@ -495,7 +495,7 @@ look for X". The ones to know by heart:
 | [`known-issues.md`](docs/engine/verification/known-issues.md)                         | accepted live-boot log lines — check before re-digging a console warning                                                                              |
 | [`test-zones.md`](docs/engine/verification/test-zones.md)                             | which area to boot for which live probe (`GRB_DEV_GAME=<root> npm run areas:census` regenerates it)                                                   |
 | [`debug-saves.md`](docs/engine/verification/debug-saves.md)                           | 37 prepared party-and-place moments as real saves (`npm run saves -- list`, `?scenario=<id>`), and a save at any moment                               |
-| [picture check](tests/pictures/README.md)                                             | 295 set-up moments drawn and compared with the approved pictures before each release: `npm run release:check`; thirteen before a commit               |
+| [picture check](tests/pictures/README.md)                                             | 303 set-up moments drawn and compared with the approved pictures before each release: `npm run release:check`; thirteen before a commit               |
 | [`gallery/`](gallery/README.md)                                                       | pictures of the engine at its best, retaken from a scene list; add a good one when you see it                                                         |
 | [`chu-window-audit-harness.md`](docs/engine/verification/chu-window-audit-harness.md) | render every CHU window to PNG and sweep input over its controls                                                                                      |
 | [`decisions.md`](docs/engine/decisions.md) · [archive](docs/engine/archive/README.md) | why each choice was made (append-only)                                                                                                                |

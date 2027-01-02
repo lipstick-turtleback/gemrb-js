@@ -84,7 +84,7 @@ test("the script page builds the SCRPDESC list, preselects, and applies on Done 
 		// options: manual "none" first, ar0602 with title+desc, custom row tokenised (:229–253)
 		const texts = scriptArea.selectOptions.spans.map((s) => s.text());
 		assert.equal(texts[0], "None\n");
-		assert.equal(texts[1], "str2000 str2001\n\n");
+		assert.equal(texts[1], "str2000 str2001\n");
 		assert.equal(texts[2], "Custom script\n");
 		assert.equal(texts.length, 3, "the loose NONE script does not add a duplicate option");
 		assert.deepEqual(token, ["script", "custom1"]);

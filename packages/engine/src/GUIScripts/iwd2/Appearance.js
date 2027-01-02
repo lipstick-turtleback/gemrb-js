@@ -81,13 +81,10 @@ export function onLoad(svc) {
 		Log(LogLevel.ERROR, "Appearance", "OnLoad: pictures.2da is not loaded");
 		return null;
 	}
-	const portrait = svc.GetPlayerPortrait?.(pc); // :26
-	const portraitName = findPortraitTableRowName(
-		portraitsTable,
-		portrait?.ResRef ?? "",
-		gender,
-		svc,
-	); // :26
+	// Port deviation (rule 25; DOLLCOLOR-1): upstream asks the hero (:26), who gets the portrait only on the last page
+	// (CharGen9.py:207), so each woman had the colours of the first woman's portrait and each man those of the first man's.
+	const portrait = svc.GetToken?.("LargePortrait") || svc.GetPlayerPortrait?.(pc)?.ResRef;
+	const portraitName = findPortraitTableRowName(portraitsTable, portrait ?? "", gender, svc); // :26
 	stats = colorStatsFromPortrait(svc, pc, portraitName); // :27
 	if (!stats) {
 		Log(LogLevel.ERROR, "Appearance", "OnLoad: the portrait's colours could not be read");

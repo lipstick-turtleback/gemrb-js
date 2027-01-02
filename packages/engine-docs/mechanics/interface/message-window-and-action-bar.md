@@ -96,6 +96,11 @@ wide, while the original game's is only a little wider than the action bar
 were never finished by BG2:EE: the log stands away from its buttons, there are two clocks, and the Reform Party and
 death windows have buttons at x = 968 to 1238 in a window 1024 wide, out of the player's reach.
 
+**Port deviation (owner request, rule 25; HUDENDS-1).** Icewind Dale II takes `GUIW08` also from 768 pixels height on, where upstream takes
+`GUIW10` (`GUICommon.py:62–63`). Its `GUIW10` holds the same windows, the log, the portraits, the dialogue, the containers and the death window, with an
+ornament of 112 pixels at each end: 1024 pixels in place of 800, and every control 112 further right, within two pixels. An install
+without `GUIW08` keeps `GUIW10`, and so does one with the widescreen mod, which changes that file.
+
 ## A disabled action button (ACTDIS-1)
 
 **Port deviation (rule 25).** Upstream shows the "disabled" frame of `guibtact.2da` under a brown shade
@@ -153,6 +158,11 @@ from a full BG2EE install, which ships the `GUIW10` art.
 Enhanced Editions took suffix `9`, the art of the wide packs, and the frame was cut at the right edge
 (MWIN-ART-1). An unnamed pack is now logged as an error.
 
+## The colour of a name (port deviation)
+
+The name of a speaker has the colour of the clothes. Upstream makes only the darkest a grey of 75. Here every name has a brightness of
+at least 120 of 255 and keeps its tint (NAMEDARK-1), in every game.
+
 ## The Enhanced Editions' log style (port deviation)
 
 Owner directive 2026-12-23, measured on `tests/pictures/originals/bg2-ee` 01 and 07. GemRB prints `NORMAL` at
@@ -160,7 +170,7 @@ Owner directive 2026-12-23, measured on `tests/pictures/originals/bg2-ee` 01 and
 almost black (`DisplayMessage.cpp:23–28`). `styleMessageArea` (`GUIScripts/MessageWindow.js`) changes
 the look only, never what is said:
 
-- text is `NORMAL` at 20 px and names are `STONESML` at 16 px, in small capitals followed by a colon;
+- text and names are `NORMAL` at 20 px, the names followed by a colon (they were in the small capitals of `STONESML` before PLAINLABEL-1);
 - lines are 22 px apart; the faces' own 19 px let capitals touch the line above;
 - a name colour is raised until its strongest channel is 170, which keeps its hue;
 - replies are `0xF0503C` and numbered `1.`, not `1. -`;
@@ -227,8 +237,8 @@ argument** — a set, so any other authored text-area bit is dropped — then
 the end of every append (`core/GUI/TextArea.cpp:511–516`): `bottom = ContentHeight() − frame.h`, then
 `ScrollToY(−bottom, 500)` when positive.
 
-The port keeps the whole state machine (`core/GUI/TextArea.js:601–697`,
-`GUIScripts/MessageWindow.js:280`). The timer half is pinned by
+The port keeps the whole state machine (`core/GUI/TextArea.js:615–716`,
+`GUIScripts/MessageWindow.js:277`). The timer half is pinned by
 `packages/engine/test/gui-textarea-history.test.js`; the script's flag write and the first
 trim are pinned by [the queue test](../../test/interface/message-window-and-action-bar.queue.test.js).
 
@@ -261,6 +271,9 @@ type), `QSLOT50-5` (`modal.2da` loaded silent) and `MW50-5` (the colour fallback
 **kept deviation**, not a defect: the host sink fires where upstream's if-chain writes nothing, which
 is how a host shows early-boot narration before `MsgSys` exists — the round-50 finding was that the
 comment called it an observation of the engine state, and it now says what it is.
+
+**Port deviation (owner directive; INVLOG-1).** With the inventory of IWD2 open, upstream hides the log behind an empty text area for
+refusals (`iwd2/MessageWindow.py:86–99`). The port keeps the log, and the refusals are written into it.
 
 The disproven premise worth keeping: the log does **not** cap at 100 lines while it fills — every
 append re-arms the 500 ms timer, so 400 messages 132 ms apart trim zero times and settle at exactly
@@ -372,6 +385,9 @@ The same round closed two silent paths on this page's other surface: an unknown 
 colour seam at all) answers **`ColorRed`** (`GameData.cpp:564–571`), the failure colour, not black — and
 `modal.2da` is read with `LoadTable`'s default `silent = false` (`Actor.cpp:1639`, `GameData.h:142`), so an
 install without it logs and still gets six defaulted modal states.
+
+**The row of IWD2 comes with the game (SAVEBAR-1).** Upstream sets its twelve buttons in the script of the title page, so a game opened
+straight from a save kept those of Baldur's Gate. The port has the row in the profile (`defaultActions`) and sets it at the start.
 
 ## Drawing and clipping
 
@@ -510,7 +526,7 @@ control-status bit — there is no per-window visibility API in play.
   ← Right Interface, `MessageWindow.ToggleMenuWindow` ← Left Interface) and
   `AddScrollbarProxy`. The host no longer guesses: `WindowManager.drawWindows` itself
   skips a pane whose `View::Invisible` (or invalid frame) is set
-  (`WindowManager.js:406` ≡ `View.cpp:136–143`), and the pane appears on the HUD
+  (`WindowManager.js:408` ≡ `View.cpp:136–143`), and the pane appears on the HUD
   canvas only through that draw.
 
 ## Quick Save and Help on the left panel

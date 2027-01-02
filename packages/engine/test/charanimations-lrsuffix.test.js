@@ -269,10 +269,7 @@ test("LockPalette: locks when MAIN palette present; PST never locks", () => {
 	const mk = (type) => ({
 		paletteLocked: false,
 		getAnimType: () => type,
-		stanceID: 0,
-		setColors() {},
-		getAnimation() {},
-		PartPalettes: [{}, null, null, null, null, null, null, null],
+		change: [],
 	});
 	const c = mk(AnimCode.ONE_FILE);
 	CharAnimations.prototype.lockPalette.call(c, []);

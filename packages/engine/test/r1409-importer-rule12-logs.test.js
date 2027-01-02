@@ -157,12 +157,12 @@ test("r1409 GAMImporter SanityCheck logs Invalid Slot Enabler (GAMImporter.cpp:3
 	);
 });
 
-test("r1409 INIImporter (INIImporter.cpp:39,53) logs empty-section WARNING and Bad-Line ERROR", () => {
+test("r1409 INIImporter (INIImporter.cpp:39,53) logs an empty section as a note (QUIETLOG-1) and Bad-Line ERROR", () => {
 	const { lines } = capture(() => parseIni("[A]\nk=1\n[B]\n[C]\nx=2\nnoequals\n", "test.ini"));
 	assert.ok(
 		lines.some(
 			(l) =>
-				l.startsWith("WARNING [INIImporter]") &&
+				l.startsWith("MESSAGE [INIImporter]") &&
 				l.includes("Skipping empty section in 'test.ini', entry: 'B'"),
 		),
 		`got: ${JSON.stringify(lines)}`,

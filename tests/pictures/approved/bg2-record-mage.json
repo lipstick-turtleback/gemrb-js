@@ -162,5 +162,5 @@
 			}
 		}
 	],
-	"log": ["warning: [resource:ResourceManager] Couldn't find MOS 'NAERIEL'."]
+	"log": []
 }

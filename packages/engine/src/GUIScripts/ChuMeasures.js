@@ -12,8 +12,21 @@ import { Point, Region } from "@gemrb-js/formats/core/Region.js";
 import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
 import { Sprite2D } from "@gemrb-js/formats/core/Sprite2D.js";
 import { ButtonFlags } from "../core/GUI/Button.js";
-import { LabelFlags } from "../core/GUI/Label.js";
+import { LabelFlags, labelCase } from "../core/GUI/Label.js";
 import { corrects, gameProfile } from "../games/index.js";
+
+/**
+ * Port deviation (rule 25; HEADCASE-1): BG2:EE has "SKILLS" and "RACE" over its pages beside "Level Up" and
+ * "Inventory", and "PROFICIENCY SLOTS" beside "Appearance". All titles and headings are written the second way, as in the
+ * other two games. Abbreviations such as "THAC0" and "AC" stay.
+ */
+export function titleCase(text, game) {
+	const shouted =
+		text === text.toUpperCase() && /^\D*\p{L}{3}\D*$/u.test(text) && corrects(game, "HEADCASE-1");
+	return shouted ? labelCase(text.toLowerCase()) : text;
+}
+
+const SMALL_BOX = 40;
 
 /**
  * Port deviation (owner directive, rule 25; TEXTMARGIN-1): the Enhanced Editions' window files put most
@@ -21,12 +34,22 @@ import { corrects, gameProfile } from "../games/index.js";
  * looked different and many texts touched their border. The margins in the profile, measured in the art, put the
  * text of all of them 10 px from the left and 8 px from the top.
  *
- * @returns {{left: number, top: number}|null} null where the window file leaves enough space
+ * Every box of Icewind Dale II is 2 px from its frame, so its profile has one margin for all, `textRoom` (TEXTROOM-1). A
+ * box for one or two lines has no space to give.
+ *
+ * @returns {{left: number, top: number, bottom?: number, right?: number}|null} null where the window file leaves enough space
  */
-export function textInset(game, chuName, windowId, controlId) {
+export function textInset(game, chuName, windowId, controlId, height = Infinity) {
+	const { textMargins, textRoom } = gameProfile(game);
 	const found =
-		gameProfile(game).textMargins?.[chuName.toUpperCase()]?.[`${windowId}:${controlId}`];
-	return found ? { left: found[0], top: found[1] } : null;
+		textMargins?.[chuName.toUpperCase()]?.[`${windowId}:${controlId}`] ??
+		(height >= SMALL_BOX ? textRoom : null);
+	if (!found) return null;
+	const [left, top, bottom, right] = found;
+	const inset = { left, top };
+	if (bottom !== undefined) inset.bottom = bottom;
+	if (right !== undefined) inset.right = right;
+	return inset;
 }
 
 /**
@@ -172,10 +195,13 @@ const paintedParts = (button) =>
 		.map((picture) => paintedPart(picture))
 		.filter(Boolean);
 
+const places = new WeakMap();
+
 /**
  * Port deviation (owner request, rule 25; ITEMART-1): the large drawing of an item in the middle of its control. Its files
  * have empty margins of any size, and the hotspot of some is a corner, so the drawing stood in another place for each item.
- * The button centers the hotspots of its pictures (Button.cpp:200–204); the control moves by what is missing.
+ * The button centers the hotspots of its pictures (Button.cpp:200–204); the control moves by what is missing, always from
+ * the place it had at first: the page of an item is filled again in the same window once it is identified (ARTTWICE-1).
  */
 export function centerDrawing(button) {
 	const parts = paintedParts(button);
@@ -183,7 +209,8 @@ export function centerDrawing(button) {
 	const middle = (from, to) =>
 		Math.trunc((Math.min(...parts.map((p) => p[from])) + Math.max(...parts.map((p) => p[to]))) / 2);
 	button.setFlags(ButtonFlags.CENTER_PICTURES, BitOp.OR);
-	const { x, y, w, h } = button.frame;
+	const { x, y, w, h } = places.get(button) ?? button.frame;
+	places.set(button, { x, y, w, h });
 	button.setFrame(new Region(x - middle(0, 2), y - middle(1, 3), w, h));
 }
 

@@ -13,9 +13,9 @@
 // name/value condition pair.
 //
 // The class is complete, not staged: `readCreature` (IniSpawn.js:430, oracle ReadCreature
-// IniSpawn.cpp:357), `spawnGroup` (IniSpawn.js:586, oracle :787), `spawnCreature` (IniSpawn.js:635,
-// oracle :628), `initialSpawn` (IniSpawn.js:606, oracle :817), `exitSpawn` (IniSpawn.js:624, oracle
-// :837) and `checkSpawn` (IniSpawn.js:629, oracle :843) all run against the injected
+// IniSpawn.cpp:357), `spawnGroup` (IniSpawn.js:587, oracle :787), `spawnCreature` (IniSpawn.js:636,
+// oracle :628), `initialSpawn` (IniSpawn.js:607, oracle :817), `exitSpawn` (IniSpawn.js:625, oracle
+// :837) and `checkSpawn` (IniSpawn.js:630, oracle :843) all run against the injected
 // Map/Actor/DataFileMgr services. (The old
 // "stage 2/4, needs the DataFileMgr" header outlived the port — W10-WORLD-14.)
 
@@ -435,7 +435,8 @@ export class IniSpawn {
 		const critter = new CritterEntry();
 		const lookup = inifile.find(crittername);
 		if (!lookup || lookup.size === 0) {
-			Log(LogLevel.ERROR, "IniSpawn", "Missing spawn entry: {}", crittername); // IniSpawn.cpp:364
+			// IniSpawn.cpp:364 has an error here. IWD:EE's Vale of Shadows lists 14 shadows that it never describes (QUIETLOG-1).
+			Log(LogLevel.MESSAGE, "IniSpawn", "Missing spawn entry: {}", crittername);
 			return critter;
 		}
 		critter.TimeOfDay = inifile.getKeyAsInt(crittername, "time_of_day", 0xffffffff);

@@ -91,9 +91,9 @@ test("journal feedback builds GemRB's markup, keeps the first line and the base-
 		emit: (event) => events.push(event),
 	});
 	// Game.cpp:1072–1092 — "\n[color=bcefbc]" + JournalChange + " - [/color]
-	// [p][color=ffd4a9]" + first line + "[/color][/p]"
+	// [p][color=ffd4a9]" + first line + "[/color][/p]"; the port leaves the paragraph out (JOURNALWIDE-1)
 	const markup = (line) =>
-		`\n[color=bcefbc]Journal updated - [/color][p][color=ffd4a9]${line}[/color][/p]`;
+		`\n[color=bcefbc]Journal updated - [/color][color=ffd4a9]${line}[/color]\n`;
 	journal.addJournalEntry(10, Main, 0);
 	journal.addJournalEntry(11, Main, 0, 88);
 	onscreen = true;

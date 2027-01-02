@@ -356,26 +356,31 @@ test("InitInventoryWindow binds the four INVBUT3 quick-weapon radios", () => {
 
 /* ---------------------------------------------------------------------- update --- */
 
-test("UpdateInventoryWindow clamps TopIndex to the two-column page count (:145–146)", () => {
-	for (const [count, expected] of [
-		[0, 0],
-		[5, 0],
-		[6, 0],
-		[7, 1],
-		[12, 3],
+test("the ground list keeps its row while it exists, in a bar as long as the pile (:145–146; GROUNDLIST-1)", () => {
+	for (const [count, row, shown, last] of [
+		[0, 0, 0, 0],
+		[6, 0, 0, 0],
+		[7, 0, 0, 1],
+		[12, 2, 2, 3],
+		[9, 3, 2, 2], // the last row went with its items
 	]) {
 		const h = harness();
 		for (let i = 0; i < count; i++)
 			h.pile.slots.set(i, { ItemResRef: "MISC07", Usages: [1, 0, 0] });
 		initInventoryWindow(h.window, h.svc);
+		h.svc.getVar = (name) => (name === "TopIndex" ? row : undefined);
+		const bound = [];
+		h.map.get(66).bindDictVariable = (...args) => bound.push(args);
 		updateInventoryWindow(h.window, h.svc);
-		const button = h.map.get(66);
-		assert.deepEqual(
-			button.varAssoc,
-			["TopIndex", expected],
-			`ItemCount ${count} → max(0, (${count} - 6 + 1) // 2)`,
-		);
+		assert.deepEqual(bound, [["TopIndex", shown, [0, last]]], `${count} items, row ${row}`);
 	}
+});
+
+test("a slot lets its item go to any place that takes items (Control.cpp:253–263; DRAGDROP-1)", () => {
+	const h = harness();
+	initInventoryWindow(h.window, h.svc);
+	for (const control of h.map.values())
+		assert.notEqual(control.varAssoc?.[0], "ItemButton", `control ${control.controlId}`);
 });
 
 test("UpdateInventoryWindow selects the quick radio GetEquippedQuickSlot reports (:150–160)", () => {

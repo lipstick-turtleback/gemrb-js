@@ -145,6 +145,8 @@ RACE, DEFAULT, SPECIFICS, SCR_AREA?]`… careful: the read order is
 `OVERRIDE, GENERAL, CLASS, RACE, DEFAULT, SPECIFICS, CRE-resref` — the
 7th resref is the **CRE file**, then `creOffset`(4), `creSize`(4), then
 altName(32) + skip 96. (For V9.1: SCR_AREA resref + skip 120.)
+That seventh script goes to slot 1 of the creature (`AREImporter.cpp:1081–1089`). In IWD2 it is the one that keeps hidden groups waiting
+until a global calls them, so it must be set on loading and written on saving (AREASCRIPT-1).
 
 Embedded CRE rule: `embedded = creOffset != 0 && !(flags & AF_CRE_NOT_LOADED)`
 → `SliceStream(str, creOffset, creSize, true)` slices `creOffset` as an
@@ -327,7 +329,7 @@ Door **state** (open/closed tile sets) lives in WED door entries, not the ARE
 record — the record adds traps/key/sounds/lock and the `toOpen` waypoints.
 The searchmap repaint runs the real
 `Door::UpdateDoor` law (`Door.cpp:65–101`): ARE boot re-applies the WED state with
-`door.setDoorOpen(Boolean(door.isOpen()), false, 0)` (`AREImporter.js:716`,
+`door.setDoorOpen(Boolean(door.isOpen()), false, 0)` (`AREImporter.js:718`,
 `AREImporter.cpp:417–419`; `addTrigger` is the fourth parameter and defaults to
 true), which runs `Door.updateDoor` → `Door.impedeBlocks` (`Door.js:449–459`) →
 `TileProps.paintSearchMap(point, (querySearchMap(point) & 207) | pmdflags)`.

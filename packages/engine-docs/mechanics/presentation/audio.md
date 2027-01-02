@@ -43,6 +43,8 @@ reverb on map change (`Game.cpp:903`; see [Echo](#echo-of-the-place-echo-1)). Co
 2. otherwise `hard` chooses `HardEnd()`, else `End()` (`:191–195`);
 3. if a soft `End()` left the manager playing, the request is **parked** in `PLNameNew` and
    returns 0 (`:196–201`) — the track finishes before the switch;
+   A second soft `End()` while the ending still plays changes only the parked name (port deviation, ENDTWICE-1): upstream
+   has cleared the playlist's name by then, looks for `/ENDA1` and cuts the music off;
 4. when nothing is playing, `OpenPlaylist` + `Start()` (`:204–207`); a playlist that will not
    open returns `-1` (`:209`).
 
@@ -82,12 +84,12 @@ Movies are the one hard gate: `Interface::PlayMovie` calls `ambientManager->Deac
 before the picture and `Activate()` after it (`core/Interface.cpp:2137`, `:2247`).
 
 Port: `core/MusicMgr.js` + `plugins/MUSImporter/MUSImporter.js` (`switchPlayList`
-`:242–260`) and `core/Audio/AmbientMgr.js` (`tick`, `AmbientMgr.js:337–368`). Pinned by
+`:242–260`) and `core/Audio/AmbientMgr.js` (`tick`, `AmbientMgr.js:334–365`). Pinned by
 `packages/engine/test/audio-music.test.js`, `map-music.test.js`, `r1483-startsong.test.js`,
 `audio-ambient.test.js` and `r1379-ambient-volume-trunc.test.js`. The one seam worth naming:
 upstream always has a `GameTime`, so the schedule mask is never 0; a host that supplies no
 clock seam gets `timeslice = 0`, which disables every ambient — the port logs that once
-(`AmbientMgr.js:352–363`) instead of hiding it behind the per-ambient "disabled" line.
+(`AmbientMgr.js:349–360`) instead of hiding it behind the per-ambient "disabled" line.
 
 ## 2. Port map (who owns what here)
 
@@ -439,3 +441,14 @@ all 24 channels were taken and other sounds were refused (WALKSOUND-1).
 returns the handle, or null when nothing was played. The ambient comment also needs the string block
 of its text (`Actor.cpp:3945`). The booted engine did not supply that lookup, so no townsperson ever
 commented. Both are pinned on the booted engine by `r2197-area-and-actor-services.test.js`.
+
+## The sound of a hit
+
+`Actor::PlayHitSound` (`Actor.cpp:4828–4942`) picks the sound by the type of the damage: `HIT_0n` with a letter for the armor, and
+`FIRE` for flames. Port deviation (rule 25; HITSOUND-1): no game ships `FIRE`, and the games say themselves what a hit sounds like.
+
+- The Enhanced Editions have the column SOUND of `dmgtypes.2da` (IESDP, `dmgtypes.2da`). `HIT_01` to `HIT_04` go on to the letter of the
+  armor as upstream does; any other name is played as it stands; `*`, or a sound that the game lacks, is silence.
+- Icewind Dale II has the list in its program, so its profile names the files. A blow is `H_`, the weapon (`BL` blunt, `PC` piercing, `SL`
+  slashing, `ML` missile), what it meets, and the number of a recording, never the same twice in a row. It meets the armor by its picture
+  (cloth, leather, chain, plate), else a skeleton (`BN`), else a small, medium or large body (`MS`, `MM`, `ML`) by the size of the circle.

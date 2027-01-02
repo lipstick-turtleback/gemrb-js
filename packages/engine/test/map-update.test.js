@@ -169,6 +169,34 @@ test("helpless cleanup precedes script suppression, with overrides and the IWD2 
 	assert.equal(pc.Ticks, 2);
 });
 
+test("one that dies asleep gets its turn, and what it was about to do is forgotten (SLEEPDEATH-1)", () => {
+	const game = new Game();
+	const map = new AreaMap("area", null, {});
+	addActor(map, "pc", 0, { InParty: 1 }).activate();
+	const sleeper = addActor(map, "sleeper", 2);
+	sleeper.activate();
+	sleeper.setBase(IE.IE_STATE_ID, IE.STATE_HELPLESS);
+	let forgotten = 0;
+	sleeper.clearActions = (...only) => {
+		if (!only.length) forgotten++;
+	};
+	map.updateScripts(game);
+	assert.deepEqual(
+		[sleeper.Ticks, forgotten],
+		[0, 0],
+		"asleep it does nothing, and keeps its orders",
+	);
+	sleeper.InternalFlags |= IF.REALLYDIED | IF.JUSTDIED;
+	map.updateScripts(game);
+	assert.deepEqual([sleeper.Ticks, forgotten], [1, 1], "killed in its sleep: its script runs");
+	sleeper.InternalFlags &= ~IF.JUSTDIED;
+	map.updateScripts(game);
+	assert.deepEqual([sleeper.Ticks, forgotten], [2, 1], "what the script ordered is carried out");
+	sleeper.setBase(IE.IE_STATE_ID, IE.STATE_HELPLESS | IE.STATE_DEAD);
+	map.updateScripts(game);
+	assert.equal(sleeper.Ticks, 2, "a body does nothing");
+});
+
 test("region updates follow doors and containers, with portal, trap and travel gates", () => {
 	const trace = [];
 	let flags = DF_IN_DIALOG;

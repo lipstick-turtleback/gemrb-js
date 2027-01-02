@@ -3,7 +3,7 @@
 // limb reads and what it does not. Oracle: Game::CanPartyRest's Area branch (Game.cpp:1821–1866),
 // the area-flag constants and the EE "Resting not allowed" TODO (Map.h:55–65), the AT_* values
 // (Map.h:67–78), and the two script actions that rewrite them (Actions.cpp:55–70).
-// Port: core/Game.js:805–824, core/GameScript/ActionLinks.js (setarearestflag, addareaflag).
+// Port: core/Game.js:830–849, core/GameScript/ActionLinks.js (setarearestflag, addareaflag).
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Game, RestChecks } from "@gemrb-js/engine/core/Game.js";

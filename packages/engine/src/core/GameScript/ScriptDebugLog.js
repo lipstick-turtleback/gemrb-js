@@ -10,7 +10,7 @@
 //
 // Lives in its own leaf module rather than in `GameScript.js`: `Scriptable` needs
 // it (`Scriptable::SetLastTrigger`'s TRIGGERS line, Scriptable.cpp:657), and
-// `GameScript.js` reaches `Scriptable` for `IF` (`GameScript.js:26`), so importing
+// `GameScript.js` reaches `Scriptable` for `IF` (`GameScript.js:30`), so importing
 // the class module from `Scriptable` closes a cycle that leaves `Selectable`
 // uninitialized at module-eval time. `GameScript.js` re-exports this, so every
 // existing importer is unchanged.

@@ -127,6 +127,7 @@ import {
 	LS_STATS,
 	MAX_SPELL_LEVEL,
 } from "../../core/Spellbook.js";
+import { corrects } from "../../games/index.js";
 import { DAMAGE } from "../../includes/damages.js";
 import { Feat } from "../../includes/ie_feats.js";
 import { OpcodeParams, PI } from "../../includes/opcode_params.js";
@@ -456,7 +457,8 @@ function fxLuckModifier(_owner, target, fx, ctx) {
 
 // fx_alchemy_modifier (op 0x3d) — p2: 0 add, 1 set, 2 set 100 (guaranteed).
 /** fxAlchemyModifier (FXOpcodes.cpp:2748–2764). */
-function fxAlchemyModifier(_owner, target, fx) {
+function fxAlchemyModifier(owner, target, fx, ctx) {
+	if (corrects(ctx, "SPELLGLOW-1")) return fxFadeRGB(owner, target, fx);
 	switch (fx.Parameter2) {
 		case 0:
 			STAT_ADD(target, IE.IE_ALCHEMY, fx.Parameter1);
@@ -1329,7 +1331,10 @@ function fxSetUnconscious(owner, target, fx, ctx) {
 		target.baseStateSet(IE.STATE_HELPLESS | IE.STATE_SLEEP); // don't awaken on damage
 	} else {
 		target.stateSet(IE.STATE_HELPLESS | IE.STATE_SLEEP);
-		if (fx.Parameter2 || !ctx.hasFeature(GFFlags.HAS_EE_EFFECTS)) {
+		// Port deviation (rule 25; SLEEPWAKE-1): upstream lets nobody wake but in the Enhanced Editions. The spell of
+		// IWD2 says that damage wakes, and its engine looks at the parameter too.
+		const byParameter = ctx.hasFeature(GFFlags.HAS_EE_EFFECTS) || corrects(ctx, "SLEEPWAKE-1");
+		if (fx.Parameter2 || !byParameter) {
 			target.setSpellState(OpcodeParams.SS_NOAWAKE);
 			target.extstateSet(IE.EXTSTATE_DOESNT_AWAKEN_ON_DAMAGE);
 		}
@@ -2493,25 +2498,28 @@ function fxSetStat(owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-// FXOpcodes.cpp:860–881 — the plugin's own gradients (distinct from Actor.cpp's petrify
-// STONE_GRADIENT 93) and SetGradient. r1708: the handlers passed the strings
-// "fullstone"/"fullwhite" to setLockedPalette, and stoneskin skipped SetGradient's
-// IE_COLORS writes, so neither the stat colours nor the locked palette ever changed.
-const FX_STONE_GRADIENT = 14; // for stoneskin, not petrification
+// FXOpcodes.cpp:860–881 — the gradients of stone and ice, and SetGradient.
+const FX_STONE_GRADIENT = 72; // also used for petrification
+const FX_IWD_STONE_GRADIENT = 14; // for stoneskin, not petrification
 const FX_ICE_GRADIENT = 71;
 const fxFullstone = Object.freeze(new Array(7).fill(FX_STONE_GRADIENT));
+const fxIwdFullstone = Object.freeze(new Array(7).fill(FX_IWD_STONE_GRADIENT));
 const fxFullwhite = Object.freeze(new Array(7).fill(FX_ICE_GRADIENT));
 
-/** SetGradient (FXOpcodes.cpp:867–881): replicate each gradient into all four colour
- * bytes of IE_COLORS+i, then lock the animation palette to the gradients. */
-function setGradient(target, gradients) {
+/** SetGradient (FXOpcodes.cpp:867–881): each gradient goes into the body's byte of IE_COLORS+i, or
+ * into all four (weapon, shield and helmet too); then the animation keeps these colours. */
+function setGradient(target, gradients, equipment) {
 	for (let i = 0; i < 7; i++) {
 		let gradient = gradients[i];
-		gradient |= gradient << 16;
-		gradient |= gradient << 8;
+		if (equipment) {
+			gradient |= gradient << 16;
+			gradient |= gradient << 8;
+		} else {
+			gradient |= target.getStat(IE.IE_COLORS + i) & ~0xff;
+		}
 		STAT_SET(target, IE.IE_COLORS + i, gradient >>> 0);
 	}
-	target.setLockedPalette(gradients);
+	target.setLockedPalette(gradients, equipment);
 }
 
 // fx_set_sanctuary_state (op 0x99, FXOpcodes.cpp:5018) — the sanctuary overlay;
@@ -2594,15 +2602,18 @@ function fxStoneskin(_o, target, fx, ctx) {
 	if (target.stateGet(IE.STATE_DEAD)) return FX_RESULT.NOT_APPLIED;
 	// bg2 style stoneskin; EE supports hybrid games via spell states
 	if (ctx.hasFeature(GFFlags.HAS_EE_EFFECTS)) {
-		if (fx.Parameter2) fx.Parameter1 = ctx.roll(fx.DiceThrown, fx.DiceSides, fx.Parameter1);
+		// Port deviation (rule 25; STONEDICE-1): the dice fall once. Upstream rolls them at every
+		// refresh of the creature and adds them to the amount, so the skins never run out.
+		if (fx.Parameter2 && fx.FirstApply)
+			fx.Parameter1 = ctx.roll(fx.DiceThrown, fx.DiceSides, fx.Parameter1);
 		target.setSpellState(OpcodeParams.SS_STONESKIN);
-		setGradient(target, fxFullstone); // SetGradient(target, fullstone)
 	} else if (fx.Parameter2) {
 		target.setSpellState(OpcodeParams.SS_IRONSKIN); // iwds differentiate iron skins
 	} else {
 		target.setSpellState(OpcodeParams.SS_STONESKIN);
-		setGradient(target, fxFullstone); // SetGradient(target, fullstone)
 	}
+	if (ctx.hasFeature(GFFlags.IWD_REST_SPAWNS)) setGradient(target, fxIwdFullstone, true);
+	else setGradient(target, fxFullstone, false);
 	STAT_SET(target, IE.IE_STONESKINS, fx.Parameter1);
 	target.addPortraitIcon(PI.STONESKIN);
 	return FX_RESULT.APPLIED;
@@ -2644,6 +2655,21 @@ function fxBriefRGB(_o, target, fx) {
 	// FXOpcodes.cpp:2508–2510 — Color::FromBGRA(Parameter1) (not a raw dword) and an
 	// explicit phase 0, which LOCKS GlobalColorMod (locked = !phase, Actor.cpp:8168).
 	target.setColorMod?.(0xff, RGBModifier.ADD, speed, Color.fromBGRA(fx.Parameter1), 0);
+	return FX_RESULT.NOT_APPLIED;
+}
+/**
+ * Port deviation (rule 25; SPELLGLOW-1): "Creature RGB color fade" of the Enhanced Editions, a TODO in FXOpcodes.cpp:2747, which
+ * treats it as their predecessors' AlchemyModifier. IESDP: the creature is in the colour at once, the colour fades, and no
+ * effect stays. So it is fxBriefRGB from the middle of its wave.
+ */
+function fxFadeRGB(_owner, target, fx) {
+	const speed = (fx.Parameter2 >> 16) & 0xff;
+	const glow = target.getAnims?.()?.GlobalColorMod;
+	if (glow && speed) {
+		const rgb = Color.fromBGRA(fx.Parameter1);
+		// locked, or the next look at the effects would end it (CharAnimations.cpp:536)
+		Object.assign(glow, { locked: true, type: RGBModifier.ADD, speed, phase: speed, rgb });
+	}
 	return FX_RESULT.NOT_APPLIED;
 }
 /** fxDarkenRGB (FXOpcodes.cpp:2515–2522). */
@@ -3587,7 +3613,7 @@ function fxGolemStoneskin(_o, target, fx, ctx) {
 	}
 	if (target.stateGet(IE.STATE_DEAD)) return FX_RESULT.NOT_APPLIED;
 	STAT_SET(target, IE.IE_STONESKINSGOLEM, fx.Parameter1);
-	setGradient(target, fxFullstone); // SetGradient(target, fullstone)
+	setGradient(target, fxFullstone, false);
 	return FX_RESULT.APPLIED;
 }
 
@@ -5388,10 +5414,21 @@ function fxCreateMagicItem(_o, target, fx, ctx) {
 }
 
 // fx_create_item_in_slot (op 0x8f, FXOpcodes.cpp:4686).
+// Port deviation (rule 25; CREATESLOT-1): upstream takes the slot from Parameter2 through QuerySlot, and the charges from
+// Parameter1. All 47 uses in the three Enhanced Editions have the slot in Parameter1, as in SLOTS.IDS, and 0 in the other, and
+// IESDP says so for every game. A troll that rises again lost its regeneration to the slot of the bare hand, and could be slain
+// with any weapon. A thing to wear is put on as well: upstream only lays it into the slot, where it does nothing.
 function fxCreateItemInSlot(_o, target, fx, ctx) {
-	const slot = ctx.querySlot?.(fx.Parameter2) ?? fx.Parameter2;
-	target.inventory.setSlotItemRes(fx.Resource, slot, fx.Parameter1, fx.Parameter3, fx.Parameter4);
-	return maybeTransformTo(fx, "Item:Remove", ctx);
+	const slot = fx.Parameter1;
+	target.inventory.killSlot?.(slot);
+	target.inventory.setSlotItemRes(fx.Resource, slot, -1 /* the item's own charges */, 0, 0);
+	const kept = maybeTransformTo(fx, "Item:Remove", ctx);
+	// Putting it on applies the whole queue again, and this effect with it: it has to be over by then, or it never ends.
+	if (kept === FX_RESULT.NOT_APPLIED) fx.TimingMode = FX_DURATION.JUST_EXPIRED;
+	const worn = ctx.querySlotEffects?.(slot) ?? SLOT_EFFECT.NONE;
+	if ([SLOT_EFFECT.ITEM, SLOT_EFFECT.LEFT, SLOT_EFFECT.HEAD].includes(worn))
+		target.inventory.equipItem?.(slot);
+	return kept;
 }
 
 // fx_create_inventory_item (op 0x7a, FXOpcodes.cpp:4007) — EE random choice of

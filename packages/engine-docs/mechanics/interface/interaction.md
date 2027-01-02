@@ -10,6 +10,9 @@ menu) is [archived](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337e
 
 ## 1. Hover determines the cursor (`GameControl.cpp:1356–1497`)
 
+Port deviation (rule 25; TALKHOVER-1): during a talk the map takes no clicks, so nothing on it is looked up or lit, and the
+cursor is the plain hand. Upstream goes on colouring doors, chests and ways out under the pointer.
+
 For the hovered target (actors beat containers/doors — GemRB hovers the closest actor first):
 
 - `allegiance >= EA::EVILCUTOFF (200) || allegiance == 28 (EA_GOODBUTRED)` → hostile →
@@ -75,7 +78,7 @@ the previous cursor in place. The whole decision is pinned by
 
 EA table: `includes/ie_stats.h:20–40` (PC 2, CHARMED 6, GOODBUTRED 28, NEUTRAL 128, EVILCUTOFF
 200, ENEMY 255). Our mirror is not a helper: the same two tests are written inline twice, in
-`performActionOn` (`GameControl.js:2569`) and in the cursor update (`:2926–2935`) —
+`performActionOn` (`GameControl.js:2588`) and in the cursor update (`:2926–2935`) —
 `type >= IE.EA_EVILCUTOFF || type === IE.EA_GOODBUTRED` → attack, `type > IE.EA_CHARMED` →
 talk, else party — exactly as upstream duplicates them (`GameControl.cpp:1441`, `:2591`).
 `actor.allegiance` is set to `cre.ea` (u8 @ CRE 0x270) at area boot.
@@ -221,7 +224,7 @@ The canvas keeps `cursor: none` so the browser's arrow cannot double the engine 
 (`plugins/SDLVideo/SDLVideo.cpp:29`; the proxy's `showCursor` sets the host cursor,
 `packages/sdl/src/web/video.js:122–123`). Doors, containers and discovered traps keep their engine outline
 rules (`GameControl.cpp:466–554`), and so does a hovered clickable information or
-travel region — that is `GameControl.outlineInfoPoints` (`core/GUI/GameControl.js:2491`,
+travel region — that is `GameControl.outlineInfoPoints` (`core/GUI/GameControl.js:2510`,
 a marked owner-requested port addition to `GameControl.cpp:466–484`), not a host outline.
 
 GemRB's ordinary movement click queues a `MoveToPoint` through
@@ -326,8 +329,9 @@ a real BG2:EE boot with `Tooltips` 50 therefore waits **1250 ms**. And the const
 gate the first hint: the text is sticky, because `DrawTooltip` re-arms `TooltipTime` only while a press
 is held and the hint only changes when `TooltipTime` does — measured `t=1380` painting `T1` while `T2`
 was already hovered, a press at `t=1390` refreshing to `T2`, nothing-hovered keeping it at `t=1400`,
-and a press at `t=1410` clearing it. Upstream behaves the same, so the stickiness is the law, not a
-bug (and it is what makes an F1–F16 `Button::TooltipText` readable at all).
+and a press at `t=1410` clearing it. Upstream behaves the same. Port deviation (rule 25; TIPLIVE-1): a hint that is
+on screen takes the new text of what the pointer rests on, without a sound, so the health of a creature is the one of now and the
+hint goes when the creature dies or walks away.
 
 The size the clamp consumes is measured, not guessed: `Tooltip::SetText` (`Tooltip.cpp:89–100`)
 hands the font `metrics.size = background->MaxTextSize()` — `(background.w − 2·margin,
@@ -376,7 +380,7 @@ not exist in this master (disproved by measurement, round 32).
 **Host stand-ins, retired (rule 13):** the browser-native `title=`/`aria-label` hint that
 stood in for `DrawTooltip` on CHUI buttons is **gone** — `packages/host/src/windows.js` sets no
 `title`/`aria-label` on a control, and the tooltip a player sees is
-`WindowManager.drawTooltip` (`core/GUI/WindowManager.js:655`, reached from `drawWindows`
+`WindowManager.drawTooltip` (`core/GUI/WindowManager.js:657`, reached from `drawWindows`
 `:491` ≡ `WindowManager.cpp:531–586`). The host's DOM cursor canvas is gone too (r1058):
 `DrawCursor` (`WindowManager.js` ≡ `WindowManager.cpp:499–527`) is the visible path and
 `SDLVideo.js:236` disables the browser cursor so it cannot double the engine arrow.
@@ -396,7 +400,7 @@ Hover law (`GameControl::UpdateCursor`, law detail in [`doors.md`](../world/door
 `overMe = area->TMap->GetDoor(pos)` (`:1389`) runs **before** the InfoPoint and
 container overrides (`:1399–1425`) — a door beats travel spots and piles under
 the cursor, first HitTest winner in ARE record order (`TileMap.cpp:75–80` ≡
-`TileMap.getDoor`, `TileMap.js:145`). A door failing `Visible()` blanks `overMe` **without falling
+`TileMap.getDoor`, `TileMap.js:142`). A door failing `Visible()` blanks `overMe` **without falling
 through** (`:1385–1390`): a hidden door swallows what is beneath it.
 
 Click law (`PerformSelectedAction :2361` → `GameControl::HandleDoor :2036–2064`):
@@ -469,6 +473,31 @@ queued `WA_*` action actually running in `Contract`/`MoveNearerTo`. Those need
 a live area and an input device; `packages/engine-docs/test/world/doors.md`'s test pins the
 door share through the same synthetic seam. A real click end-to-end stays a
 host/e2e concern (rule 8: e2e is skipped until full code parity).
+
+## The click of a script (SCRIPTCLICK-1)
+
+`ClickLButtonObject` and its family press the mouse on a place of the map. Upstream hands that place over as one of the screen
+(`GSUtils.cpp:261`). The port's `GameControl.clickMap` turns it into the place on the screen first, at any zoom, and afterwards the
+real pointer counts again. The tutorial of Baldur's Gate selects with it who is to act.
+
+## Lists and items in a page (PAGESTILL-1, WHEELLIST-1, DRAGTWICE-1, DRAGDROP-1)
+
+- **A page stands still.** Upstream gives every window a bar of its own as soon as its content is taller than it
+  (`ScrollView.cpp:178–202`), and the content only grows: one control that stood outside for a moment is enough. Then the wheel and
+  a drag moved all controls away from the picture behind them. A window read from a game's file is drawn for its exact size, so
+  here it never scrolls as a whole.
+- **The wheel moves a list.** Over a page it goes to the bar beside the pointer, at most 250 points away and at the same
+  height, one row at a time. Upstream scrolls the window instead, so the items in a shop, a container or on the ground
+  moved only by their bar. A page with an event proxy (`SetEventProxy`) gives the wheel to that, as before.
+- **An item can be dragged again and again.** `Control::DragOperation` picks the item up in a timer (`Control.cpp:234–251`) and
+  keeps the timer after it ran. The next drag from that place was refused, and its release taken for a click. A drop in the same
+  sweep as the pick-up found an empty hand. Both are mended in the control.
+- **Icewind Dale II** binds its slots to the variable `ItemButton` (`iwd2/GUIINV.py:117`), and a control takes only what comes from
+  one of the same variable (`Control.cpp:253–263`): nothing could be dragged to the ground or onto the figure. Its slots have no
+  variable here. Its list of the ground also took the last row for its position (`:146`) and jumped there with every item.
+- **An item can be dropped in another window (DROPACROSS-1).** Upstream gives the release to the window of the press alone
+  (`WindowManager.cpp:408–418`), so an item on its way to a portrait stayed in the hand until a second click. Here the control under the
+  pointer gets it, if it takes items. [Test](../../../engine/test/gui-windowmanager.test.js)
 
 ## What stands on a portrait (PORTRAITFLAG-1)
 

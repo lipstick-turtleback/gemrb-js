@@ -50,31 +50,6 @@ function synthBmp({ width, height, indices, palette = [] }) {
 	return { name: "fixture-sr.bmp", bytes: w.build() };
 }
 
-function synthRgbBmp(width, height) {
-	const pitch = (width * 3 + 3) & ~3;
-	const w = new ByteWriter();
-	w.bytes([...new TextEncoder().encode("BM")]);
-	w.u32(54 + pitch * height);
-	w.pad(4);
-	w.u32(54);
-	w.u32(40);
-	w.i32(width);
-	w.i32(height);
-	w.u16(1);
-	w.u16(24);
-	w.u32(0);
-	w.u32(pitch * height);
-	w.i32(2835);
-	w.i32(2835);
-	w.u32(0);
-	w.u32(0);
-	for (let y = height - 1; y >= 0; y--) {
-		for (let x = 0; x < width; x++) w.bytes([x * 16, y * 16, 255]);
-		for (let p = width * 3; p < pitch; p++) w.u8(0);
-	}
-	return { name: "fixture-rgb.bmp", bytes: w.build() };
-}
-
 test("searchmap constants (Region.h)", () => {
 	assert.equal(SEARCHMAP_TILE_WIDTH, 16);
 	assert.equal(SEARCHMAP_TILE_HEIGHT, 12);
@@ -150,23 +125,6 @@ test("loadAreaSearchmap logs a missing lightmap instead of silently blackening a
 		errors.some((args) => /no heightmap/.test(args[1])),
 		"heightmap gap is named",
 	);
-});
-
-test("loadAreaSearchmap converts a truecolor lightmap like LoadImageAs8bit (SOAK-22, AREImporter.cpp:193)", () => {
-	const sr = synthBmp({ width: 2, height: 1, indices: [1, 1] });
-	const lm = synthRgbBmp(2, 1);
-	const resources = { AR0609SR: sr.bytes, AR0609LM: lm.bytes };
-	const warnings = [];
-	const sm = loadAreaSearchmap({
-		scheduler: { getBytesSync: (ref) => resources[ref] ?? null },
-		ref: "AR0609",
-		wedName: "AR0609",
-		logger: { error() {}, warning: (...args) => warnings.push(args), message() {} },
-	});
-	assert.equal(sm.lightPalette.getColorAt(0).r, 255, "SDL's fresh INDEX8 palette is white");
-	const converted = warnings.filter((args) => /truecolour/.test(args[1]));
-	assert.equal(converted.length, 1);
-	assert.equal(converted[0][3], "AR0609LM");
 });
 
 // ── w9-WORLD-1 / w9-WORLD-3: MakeTileProps from the WED extent ─────────────

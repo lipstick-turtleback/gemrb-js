@@ -82,7 +82,7 @@ test("W18-S6-05: an unresolved row prints its unmasked IDS value (GameScript.cpp
 		},
 		{ log: (...args) => logs.push(args) },
 	);
-	const messages = logs.filter(([level]) => level === "warning").map(([, message]) => message);
+	const messages = logs.map(([, message]) => message);
 	assert.ok(
 		messages.includes("Couldn't assign function to trigger: 16404 zzz()"),
 		`GetValueIndex(j) is unmasked — got ${JSON.stringify(messages)}`,

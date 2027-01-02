@@ -545,6 +545,16 @@ export class Font {
 					lines++;
 					lineWidth = 0;
 					spaceWidth = 0;
+					// Port deviation (rule 25; WRAPBREAK-1): a word that moved to the next line, with a line break right
+					// behind it. Upstream counts one of the two, so such a text was measured a line too low.
+					if (ch === "\n" && wordWidth > 0) {
+						width = Math.max(width, wordWidth);
+						wordWidth = 0;
+						charCount = i + 1;
+						if (stop?.h && this.LineHeight * (lines + 1) > stop.h) break;
+						if (metrics?.numLines > 0 && metrics.numLines <= lines) break;
+						lines++;
+					}
 				}
 			}
 		}

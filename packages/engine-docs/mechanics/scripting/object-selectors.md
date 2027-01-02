@@ -41,6 +41,13 @@ Area enumeration uses floor(sqrt(dx² + dy²)), while the IDS scan uses dx² + d
   a name, look for the tile-map object again, then a global PC and global NPC
   by script name. A resolved list later emptied by a rectangle skips the
   name fallback (`Matching.cpp:143–161, 227–259, 281–302, 348–391`).
+- **Animations, sounds and spawn points** of an area are no objects: `AmbientActivate`, `StaticStart`, `SoundActivate` and
+  `SpawnPtActivate` look for the name themselves (`Map.cpp:2531–2539`, `AmbientMgr.cpp:103–132`). Capitals do not count.
+  `AmbientActivate` tries the animations first, then the sounds (`GSUtils.cpp:2162–2184`); a sound is switched alone.
+- **Spaces in a name do not count (port deviation, SPACENAME-1).** A thing loses the spaces of its name when it is loaded
+  (`Scriptable.cpp:86`), but upstream looks for the name as the script writes it (`GameScript.h:129`), so "Container 1",
+  "Bear Cage" and "Winged Chest" are never found. 21 names in scripts and talks of the three Enhanced Editions have
+  spaces. The port takes them out on both sides, in `scriptNameEquals`, and in the names of the `Dead` triggers.
 - An internal first IDS field of `-1` uses the second field as an unsigned
   global ID. A local actor must pass the target flags. With no such actor,
   query the current map's scriptables by ID and exclude the map itself.

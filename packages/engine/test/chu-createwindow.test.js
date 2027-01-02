@@ -198,11 +198,10 @@ test("CHU buttons use exact cycle frames, classic feature flags and text-only pl
 	assert.equal(invalid.getStateImage(), null);
 	assert.equal(textOnly.getStateImage(), null);
 	// r1407: no SBGLOB template is registered in this synthetic context, so the
-	// WindowManager's game window and the CHU window itself ERROR-log the missing
+	// CHU window ERROR-logs the missing
 	// default scrollbar template (ScrollView.cpp:114–118 — upstream's FIXME noise
 	// for windows created before Main.py:44–50 aliases SBGLOB).
 	assert.deepEqual(errors, [
-		["ScrollView", "Unable to add scrollbars: missing default scrollbar template."],
 		["ScrollView", "Unable to add scrollbars: missing default scrollbar template."],
 		[
 			"CHUImporter",
@@ -279,15 +278,12 @@ test("GUI-1: a button frame index past its cycle logs one WARNING and still pain
 			}),
 		warnings,
 	);
-	// One line per control — never one per index — and nothing for the in-range button.
+	// One line per control — never one per index — and nothing for the in-range button, nor for 63: an empty cycle is
+	// how the files make a button that cannot be seen (QUIETLOG-1).
 	assert.deepEqual(warnings, [
 		[
 			"CHUImporter",
 			"GUIINV window 2 control 62: BAM 'INVBUT' cycle 0 has 4 frames; frame index out of range (unpressed 4, pressed 5), so those button states paint nothing",
-		],
-		[
-			"CHUImporter",
-			"GUIINV window 2 control 63: BAM 'INVBUT' cycle 7 has 0 frames; frame index out of range (unpressed 4, pressed 5, selected 2, disabled 3), so those button states paint nothing",
 		],
 	]);
 	// The control is still created (CHUImporter.cpp:44 sets ctrl = btn) and the empty
@@ -523,12 +519,11 @@ test("CHU scrollbars bind the authored cycle and link to text areas in either lo
 		"the scrollbar without its BAM is not a subview",
 	);
 	// GetScrollbar refuses without a BAM and ERROR-logs the ResRef
-	// (CHUImporter.cpp:348). The three ScrollView lines are the same faithful
-	// missing-SBGLOB noise as above (r1407, ScrollView.cpp:114–118): the fresh
-	// WindowManager's game window, the CHU window, and the TextArea's scroll
+	// (CHUImporter.cpp:348). The two ScrollView lines are the same faithful
+	// missing-SBGLOB noise as above (r1407, ScrollView.cpp:114–118): the
+	// CHU window, and the TextArea's scroll
 	// view — this call passes no scrollbarTemplate.
 	assert.deepEqual(errors, [
-		["ScrollView", "Unable to add scrollbars: missing default scrollbar template."],
 		["ScrollView", "Unable to add scrollbars: missing default scrollbar template."],
 		["ScrollView", "Unable to add scrollbars: missing default scrollbar template."],
 		["CHUImporter", "Unable to create scrollbar, no BAM: SCROLL"],

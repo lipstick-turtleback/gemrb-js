@@ -71,3 +71,18 @@ test("r1611 FindContentForChar: span holding idx + char count at its start (Text
 		"past the end → total length, end index",
 	);
 });
+
+test("the cursor of a wrapped line stands behind its own characters (WRAPCURSOR-1, TextContainer.cpp:766)", () => {
+	const tc = mk([]);
+	const span = new TextSpan("a long first line and the second");
+	span.layoutFont = () => ({ stringSizeWidth: (text) => text.length });
+	tc.editable = () => true;
+	tc.focused = true;
+	tc.printPos = 0;
+	tc.cursorPos = 27;
+	tc.textCursorSprite = () => null;
+	// the second line begins with character 22
+	tc.findCursorRegion = () => ({ beginCharIdx: 22, region: new Region(0, 10, 100, 10) });
+	tc.drawContents({ content: span, regions: [] }, { x: 0, y: 0 }, null);
+	assert.equal(tc.cursorPoint.x, 5, "behind the five characters written there");
+});

@@ -93,6 +93,20 @@ test("WP28-1: windowPack reads the facade, and the EE fallback matches the shipp
 	assert.equal(windowPack(packFacade({ wideScreen: true, gameType: "pst" })), "GUIWORLD");
 });
 
+test("HUDENDS-1: Icewind Dale II takes the panel without ornaments at its ends, on every screen", () => {
+	const both = ["GUIW", "GUIW08", "GUIW10"];
+	const pack = (options) => windowPack(packFacade({ gameType: "iwd2", packs: both, ...options }));
+	assert.equal(pack({}), "GUIW08");
+	assert.equal(pack({ width: 1366 }), "GUIW08");
+	assert.equal(pack({ width: 2560, height: 1440 }), "GUIW08");
+	assert.equal(pack({ width: 800, height: 600 }), "GUIW08");
+	// The wide pack serves an install without the narrow one, and the widescreen mod keeps its own.
+	assert.equal(pack({ packs: ["GUIW", "GUIW10"] }), "GUIW10");
+	assert.equal(pack({ wideScreen: true }), "GUIW10");
+	// Another classic game keeps upstream's choice.
+	assert.equal(pack({ gameType: "bg2" }), "GUIW10");
+});
+
 test("WP28-2: PST:EE asks for a pack it ships (GUIWORLD), never an absent GUIW10", () => {
 	// Port deviation (owner directive 2026-12-12, rule 25): upstream's last EE branch returns
 	// "GUIW10" unconditionally (GUICommon.py:58–59) although PST:EE ships only GUIWORLD and GUIW08.

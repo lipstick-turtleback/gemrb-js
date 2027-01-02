@@ -214,7 +214,6 @@
 		}
 	],
 	"log": [
-		"warning: [other:RLE] DecodeRLEData: RLE stream ended early (13x13)",
 		"warning: [resource:INIImporter] Skipping empty section in 'AR2100', entry: 'locals'",
 		"warning: [gui:GUI] CloseWindow refused: window 1 is not open"
 	]

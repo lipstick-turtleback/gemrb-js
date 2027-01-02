@@ -12,6 +12,7 @@ import {
 	cast,
 	click,
 	clicks,
+	DUAL_CLASS,
 	explore,
 	key,
 	look,
@@ -64,6 +65,22 @@ const HUMAN2 = [...SHOWN, click("RACE"), click("HALF-ELF"), click(8, 0), play(40
 const FIGHTER = [...HUMAN2, click("CLASS"), click("FIGHTER"), click(22, 7), play(400)];
 /** Of the lawful good sort, taken on the alignment page and done with. */
 const LAWFUL = [...FIGHTER, click("ALIGNMENT"), click("LAWFUL GOOD"), click(3, 0), play(400)];
+
+/** From the race to the page where a class spends its points. */
+const skillsOf = (name) => [
+	...HUMAN2,
+	...clicks("CLASS", name),
+	click(22, 7),
+	play(400),
+	...clicks("ALIGNMENT", "TRUE NEUTRAL"),
+	click(3, 0),
+	play(400),
+	...clicks("ABILITIES", "DONE"),
+	play(400),
+	click("SKILLS"),
+	play(400),
+	...settle(),
+];
 
 /** A scene of this game, and nothing else of it: the id keeps the `iwdee-` prefix the pictures are named with. */
 const one = (id, title, save, steps, more) =>
@@ -176,6 +193,8 @@ const WINDOWS = [
 		play(400),
 		...settle(),
 	]),
+	one("create-proficiencies", "The weapons of a fighter", null, skillsOf("FIGHTER")),
+	one("create-skills", "The skills of a thief", null, skillsOf("THIEF")),
 
 	smithy("item", "What an item is", "GUIINV 5", key("i"), play(300), { right: { win: 2, id: 11 } }),
 	// a story with a name over it, lists with details, rows of numbers, and more of them than the page holds (DESCTEXT-1)
@@ -238,6 +257,13 @@ const WINDOWS = [
 		key("r"),
 		play(200),
 		click("LEVEL UP"),
+		...settle(),
+	]),
+	one("dual-class-proficiencies", "The weapons of the second class", "iwdee-level-up", [
+		...DUAL_CLASS,
+		...clicks("CLASS", "FIGHTER", "DONE"),
+		play(200),
+		click(5, 4),
 		...settle(),
 	]),
 
@@ -323,7 +349,7 @@ const PLACES = [
 	place("kuldahar", "Kuldahar under the great tree", "iwdee-kuldahar", ...arrive),
 	// The chapter's own screen, the way the game meets a player who comes into Kuldahar:
 	// `chptxt1.2da`'s caption and narration over the area (CHAPTERBODY-1).
-	place("chapter-one", "Chapter One, over Kuldahar", "iwdee-kuldahar"),
+	place("chapter-one", "Chapter One, over Kuldahar", "iwdee-kuldahar", play(45_000)), // its text rolls in
 	// The chapter hubs the campaign walks through, in the order it walks them. Three of the five
 	// open with an area-scripted encounter — the hermit after the avalanche, a verbeeg on the temple
 	// road, the Neo-Orogs at Dorn's Deep — so their pictures are those moments, named as such; the

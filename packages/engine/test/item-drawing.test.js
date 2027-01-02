@@ -5,6 +5,7 @@ import test from "node:test";
 import { Region } from "@gemrb-js/formats/core/Region.js";
 import { profileFor } from "@gemrb-js/game-profiles";
 import { Button, ButtonFlags } from "../src/core/GUI/Button.js";
+import { TextArea } from "../src/core/GUI/TextArea.js";
 import { centerDrawing } from "../src/GUIScripts/ChuMeasures.js";
 
 /** A picture of 100 × 100 that is painted only inside the box [x, y, w, h]. */
@@ -43,6 +44,16 @@ test("a drawing stands in the middle of its place, whatever its margins and hots
 	}
 });
 
+test("ARTTWICE-1: a page filled twice has its drawing where it was", () => {
+	const button = new Button(new Region(66, 200, 280, 336));
+	button.pictureList = [picture([60, 70, 20, 30], 0)];
+	centerDrawing(button);
+	const first = { ...button.frame };
+	centerDrawing(button);
+	assert.deepEqual({ ...button.frame }, first);
+	assert.notEqual(first.x, 66);
+});
+
 test("an item without a drawing leaves the control alone", () => {
 	const button = new Button(new Region(1, 2, 3, 4));
 	button.pictureList = [picture([0, 0, 0, 0], 0)];
@@ -50,8 +61,8 @@ test("an item without a drawing leaves the control alone", () => {
 	assert.deepEqual([button.frame.x, button.frame.y], [1, 2]);
 });
 
-test("no Enhanced Edition starts a text with a painted letter", () => {
+test("no game starts a text with a painted letter, and the Enhanced Editions centre the drawing", () => {
+	assert.equal(new TextArea(new Region(0, 0, 9, 9)).capital, false);
 	for (const game of ["bgee", "bg2ee", "iwdee"])
-		for (const id of ["PLAINSTART-1", "ITEMART-1"])
-			assert.ok(profileFor(game).corrections.has(id), `${game} ${id}`);
+		assert.ok(profileFor(game).corrections.has("ITEMART-1"), game);
 });

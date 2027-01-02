@@ -375,6 +375,31 @@ test("CRI-1: a stored negative critical bonus leaves ordinary hits in both rules
 	}
 });
 
+test("CRITCONFIRM-1: a threat of Icewind Dale II is confirmed by a second roll against the armor", () => {
+	const swing = (game, first, second, { immune = false, defense = 20 } = {}) => {
+		const { ctx, target, used } = attackCtx({});
+		ctx.third = true;
+		ctx.services.gameType = game;
+		ctx.weaponInfo[0].critrange = 19;
+		target.getDefense = () => defense;
+		target.getStat = (stat) => (immune && stat === IE.IE_SPECFLAGS ? IE.SPECF_CRITIMMUNITY : 0);
+		const d20 = [first, second];
+		ctx.luckyRoll = (_min, size) => (size === 20 ? d20.shift() : 1);
+		ctx.modifyWeaponDamage = (_weapon, _target, damage, critical) => ({ damage, critical });
+		Actor.prototype.performAttack.call(ctx, 1);
+		return used.length ? (used[0].uiFlags & UI_CRITICAL ? "critical" : "hit") : "miss";
+	};
+	// +10 to hit
+	assert.equal(swing("iwd2", 19, 12), "critical", "a threat that hits twice");
+	assert.equal(swing("iwd2", 19, 9), "hit", "the second roll misses");
+	assert.equal(swing("iwd2", 12, 20), "hit", "no threat, whatever comes next");
+	assert.equal(swing("iwd2", 5, 20), "miss", "a miss stays a miss");
+	assert.equal(swing("iwd2", 19, 20, { immune: true }), "hit", "bones and oozes");
+	assert.equal(swing("iwd2", 10, 1), "hit", "the armor class itself is enough (TIEHITS-2)");
+	assert.equal(swing("iwd2", 20, 2, { defense: 60 }), "hit", "a 20 always hits");
+	assert.equal(swing("other", 5, 20), "critical"); // Actor.cpp:7572–7582, where no profile corrects it
+});
+
 test("CRI-2: a negative fumble modifier lets a natural one hit an immobile target (Actor.cpp:7606–7613,7644–7650)", () => {
 	const { ctx, target, used, displayed } = attackCtx({
 		modifyResult: { damage: 4, critical: false },
@@ -465,4 +490,21 @@ test("Unusable: MinLevel and ability requirements return CantUseItem (Actor.cpp:
 		"checkAbilities off skips the stat checks (cpp:10294)",
 	);
 	CFGCache.checkAbilities = true;
+});
+
+test("HARMLESS-1: a weapon without dice and bonus does no damage, whatever the bearer adds", () => {
+	for (const [dice, sides, bonus, launcher, expected] of [
+		[0, 2, 0, 0, 0], // the practice swords of the tutorial: 0d2
+		[0, 0, 0, 0, 0],
+		[0, 0, 0, 2, 12], // the bow has a bonus of its own
+		[0, 0, 1, 0, 12],
+		[1, 6, 0, 0, 12],
+	]) {
+		const { ctx, used } = attackCtx({ modifyResult: { damage: 12, critical: true } });
+		const [weapon] = ctx.weaponInfo;
+		Object.assign(weapon.extHeader, { DiceThrown: dice, DiceSides: sides, DamageBonus: bonus });
+		weapon.launcherDmgBonus = launcher;
+		Actor.prototype.performAttack.call(ctx, 1);
+		assert.equal(used[0].damage, expected, `${dice}d${sides}+${bonus}, launcher ${launcher}`);
+	}
 });

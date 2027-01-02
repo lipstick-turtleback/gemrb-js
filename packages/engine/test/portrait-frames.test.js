@@ -129,7 +129,7 @@ test("SpriteCover keeps what is clear and mixes no colour from it", () => {
 			assert.deepEqual([pixels[i] >> 2, pixels[i + 1], pixels[i + 2]], [50, 0, 9], `at ${i / 4}`);
 });
 
-test("a page title begins with a capital (TITLECASE-1)", () => {
+test("a page title begins with a capital (HEADCASE-1)", () => {
 	assert.equal(labelCase("dual-class"), "Dual-Class");
 	assert.equal(labelCase(""), "");
 });

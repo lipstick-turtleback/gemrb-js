@@ -7,6 +7,7 @@ import {
 	EE_EXTRA_FONTS,
 	EE_FACE_SIZES,
 	EE_LABEL_FONTS,
+	EE_PAGE_FONT,
 	EE_SLIDER_ENDS,
 	EE_TABLE_ALIASES,
 	HEADING_SHIFTS,
@@ -98,6 +99,7 @@ const texts = Object.freeze({
 	34881: 24412,
 	37452: 24375,
 	44002: 24374,
+	44200: 24353,
 	45202: 24584,
 	45228: 24585,
 	45485: 24578,
@@ -443,12 +445,12 @@ export const bgee = Object.freeze({
 	extraFonts: EE_EXTRA_FONTS,
 	faceSizes: EE_FACE_SIZES,
 	plainFonts: EE_LABEL_FONTS,
+	pageFont: EE_PAGE_FONT,
 	postDialogue: true,
 	deathMovie: "death",
 	dayParts: { day: 24572, night: 24573, morning: 24574, afternoon: 24575, evening: 24576 },
 	corrections: new Set([
-		// CGTITLE-1: here the other titles of the creation are not in capitals.
-		...EE_CORRECTIONS.filter((id) => id !== "CGTITLE-1"),
+		...EE_CORRECTIONS,
 		"BG2PAGES-1",
 		"FIRSTHP-1",
 		"IMPORT-SPARE-1",
@@ -500,7 +502,6 @@ export const bgee = Object.freeze({
 	levelUpShift: { names: -17, buttons: -28, bar: -23 },
 	skillRoom: { covers: [{ to: [861, 257, 13, 210], from: [882, 257], rows: 210 }] }, // a post before the buttons
 	optionsSprite: ["STARTMBT", 6], // the plate of Return
-	smallCapitals: true,
 	prologue: 16202,
 	bookStrip: { left: 80, width: 710, row: 648 },
 	portraits,

@@ -39,6 +39,10 @@ function control(id) {
 		focused: false,
 		actions: new Map(),
 		value: "",
+		// a field has setFocus and no focus(), as the real control (NAMEFOCUS-1)
+		setFocus() {
+			this.focused = true;
+		},
 		queryText() {
 			return this.value;
 		},
@@ -55,9 +59,6 @@ function control(id) {
 		},
 		setAction(kind, fn) {
 			this.actions.set(kind, fn);
-		},
-		focus() {
-			this.focused = true;
 		},
 	};
 }

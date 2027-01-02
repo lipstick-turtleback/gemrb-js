@@ -8,6 +8,9 @@ nothing else, so the bare `npm run areas:census` in this file's earlier revision
 at all (the PLANPROBE-1 family). Re-run it after a
 data change or when adding a zone; correct this table, not a chat message.
 
+To see every area of a game with its scripts running, `npm run areas:tour -- "<game folder>"` writes a picture of each and
+a report of what its log says; name areas after the folder to visit only those. With `--talk` the party also talks to everybody it meets. It needs about 1 GB and an hour a game.
+
 For a check that also needs a certain party, items or story state, start from a
 [debug save](debug-saves.md).
 

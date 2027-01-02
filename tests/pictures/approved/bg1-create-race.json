@@ -178,12 +178,6 @@
 		"warning: [resource:ResourceManager] Couldn't find PRO 'TRAPBOOM'.",
 		"warning: [resource:ResourceManager] Couldn't find PRO 'SPENBLD'.",
 		"warning: [resource:ResourceManager] Couldn't find PRO '_UNUSED_'.",
-		"warning: [resource:CHUImporter] START window 7 control 2: BAM 'STARTMBT' cycle 6 has 2 frames; frame index out of range (selected 2, disabled 3), so those button states paint nothing",
-		"warning: [resource:CHUImporter] START window 7 control 3: BAM 'STARTMBT' cycle 6 has 2 frames; frame index out of range (selected 2, disabled 3), so those button states paint nothing",
-		"warning: [resource:CHUImporter] START window 7 control 4: BAM 'STARTMBT' cycle 6 has 2 frames; frame index out of range (selected 2, disabled 3), so those button states paint nothing",
-		"warning: [resource:CHUImporter] START window 7 control 6: BAM 'STARTMBT' cycle 6 has 2 frames; frame index out of range (selected 2, disabled 3), so those button states paint nothing",
-		"error: [resource:CHUImporter] Cannot Load Button Images, skipping control: START window 7 control 9 names BAM 'GUICRTL'",
-		"warning: [resource:ResourceManager] Couldn't find MOS 'FALDORNL'.",
-		"warning: [resource:ResourceManager] Couldn't find MOS 'FALDORNM'."
+		"error: [resource:CHUImporter] Cannot Load Button Images, skipping control: START window 7 control 9 names BAM 'GUICRTL'"
 	]
 }

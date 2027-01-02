@@ -2247,6 +2247,25 @@ export class GameControl extends View {
 		return true;
 	}
 
+	/**
+	 * The click of a script (ClickLButtonObject and its family) on a place of the map. Port deviation (SCRIPTCLICK-1):
+	 * ClickCore hands the place on the map over as one on the screen (GSUtils.cpp:285–287), so the click landed elsewhere.
+	 * The tutorial of Baldur's Gate selects who speaks with it. Afterwards the real pointer counts again.
+	 */
+	clickMap({ Pos, Button, repeats }) {
+		const scale = this.getScalePercent();
+		const at = new Point(Pos.x - this.viewport.origin.x, Pos.y - this.viewport.origin.y);
+		const { x, y } =
+			scale === 100
+				? this.convertPointToScreen(at)
+				: new Point(Math.ceil((at.x * 100) / scale), Math.ceil((at.y * 100) / scale));
+		const pointer = this.screenMousePos;
+		const me = { x, y, button: Button, buttonStates: 0, repeats, deltaX: 0, deltaY: 0 };
+		this.onMouseDown(me, 0);
+		this.onMouseUp(me, 0);
+		this.onMouseOver(pointer);
+	}
+
 	/** OnMouseUp (GameControl.cpp:2266–2383). */
 	onMouseUp(point, eventOrMod) {
 		const { me, mod } = this.#mouseArgs(point, eventOrMod);
@@ -2872,7 +2891,8 @@ export class GameControl extends View {
 				else if (hp > Math.trunc(maxhp / 2)) strIdx = HCStrings.Injured2;
 				else if (hp > Math.trunc(maxhp / 3)) strIdx = HCStrings.Injured3;
 				const strref = displaymsg.getStringReference(strIdx);
-				tip += `\n${interfaceGetString(strref, 0) ?? ""}`;
+				// Port addition (TIPBREAK-1): "Barely injured" of IWD2 ends with an empty line
+				tip += `\n${(interfaceGetString(strref, 0) ?? "").trimEnd()}`;
 			}
 		}
 		return tip ?? "";
@@ -3062,6 +3082,12 @@ export class GameControl extends View {
 		const area = this.currentArea();
 		if (!area) {
 			this.lastCursor = IE_CURSOR.IE_CURSOR_BLOCKED;
+			return;
+		}
+		// Port deviation (rule 25; TALKHOVER-1): nothing on the map can be used during a talk, so nothing there lights up.
+		// Upstream still colours the doors, chests and ways out under the pointer.
+		if (this.inDialog()) {
+			this.lastCursor = IE_CURSOR.IE_CURSOR_NORMAL;
 			return;
 		}
 		const gameMousePos = this.gameMousePos();

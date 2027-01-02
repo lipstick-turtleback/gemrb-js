@@ -168,9 +168,5 @@
 			}
 		}
 	],
-	"log": [
-		"warning: [resource:ResourceManager] Couldn't find MOS 'SKIEL'.",
-		"warning: [resource:ResourceManager] Couldn't find MOS 'SKIEM'.",
-		"warning: [other:CommonWindow] AddScrollbarProxy: window 6 has no control 99 sibling; attaching in front"
-	]
+	"log": []
 }

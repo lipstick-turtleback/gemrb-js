@@ -192,7 +192,7 @@ port is needed for BG2 (the whole armor/shield weight-class feat machinery is
 ### The 3e branch is a different formula, not a different constant
 
 On a 3e game (`this.third`, IWD2) `TryToHide` replaces step 7 outright
-(`Actor.cpp:11223–11230`, port `Actor.js:10562–10572`, pinned by
+(`Actor.cpp:11223–11230`, port `Actor.js:10695–10705`, pinned by
 `packages/engine/test/r1564-actor-trytohide.test.js`):
 
 ```
@@ -208,7 +208,7 @@ cell costs a percentage of the skill rather than a flat slice. The result gains
 **`+ 10`** — the port's `(skill - lightPenalty + 10) >>> 0`. And every term is
 `ieDword`, so `lightness * hideMod * skill` wraps as unsigned before the `/ 10000`
 removes it; the port reproduces the wrap with `Math.imul(...) >>> 0` and cites it
-(`Actor.js:10569`). Nothing here is shared with the BG2 arm — `light_diff` is not
+(`Actor.js:10702`). Nothing here is shared with the BG2 arm — `light_diff` is not
 computed, `ref_lightness` (43) is not used, and the `roll` increment means the
 critical-failure test at step 3 no longer bisects the same window. `crelight` is
 loaded non-silently (`:11167–11168`), so a 3e game without the table asserts
@@ -253,11 +253,11 @@ IE_TURNUNDEADLEVEL (:3703–3710).
 The death/panic modifiers are miscrule.2da TURN_DEATH_LVL_MOD=7 /
 TURN_PANIC_LVL_MOD=3 (unhardcoded/shared). Panic reuses fx_set_panic_state
 (op 24, declared `FXOpcodes.cpp:71`, registered as `State:Panic` at `:737`; port
-`fxSetPanic`, `handlers.js:3464`, registered at `handlers.js:6403`). ControlCreature (op 241, effects.ids 0xf1)
+`fxSetPanic`, `handlers.js:3490`, registered at `handlers.js:6440`). ControlCreature (op 241, effects.ids 0xf1)
 maps to the same fx_set_charmed_state handler as op 5: `ControlCreature` is
 registered at `FXOpcodes.cpp:476` with the comment "same as charm" and
 `State:Charmed` at `:720` — the port registers both on `fxSetCharmed`
-(`handlers.js:6266–6267`). The engine's `Actor.turn` uses the real `canSee` and `getPaladinLevel`;
+(`handlers.js:6303–6304`). The engine's `Actor.turn` uses the real `canSee` and `getPaladinLevel`;
 `actor-verify.test.js` pins its gates.
 
 [The turn test](../../test/characters/modal-states.turn.test.js) drives

@@ -20,6 +20,7 @@
 // services.loadSoundResource. Silent upstream returns are logged ONCE per kind
 // (rule 12 port additions, r1626 EA-D2) — per-frame steady-state paths must not spam.
 
+import { scriptNameEquals } from "@gemrb-js/formats/core/ie_types.js";
 import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { RAND } from "@gemrb-js/formats/core/RNG.js";
@@ -289,14 +290,17 @@ export class AmbientMgr {
 		this.activate(); // :100
 	}
 
+	/** The first ambient of this name; capitals do not count (ieVariable), nor do spaces (SPACENAME-1). */
+	#named(name) {
+		const ambient = this.ambients.find((candidate) => scriptNameEquals(candidate.getName(), name));
+		// Port addition (rule 12): upstream says nothing.
+		if (!ambient) Log(LogLevel.MESSAGE, "AmbientMgr", 'no ambient is named "{}"', name);
+		return ambient ?? null;
+	}
+
 	/** Activate(name) — hard play (:103–113). */
 	activateName(name) {
-		for (const ambient of this.ambients) {
-			if (ambient.getName() === name) {
-				ambient.setActive(); // :108
-				break; // :109
-			}
-		}
+		this.#named(name)?.setActive(); // :108
 	}
 
 	/** Activate() (:115–120). */
@@ -306,12 +310,7 @@ export class AmbientMgr {
 
 	/** Deactivate(name) — hard stop (:122–132). */
 	deactivateName(name) {
-		for (const ambient of this.ambients) {
-			if (ambient.getName() === name) {
-				ambient.setInactive(); // :127
-				break; // :128
-			}
-		}
+		this.#named(name)?.setInactive(); // :127
 	}
 
 	/** Deactivate() (:134–139). */
@@ -322,10 +321,8 @@ export class AmbientMgr {
 
 	/** IsActive(name) (:141–150). */
 	isActive(name) {
-		for (const ambient of this.ambients) {
-			if (ambient.getName() === name) return (ambient.getFlags() & IE_AMBI_ENABLED) !== 0; // :146
-		}
-		return false; // :149
+		const ambient = this.#named(name);
+		return ambient ? (ambient.getFlags() & IE_AMBI_ENABLED) !== 0 : false; // :146, :149
 	}
 
 	/** HardStop (:152–157). */

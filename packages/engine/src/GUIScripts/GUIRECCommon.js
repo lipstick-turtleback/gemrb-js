@@ -569,7 +569,7 @@ export function openSoundWindow(svc) {
 		const ref = sample();
 		if (ref === null) return;
 		// :201 — `GemRB.PlaySound (VoiceSet + SoundSeq[SoundIndex], "CHARACT" + str(pc - 1),
-		// 0, 0, SND_SPEECH)`; `pc.InParty - 1` is upstream's `pc - 1` (Actor.js:1629).
+		// 0, 0, SND_SPEECH)`; `pc.InParty - 1` is upstream's `pc - 1` (Actor.js:1699).
 		playSound(svc, ref, `CHARACT${pc.InParty - 1}`, 0, 0, SND_SPEECH);
 	});
 
@@ -617,10 +617,10 @@ export function openScriptWindow(svc) {
 			options.set(key, { filename: script, text: `${svc.getString(17167)}\n` });
 			continue;
 		}
-		const title = svc.getString(scriptsTable.queryFieldAsStrRef(row, 0));
+		const title = svc.getString(scriptsTable.queryFieldAsStrRef(row, 0)).trim(); // some bring empty lines of their own
 		if (!title) continue;
 		const desc = svc.getString(scriptsTable.queryFieldAsStrRef(row, 1)).trimEnd();
-		options.set(key, { filename: script, text: `${title}${desc ? ` ${desc}` : ""}\n\n` });
+		options.set(key, { filename: script, text: `${title}${desc ? ` ${desc}` : ""}\n` });
 	}
 	const optionList = [...options.values()];
 	scriptArea.setSelectOptions(

@@ -118,3 +118,32 @@ test("r1392 attackCore: no weapon logs 'Weapon unusable' (GSUtils.cpp:1594)", ()
 		`got: ${JSON.stringify(lines)}`,
 	);
 });
+
+test("ATTACKLOG-1: who cannot reach the target names it once, not with every try", () => {
+	const a = mkActor("CAT");
+	a.getWeapon = () => ({});
+	a.getWeaponRange = () => 2;
+	a.playWarCry = () => {};
+	a.releaseCurrentAction = () => {};
+	a.moveNearerTo = () => {};
+	const fenced = (x) => {
+		const t = mkActor("HERO");
+		t.InternalFlags |= IF.ACTIVE | IF.VISIBLE;
+		t.Pos.x = x;
+		return t;
+	};
+	const [first, second] = [fenced(900), fenced(1200)];
+	first.globalID = 11;
+	second.globalID = 12;
+	const named = [];
+	const runtime = {
+		...rt(),
+		displaymsg: { displayConstantStringAction: (_id, _color, _who, t) => named.push(t) },
+	};
+	for (const target of [first, first, first, second, second, first])
+		attackCore(a, target, 0, runtime);
+	assert.deepEqual(
+		named.map((t) => t.Pos.x),
+		[900, 1200, 900],
+	);
+});

@@ -62,13 +62,16 @@ law**, including the searchmap conversion and the pin that an actor at (100, 100
   palette, so an area's light can be coloured (BG2's night lightmaps are blue). A missing
   `propImage` (an `OwningTileProps` copy without its source) returns `Color()`, i.e. black with
   zero alpha, not white (`TileProps.cpp:117–119`; the comment above it is `:115–116`).
+- **A map without a palette keeps its colours (TRUELIGHT-1).** Of BG1:EE's maps 41 are truecolour, among them the night of
+  every district of Baldur's Gate, and six of BG2:EE's. `LoadImageAs8bit` (`AREImporter.cpp:139–154`) turns such a picture
+  white all over, so figures shine in the dark, and levels the three truecolour `HT` maps. The port reduces it to 256 colours.
 
 The ARE importer refuses a tileset whose lightmap is missing — `LM` for the day load, `LN` for
 the night one (`AREImporter.cpp:187–196`): `MakeTileProps` throws `No lightmap available.` and
 the loader catches it into a null map, so "no lightmap" is a load error, not a black area.
 
 **Port deviation, recorded.** A map with no tile grid _at all_ — a harness map, which upstream
-never has — falls back to white at full alpha in `Map.getLighting` (`Map.js:799–804`), i.e. "no
+never has — falls back to white at full alpha in `Map.getLighting` (`Map.js:809–814`), i.e. "no
 tint", where upstream's nearest equivalent (a `TileProps` without its source image) is black.
 The fallback is deliberate (a harness map must not render every actor black) and is pinned
 alongside the black case.
@@ -103,7 +106,7 @@ return           ( c.r        *114 +  c.g        *587 +  c.b        *299) / 2550
 - The tint is subtracted **before** weighting, so the result is "how bright will this look after
   the night tint", not "how bright is the asset".
 - The return type is `unsigned int`; with a strong tint a cell can go negative, and C++ then
-  wraps. The port reproduces the wrap (`Map.js:808–818`, `Math.trunc(...) >>> 0`), because a
+  wraps. The port reproduces the wrap (`Map.js:818–828`, `Math.trunc(...) >>> 0`), because a
   caller comparing `lightness` against a threshold would otherwise see a different game.
 - **The comment promises interpolation that does not happen.** `Map.cpp:3428` says "since the
   lightmap is much smaller than the area, we need to interpolate", but the body samples one
@@ -141,7 +144,7 @@ The tints are file-scope constants (`Game.cpp:2277–2279`):
    _When_ the swap fires on a clock jump is [clocks.md](../runtime/clocks.md)'s law.
 3. Otherwise no tint.
 
-The phase table, hours 0–23 (`:2207–2213`), in the order the code tests them:
+The phase table of upstream, hours 0–23 (`Game.cpp:2292–2297`), in the order the code tests them:
 
 | Hours        | Phase     | Tint        |
 | ------------ | --------- | ----------- |
@@ -149,11 +152,25 @@ The phase table, hours 0–23 (`:2207–2213`), in the order the code tests them
 | 2, 3, 21, 22 | dusk/dawn | `DuskTint`  |
 | 4 … 20       | day       | **none**    |
 
+**What the port draws** (port deviation, rule 25; DAYLIGHT-1). Upstream's table has full day at four in the morning, and two hours
+of a hard red that fall and go in one frame; snow shows it worst. The original engine fades, and upstream took the colors of its
+rain from there, with the right hours (`Game.cpp:2431–2437`). `Game.getGlobalTint` has the same hours and the original's lights:
+
+| Hours    | Light                                                 |
+| -------- | ----------------------------------------------------- |
+| 6 to 7   | from night to `180 200 255` at half past, then to day |
+| 7 to 21  | day, no tint                                          |
+| 21 to 22 | from day to `255 200 200` at half past, then to night |
+| 22 to 6  | night, upstream's `128 128 224`                       |
+
+The night of the original is `100 100 200`, a darker blue in which figures are hard to see; upstream's stays. The light changes at most 64 times in such an hour, because a new light shades the palettes of all visible pictures anew. Upstream's table
+stays as `Game.getStealthTint`, for the stealth law alone: that subtracts the tint and was made for those numbers.
+
 `Game::IsDay` (`Game.cpp:2325–2333`) answers a _different_ question and must not be confused
 with the tint: it returns true for hours **6…20 inclusive** (dawn is not day), and it is what
 drives the day/night tileset swap (`Game.cpp:704,1502`), the song change (`:1456`) and the
 rest-dream pick (`:1713`). So 4 and 5 o'clock
-are "day" for the tint and "not day" for `IsDay`; that gap is upstream's, not a port artefact.
+are "day" for the stealth tint and "not day" for `IsDay`; that gap is upstream's, not a port artefact.
 The hour itself comes from `core->Time.GetHour(GameTime)` — the clock arithmetic and its census
 are [clocks.md](../runtime/clocks.md).
 
@@ -203,7 +220,7 @@ when `update` is true does it: fade a growing storm out if neither rain nor snow
 `WB_HASWEATHER` is unset — roll the area's weather and start it (`StartRainOrSnow(true, …)`,
 `:2311+`). `StartRainOrSnow` — which returns early when `conditional` and rain or snow is already
 falling (`:2313–2316`) — sets `WeatherBits = w | WB_HASWEATHER` and starts the matching audio
-(`DS_RAIN`/`DS_SNOW`/lightning, port `Game.js:1609–1652`).
+(`DS_RAIN`/`DS_SNOW`/lightning, port `Game.js:1641–1685`).
 
 **A dead branch, recorded.** `GetGlobalTint`'s weather case (`Game.js:1466–1469`) returns `nullptr`
 for rain and falls through to the same `nullptr`; BG1/BG2 rain simply has no tint. There is no
@@ -227,12 +244,12 @@ lightning in 39, snow in 8, fog in 8. The extremes and the instructive cases:
 
 ## 5. The port's mapping
 
-`packages/engine/src/core/Map.js` — `getLighting` (`:799–804`), `getLightLevel` (`:808–818`),
-`getWeather` (`:3077–3087`), `hasWeather` (`:3131–3141`);
+`packages/engine/src/core/Map.js` — `getLighting` (`:809–814`), `getLightLevel` (`:818–828`),
+`getWeather` (`:3108–3118`), `hasWeather` (`:3162–3172`);
 `packages/engine/src/core/Game.js` — the three tint constants (`:87–89`), the weather bits
-(`:61–63,92–93`), `isDay` (`:842–845`), `getGlobalTint` (`:1484–1510`), `applyGlobalTint`
-(`:1744–1757`), `startRainOrSnow` (`:1609–1652`), `drawWeather`
-(`:1987–2002`);
+(`:61–63,100–101`), `isDay` (`:867–870`), `getGlobalTint` (`:1514–1543`), `applyGlobalTint`
+(`:1777–1790`), `startRainOrSnow` (`:1642–1685`), `drawWeather`
+(`:2020–2035`);
 `packages/engine/src/core/TileOverlay.js:58–61` for the tile-pass tint;
 `packages/engine/src/plugins/AREImporter/AREFormat.js:225–231` for the word offsets.
 

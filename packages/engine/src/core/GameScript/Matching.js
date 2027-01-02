@@ -12,6 +12,7 @@
 // dependencies injected by callers until their structural ports land.
 
 import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { scriptNameEquals } from "@gemrb-js/formats/core/ie_types.js";
 import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { GA, IE } from "@gemrb-js/formats/includes/ie_stats.js";
@@ -377,7 +378,7 @@ export class Matching {
 		let filtered;
 		if (object.objectName) {
 			const name = object.objectNameVar ?? object.objectName;
-			if (actor.getScriptName().toLowerCase() !== name.toLowerCase()) return false;
+			if (!scriptNameEquals(actor.getScriptName(), name)) return false;
 			filtered = true;
 		} else {
 			filtered = this.#doObjectIDSCheck(object, actor);

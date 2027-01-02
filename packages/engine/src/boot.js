@@ -351,6 +351,7 @@ import {
 	Actor,
 	applyAvatarTables,
 	applyDamageTable,
+	applyHitSounds,
 	applyMaximumValues,
 	babClassMap,
 	CFGCache,
@@ -1352,14 +1353,15 @@ export function createResourceCache(
 		});
 	}
 
-	function loadMosSprite(ref) {
+	function loadMosSprite(ref, silent = false) {
 		const key = upper(ref);
 		if (isNone(key)) return null;
-		return memo(parsed, `mos:${key}`, "MOS", () => {
+		const load = () => {
 			const bytes = scheduler.getBytesSync(key, extToType("mos"));
 			if (!bytes) return null;
 			return parseMosSync({ name: key, bytes }, { compression, scheduler }).getSprite2D();
-		});
+		};
+		return memo(parsed, `mos:${key}`, "MOS", load, silent);
 	}
 
 	function loadBamFont(ref, background = false) {
@@ -1670,7 +1672,16 @@ export function createResourceCache(
 				true,
 			),
 		peekBamFont: loadBamFont,
-		peekMosSprite: loadMosSprite,
+		// one argument only: the callers pass it on as a plain function
+		peekMosSprite: (ref) => loadMosSprite(ref),
+		/** A picture of any kind, as ImageMgr finds it: a MOS, else a BMP or PNG. Only a name without any of them is news. */
+		peekPicture(ref) {
+			const key = upper(ref);
+			if (isNone(key)) return null;
+			const found = loadMosSprite(key, true) ?? this.peekImageMgr(key)?.getSprite2D() ?? null;
+			if (!found) memo(parsed, `picture:${key}`, "picture", () => null);
+			return found;
+		},
 		peekPlt: (ref) =>
 			memo(
 				parsed,
@@ -1678,6 +1689,12 @@ export function createResourceCache(
 				"PLT",
 				() => {
 					const bytes = scheduler.getBytesSync(ref, extToType("plt"));
+					// Port addition (QUIETLOG-1): the Enhanced Editions keep the same empty picture under every PLT
+					// name, and the figure itself as a BAM. GameData::GetAnySprite goes on to that one.
+					if (bytes && String.fromCharCode(...bytes.subarray(0, 3)) === "BAM") {
+						logger.message("Boot", "{}.PLT holds a BAM, no figure", ref);
+						return null;
+					}
 					return bytes ? parsePlt({ name: ref, bytes }) : null;
 				},
 				true,
@@ -1841,7 +1858,7 @@ export function createGameDataServices(cache, opts = {}) {
 		// silently dropped every VVC sound and `setPalette` copied an empty palette.
 		// core->GetPalette16(idx) is the Palette16; ScriptedAnimation::SetPalette copies
 		// its 12 colour entries (ScriptedAnimation.cpp:365–382), so the seam hands the
-		// colour array (CharAnimations.js:1022 reads the same `.colors`).
+		// colour array (CharAnimations.js:1027 reads the same `.colors`).
 		getPalette16: opts.getPalette16 ?? ((idx) => getPalette16(idx)?.colors ?? []),
 		getDictionary: opts.getDictionary ?? (() => getDictionary()),
 		audio: opts.audio ?? {
@@ -1953,6 +1970,15 @@ export function createCharAnimationsFactory(avatarRows, services = {}) {
  *   hasFeature?: (flag:number)=>boolean, logger?: object }} deps
  */
 /**
+ * The kinds of messages a game begins with, from its settings. Port addition (rule 25; CASTTEXT-1): bit 64, the
+ * casts, is upstream's own, and its options page sets it unasked (GUIOPT.py:366). The settings of IWD2 know it not,
+ * and no cast was told until that page was opened.
+ */
+export function feedbackLevelOf(gameType, level = 0) {
+	return corrects({ gameType }, "CASTTEXT-1") ? level | 64 : level;
+}
+
+/**
  * The vendored `unhardcoded/<gameType>/gemrb.ini` sets boot may read. Upstream never picks a
  * table by name: `LoadGemRBINI` asks for the `gemrb` resref (`Interface.cpp:1500`) and the
  * resource manager answers with the mounted `unhardcoded/<GameType>` set (`:388–402`), so the
@@ -1982,6 +2008,24 @@ export function createAnimationRateLookup(gameType, scheduler) {
 			Log(LogLevel.WARNING, "Boot", "Invalid move_scale {} in {}.ini", raw, ref);
 		return rememberBounded(rates, id, rate, 256);
 	};
+}
+
+/**
+ * The options file in the folder of the game (`icewind2.ini`), which GemRB reads until the player has one of their own
+ * (Interface.cpp:432–444). Only the older games keep it there.
+ * @returns {string | null} null without one
+ */
+function readGameIniText(name) {
+	const stream = name ? FileStream.openFile(name) : null;
+	if (!stream) return null;
+	try {
+		const bytes = stream.read(stream.size);
+		if (!(bytes instanceof Uint8Array)) return null;
+		Log(LogLevel.MESSAGE, "Core", "Loading original game options from {}", name);
+		return new TextDecoder("windows-1252").decode(bytes);
+	} finally {
+		stream.close();
+	}
 }
 
 /**
@@ -2823,6 +2867,7 @@ export async function bootEngine({
 		return guiCreateMovement(guiScript, area, entrance, direction);
 	}
 	const fxctx = {
+		gameType, // for the corrections of this game
 		hasFeature: hf,
 		roll: interfaceRoll, // core->Roll(dice,sides,add) — NOT uniform RAND
 		resolveEffect: (ref) => registry.resolveEffect(ref),
@@ -3094,6 +3139,7 @@ export async function bootEngine({
 
 	// --- projectile services (clock/spell/audio/raster seams; rule 5) ---
 	const projectileServices = {
+		gameType, // for what this game\'s areas may strike (STRIKELIMIT-1)
 		...fxServices,
 		time: timeStruct,
 		getMilliseconds,
@@ -3126,7 +3172,7 @@ export async function bootEngine({
 		// AddTrail's gamedata->GetVEFObject (Projectile.cpp:652)
 		getVEFObject: (ref, doublehint) => gameData.getVEFObject(ref, doublehint),
 		// (Projectile.cpp:1554's RandomFlip is the RNG global, imported directly by
-		// core/Projectile.js:2262 — it needs no seam here.)
+		// core/Projectile.js:2295 — it needs no seam here.)
 	};
 
 	// --- ProjectileServer (ProjectileServer.cpp ctor) over the cached IDS/PRO ---
@@ -3353,13 +3399,14 @@ export async function bootEngine({
 		else tokenDictionary.set(key, String(value));
 	};
 	const actorServices = {
+		gameType, // for the corrections of this game
 		onDebugEvent: emitDebugEvent,
 		log: (level, message) =>
 			logTo(logger, parseLogLevel(level, LOG_LEVEL.MESSAGE), "Actor", message),
 		hasFeature: hf,
 		// core->config.UseAsLibrary (InterfaceConfig.js:177) is a bool every reader tests
 		// as a value: Inventory's SanitizeCharges early return (Interface.cpp:3264),
-		// readItem's IWD gold roll (:3248), Actor's party regrouping (Actor.js:11312),
+		// readItem's IWD gold roll (:3248), Actor's party regrouping (Actor.js:11445),
 		// Scriptable's "None" script slot (r2060, one-law sweep).
 		useAsLibrary: Boolean(config.UseAsLibrary),
 		// Actor.cpp:284 — projectileImmunity.resize(GetHighestProjectileNumber())
@@ -3477,8 +3524,8 @@ export async function bootEngine({
 			makeQueue: () => new EffectQueue(fxServices),
 			applyEffectQueue: applyEffectQueueCore,
 			// `EffectQueue::OverrideTarget` (`Item.cpp:79–82` → `EffectQueue.cpp:2335–2342`) reads the
-			// process-wide opcode table, so every caller has it. The equipping (`Inventory.js:1428`)
-			// and spell (`Scriptable.js:1373`) paths already pass the seam; the item path did not,
+			// process-wide opcode table, so every caller has it. The equipping (`Inventory.js:1434`)
+			// and spell (`Scriptable.js:1375`) paths already pass the seam; the item path did not,
 			// which left an `EFFECT_PRESET_TARGET` effect on the user instead of the target
 			// (round-52 USE52-3).
 			opcodeFlags: (op) => registry.getOpcodeFlags(op),
@@ -3846,6 +3893,11 @@ export async function bootEngine({
 			removeAmbients: warnNoAudio,
 			updateVolume: warnNoAudio,
 			tick: () => {},
+			activate: () => {},
+			deactivate: () => {},
+			activateName: () => {},
+			deactivateName: () => {},
+			isActive: () => false,
 		});
 	}
 	// core->ResolveRandomItem for Inventory's CreateItemCore calls (AddSlotItemRes, gold drops)
@@ -3906,6 +3958,12 @@ export async function bootEngine({
 		// so a control of the other class resolves to null. DisplayString's routing
 		// (DisplayMessage.cpp:207–231) needs both.
 		getMessageLabel: () => asControl("MsgSys", 1, Label),
+		getItemName: ({ ItemResRef, Flags }) => {
+			const known = Flags & IE_INV_ITEM.IDENTIFIED;
+			const itm = gameData.getItem(ItemResRef, true);
+			const name = itm && getString(known ? itm.ItemNameIdentified : itm.ItemName);
+			return name || (itm ? getString(itm.ItemNameIdentified) : ItemResRef) || "";
+		},
 		getMessageTextArea: (which = 0) => asControl("MsgSys", which, TextArea),
 		// DisplayMarkupString (DisplayMessage.cpp:139–144) appends into the MsgSys
 		// TextArea (Interface::GetMessageTextArea, Interface.cpp:3034–3036); only when
@@ -4112,6 +4170,11 @@ export async function bootEngine({
 	// damage.2da MAIN/SPARKS/GRADIENT/BLEND → the damage animation statics (Actor.cpp:1788–1806), and the
 	// table of the Enhanced Edition (DMGTYPES-1)
 	applyDamageTable(gameData.loadTable("damage"), gameData.loadTable("dmgtypes", true));
+	applyHitSounds(
+		gameData.loadTable("dmgtypes", true),
+		gameProfile({ gameType }).hitSounds,
+		(sound) => MUSIC_SOUND_EXTS.some((ext) => gameData.exists(sound, extToType(ext), true)),
+	);
 	// InitActorTables clamp mutation (Actor.cpp:1775–1784): ability max from the
 	// MaximumAbility config, AC cap 20 (ReverseToHit) / 199 (iwd2)
 	applyMaximumValues({
@@ -4552,7 +4615,8 @@ export async function bootEngine({
 		!initializeVarsWithINI({
 			dictionary,
 			config,
-			iniText: config.iniText ?? null, // the host's stored copy of gem-<INIConfig>
+			// the host's stored copy of gem-<INIConfig>, or the game's own file (Interface.cpp:432–444, GAMEINI-1)
+			iniText: config.iniText ?? readGameIniText(getINIConfig()),
 			defaultsText: UNHARDCODED_SHARED["defaults.ini"],
 		})
 	)
@@ -4700,8 +4764,7 @@ export async function bootEngine({
 		selectActor: (whom, type) => coreGameControl.selectActor(whom, type),
 		resetTargetMode: () => coreGameControl.resetTargetMode(),
 		shouldRun: (actor) => coreGameControl.shouldRun(actor),
-		onMouseDown: (me, mod) => coreGameControl.onMouseDown(me, mod),
-		onMouseUp: (me, mod) => coreGameControl.onMouseUp(me, mod),
+		clickMap: (me) => coreGameControl.clickMap(me),
 		// GameControl::DrawSelf's outline passes (GameControl.cpp:465–553, 583–585)
 		outlineInfoPoints: () => coreGameControl.outlineInfoPoints(),
 		outlineDoors: () => coreGameControl.outlineDoors(),
@@ -4822,8 +4885,7 @@ export async function bootEngine({
 	 * indices (GetDoorIndices, WEDImporter.cpp:223–257) and the wall polygons.
 	 */
 	// ImageMgr (AREImporter.cpp:396, WMPImporter.cpp:109), through the resource cache.
-	const mapImage = (ref) =>
-		cache.peekMosSprite(ref) ?? cache.peekImageMgr(ref)?.getSprite2D() ?? null;
+	const mapImage = (ref) => cache.peekPicture(ref);
 
 	/**
 	 * ReadAutonoteINI (AREImporter.cpp:50–57): PST's built-in map notes, a loose file in the game
@@ -5186,7 +5248,15 @@ export async function bootEngine({
 	// `ctx.onEveryoneDead?.()` was never installed, so a wipe ran nothing.
 	// The `false` is upstream's report_error flag, not a script argument: passed as one, it
 	// reached DeathWindowPlot(svc) as the facade (CHU-95).
-	fxctx.onEveryoneDead = () => runGUIScript("GUIWORLD", "DeathWindowPlot");
+	// Only IWD2 has that window, and upstream does not report its absence: the ordinary one comes from Game::EveryoneDead.
+	fxctx.onEveryoneDead = () =>
+		resolveGUIScriptFunction("GUIWORLD", "DeathWindowPlot", gameType)
+			? runGUIScript("GUIWORLD", "DeathWindowPlot")
+			: Log(
+					LogLevel.MESSAGE,
+					"GUIScript",
+					"no plot window in this game: the ordinary death window follows",
+				);
 	// fx_play_movie (FXOpcodes.cpp:5010) — upstream plays the effect's Resource through the
 	// Interface movie player. The seam was supplied to the GUIScript façade and to Game, never to
 	// the effect context, so opcode 0x98 did nothing at all (rule 12: named, not silent).
@@ -5299,7 +5369,7 @@ export async function bootEngine({
 	};
 	// Globals::Init runs EVERY effect plugin's initializer once the whole context is ready
 	// (EffectQueue.cpp:34–48, Globals::Init :108–118) — and both builders *copy* the bag they
-	// are handed (`FXOpcodes/handlers.js:5889` `const c = { …stubs, ...ctx }`), so registering
+	// are handed (`FXOpcodes/handlers.js:5926` `const c = { …stubs, ...ctx }`), so registering
 	// a plugin before a seam is filled leaves that plugin holding an object that never learns
 	// the name. r2201 filled `getGameControl`/`getListFrom2DA`/`getEffect` 15 lines *after*
 	// `buildFxOpcodes(fxctx)` had already snapshotted it, so opcode 0x133 Reveal:Tracks still
@@ -5352,6 +5422,7 @@ export async function bootEngine({
 			log: (level, msg, owner = "GameScript") =>
 				logTo(logger, parseLogLevel(level, LOG_LEVEL.MESSAGE), owner, msg),
 			runtimeOptions: {
+				gameType, // for the corrections of this game
 				tokenDictionary, // core->GetTokenDictionary(): one map for scripts, dialog and engine
 				getMilliseconds,
 				timeStruct,
@@ -5397,6 +5468,8 @@ export async function bootEngine({
 				setCurrentContainer,
 				// CacheScript (GameScript.cpp:1816–1857) reads the requested class synchronously.
 				readScriptStream: (name, type) => {
+					// The runtime says itself that a script is missing (QUIETLOG-1).
+					if (!gameData.exists(name, type, true)) return null;
 					const bytes = cache.peekBcs(name, type);
 					return bytes ? new MemoryStream(name, bytes) : null;
 				},
@@ -5583,7 +5656,9 @@ export async function bootEngine({
 		// (Actor.cpp:1577–1578) sets it from "Effect Text Level". Seed it now that the
 		// dictionary exists — unhardcoded defaults ship 126; the early all-pass
 		// defaults above cover boot-time calls before this point.
-		setFeedbackLevel(dictionary.get("Effect Text Level") ?? 0);
+		const feedback = feedbackLevelOf(gameType, dictionary.get("Effect Text Level"));
+		dictionary.set("Effect Text Level", feedback);
+		setFeedbackLevel(feedback);
 		actorServices.hasFeedback = hasFeedback;
 		displaymsg.services.hasFeedback = hasFeedback;
 		script.runtime.hasFeedback = hasFeedback;
@@ -5731,6 +5806,7 @@ export async function bootEngine({
 		language: tlkLanguage(),
 		getEntry: tlkEntry,
 		audio: { getAudioSettings, getAudioPlayback, setStrrefHandle },
+		hasSound: (name) => MUSIC_SOUND_EXTS.some((ext) => gameData.exists(name, extToType(ext), true)),
 		auxOptions,
 		loadTable: (name, silent) => gameData.loadTable(name, silent),
 		hasFeature: hf,
@@ -5743,6 +5819,10 @@ export async function bootEngine({
 		dayParts: gameProfile({ gameType }).dayParts ?? null,
 	});
 	tlkImporter.probeEndingNewline();
+
+	// SAVEBAR-1: iwd2/Start.py:28 does this on the title page, which a save opened at once never shows.
+	const actions = gameProfile({ gameType }).defaultActions;
+	if (actions) Actor.prototype.setDefaultActions.call(null, true, ...actions);
 
 	let auxLoad = 0;
 	async function readSaveAux(archive) {
@@ -6285,7 +6365,7 @@ export async function bootEngine({
 		 * (MOSImporter : ImageMgr, so `SetBackground("STARTOLD")` is a mosaic),
 		 * then the static image formats. Same order as this file's `mapImage`.
 		 * It lives here because `SetBackground` reaches it through `svc.gs` (LSB-1). */
-		getImage: (ref) => cache.peekMosSprite(ref) ?? cache.peekImageMgr(ref)?.getSprite2D?.() ?? null,
+		getImage: (ref) => cache.peekPicture(ref),
 	};
 
 	/**
@@ -6466,12 +6546,12 @@ export async function bootEngine({
 			/** Local wall-clock hour (iwd2/Start.py:33 `datetime.now()`). Port addition:
 			 * Python's calendar call has no C++ counterpart, and "time" is one of the
 			 * closed platform boundaries (platform-interface.md) — the precedent inside
-			 * the engine is Interface.js's `Date.now()` timer clock (Interface.js:4491). */
+			 * the engine is Interface.js's `Date.now()` timer clock (Interface.js:4493). */
 			getLocalHour: () => new Date().getHours(),
 			/** GemRB.GetSprite (GUIScript.cpp:3520–3564) — the binding the GUI scripts call
 			 * as `GetSprite(resref[, grad, cycle, frame, size])`. A **method**, because
 			 * `installPythonBindings` resolves `PY_BINDINGS.GetSprite` through
-			 * `callAlias`'s `fn.apply(svc, args)` (GUIScript.js:4621–4633): a `(gs, …)`
+			 * `callAlias`'s `fn.apply(svc, args)` (GUIScript.js:4625–4637): a `(gs, …)`
 			 * arrow would read the resref as the facade. Until r2081 no camel seam existed,
 			 * so every `GemRB.GetSprite` call fell into the "facade has no seam" log. */
 			getSprite(source, palidx = -1, cycle = 0, frame = 0, size = 0) {
@@ -8464,6 +8544,7 @@ export async function bootEngine({
 			// (Interface.cpp:2613's `game = std::move(newGame)` uses the same call on a load).
 			gameReset: () => {
 				gameRef.game?.reset?.();
+				if (gameRef.game) gameRef.game.isOver = true;
 			},
 			worldmapReset: () => setWorldMap(null), // :2497
 			timer, // :2502 GSUpdate(true)

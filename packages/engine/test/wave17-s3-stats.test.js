@@ -33,7 +33,7 @@ test("W17-S3-01: an over-long death variable is truncated to 32 and logged", () 
 	}
 	assert.ok(
 		lines.some((m) => /is too long for generating death globals/.test(m?.message ?? "")),
-		"the overflow is an ERROR, not a silent different key",
+		"the overflow is noted, not a silent different key",
 	);
 	// a name that fits is untouched
 	assert.equal(actor.deathVariable("IMOEN_DEAD"), "IMOEN_DEAD");

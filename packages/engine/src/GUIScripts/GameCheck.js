@@ -188,6 +188,16 @@ export function blackPitsStartArea(svc) {
 }
 
 /**
+ * Port addition (TUTORIAL-1): whether the area of the tutorial is there. Every Enhanced Edition names one in STARTARE.2DA,
+ * and Icewind Dale's names the area of Baldur's Gate, which it does not have.
+ */
+export function hasTutorial(svc) {
+	const table = svc?.loadTable?.("STARTARE") ?? svc?.gameData?.loadTable?.("STARTARE", true);
+	const area = table?.queryField(table.getRowIndex("START_AREA_TUTORIAL"), "VALUE");
+	return Boolean(area) && Boolean(svc.hasResource?.(area, RES.RES_ARE, true));
+}
+
+/**
  * Port addition: whether the running game, new or loaded, is The Black Pits. The menu variable above
  * is no guide for a loaded game, so this reads the game: the hero stands in STARTBP's opening area, or
  * the campaign's own capture global (set by OHBCUT00 in that area) has started.

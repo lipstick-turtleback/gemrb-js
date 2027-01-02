@@ -189,7 +189,7 @@ const NAME_MARKUP = /\[color=([0-9A-F]{8})\]([^[\]]*) - \[\/color\]/g;
 
 /**
  * Port deviation (owner directive 2026-12-23): the Enhanced Editions' log as the original draws it
- * (tests/pictures/originals/bg2-ee, 01 and 07) — larger text, names in small capitals followed by a colon,
+ * (tests/pictures/originals/bg2-ee, 01 and 07) — larger text, names followed by a colon,
  * readable name colours, and space between the text and the frame. GemRB prints 14 px text against
  * the edge and takes names straight from the clothing palette, which is often almost black. A pack
  * without the LOGTEXT/LOGNAME fonts (boot.js MESSAGE_LOG_FONTS) keeps upstream's look.
@@ -201,9 +201,6 @@ export function styleMessageArea(area, svc) {
 	if (area.style) return true; // the HUD mount binds the same window again
 	let gap = ""; // an empty line that waits for the message after it
 	let filled = false; // the last message was a `[p]`, which takes its line to the end
-	// Port deviation (rule 25; LOGCAP-1): the window files still name a large green letter for the start of a plain
-	// line, as in "Game loaded.". The Enhanced Editions draw none, and lines with a speaker never had one.
-	area.capital = false;
 	area.wholeLines = false; // the log scrolls by itself while it is read
 	area.style = {
 		markup: (line) => {
@@ -364,6 +361,8 @@ export function bindMessageWindow(win, svc, bindings = {}) {
 
 	/** UpdateControlStatus (MessageWindow.py:177–245). */
 	function updateControlStatus(init = false) {
+		// The window went with its game: upstream asks for it by name and finds none (MessageWindow.py:178–181).
+		if (win.subViews?.length === 0) return;
 		// MessageWindow.py:184–194 — every call re-arms the expand/contract state:
 		// PGUP/PGDOWN global hotkeys, the resize anchors and contract's visibility.
 		expand.setDisabled(false);

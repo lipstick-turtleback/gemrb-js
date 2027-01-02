@@ -142,13 +142,5 @@
 			}
 		}
 	],
-	"log": [
-		"warning: [other:RLE] DecodeRLEData: RLE stream ended early (13x13)",
-		"warning: [resource:ResourceManager] Couldn't find MOS 'L'.",
-		"error: [other:GUIScript] SpriteFromPy: no image resource 'L'",
-		"warning: [resource:ResourceManager] Couldn't find MOS 'NOPORTLL'.",
-		"warning: [resource:ResourceManager] Couldn't find MOS 'M'.",
-		"error: [other:GUIScript] SpriteFromPy: no image resource 'M'",
-		"warning: [resource:ResourceManager] Couldn't find MOS 'NOPORTMD'."
-	]
+	"log": []
 }

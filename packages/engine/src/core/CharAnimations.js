@@ -533,7 +533,7 @@ export class CharAnimations {
 	 * resolved the avatar row (`AvatarsRowNum = GetAvatarsCount()`, the ONE_BYTE_ANIMID
 	 * 0x6000/0xe000 collapse, the descending floor scan) and called `SetArmourLevel`. The port's
 	 * constructor takes neither: the row is resolved by the boot seam that owns the Avatars table
-	 * (`boot.js` → `findAvatarRow`, core/Avatars.js:340–350) and the caller passes the armour
+	 * (`boot.js` → `findAvatarRow`, core/Avatars.js:339–349) and the caller passes the armour
 	 * level in. Behaviour is preserved where reachable, and the miss path is *more* faithful than
 	 * upstream's (a failed scan leaves a `size_t` at SIZE_MAX, which its own `~0u` sentinel never
 	 * matches → `AvatarTable[SIZE_MAX]`; the port keeps NO_ROW). Recorded as ANIM16-F3, r2106. */
@@ -550,6 +550,8 @@ export class CharAnimations {
 		this.stanceID = 0;
 		this.previousStanceID = 0;
 		this.nextStanceID = 0;
+		this.lockEquipment = false;
+		this.lockedColors = null;
 		this.paletteLocked = false; // CharAnimations.h — distinct from the lockPalette method
 		this.GlobalColorMod = { locked: false, type: RGBModifier.NONE, speed: 0 }; // CharAnimations.h
 		// CharAnimations.cpp:717–720 — initial phase = 5*i ("less even" pulse)
@@ -766,7 +768,10 @@ export class CharAnimations {
 			}
 		}
 		// set by sanctuary and stoneskin (override global colors).
-		this.paletteLocked = false;
+		if (this.paletteLocked) {
+			this.paletteLocked = false;
+			this.change.fill(true);
+		}
 	}
 
 	/** GetAnimation (CharAnimations.cpp:911–1006) — stance substitution + cycle
@@ -1133,14 +1138,16 @@ export class CharAnimations {
 		} else {
 			const getPalette16 = this.services.getPalette16;
 			if (getPalette16) {
+				const location = colorLocation(type);
+				const locked =
+					this.paletteLocked && this.lockedColors && (location === 0 || this.lockEquipment);
 				const colors = setupPaperdollColours(
-					this.Colors,
-					colorLocation(type),
+					locked ? this.lockedColors : this.Colors,
+					locked ? 0 : location,
 					(i) => getPalette16(i)?.colors ?? [],
 				);
 				pal.copyColors(colors.colorData());
 			}
-			if (this.paletteLocked) return;
 		}
 
 		// handle color mods
@@ -1890,6 +1897,7 @@ export class CharAnimations {
 				break;
 			case Stance.ATTACK:
 			case Stance.ATTACK_SLASH:
+			case Stance.SHOOT: // Port deviation (rule 25; POSEART-1): upstream refuses it; such a figure has no pose of its own to shoot
 				d += "g3";
 				c = orient;
 				break;
@@ -2597,18 +2605,17 @@ export class CharAnimations {
 		}
 	}
 
-	/** LockPalette (CharAnimations.cpp:479–492) — PST anims never lock; forces
-	 * color+animation init; locks only once a MAIN palette exists. —
+	/** LockPalette (CharAnimations.cpp:479–492) — the body has these colours, no matter
+	 * what the stats say, and with `equipment` so have weapon, shield and helmet. PST anims never lock. —
 	 * verified, unit-tested (charanimations-palette-verify.test.js). */
-	lockPalette(gradients) {
+	lockPalette(gradients, equipment = false) {
 		if (this.paletteLocked) return;
 		// cannot lock colors for PST animations
 		if (this.getAnimType() >= PSTCode.ANIMATION_1) return;
-		// force initialisation of animation
-		this.setColors(gradients);
-		this.getAnimation(this.stanceID, Orient.S);
-		this.PartPalettes ??= new Array(PaletteType.MAX).fill(null);
-		if (this.PartPalettes[PaletteType.MAIN]) this.paletteLocked = true;
+		this.paletteLocked = true;
+		this.lockEquipment = equipment;
+		this.lockedColors = gradients;
+		this.change.fill(true);
 	}
 
 	/** MaybeUpdateMainPalette (CharAnimations.cpp:293–321) — verified, unit-tested (charanimations-lrsuffix.test.js). */

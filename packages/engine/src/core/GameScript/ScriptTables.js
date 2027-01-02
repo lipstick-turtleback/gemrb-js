@@ -195,7 +195,8 @@ function createOpcodeTable(kind, limit, symbols, links, log) {
 			// GameScript.cpp:1447,1502,1554 — printFunction(table, j) prints
 			// `table->GetValueIndex(j)` **unmasked** (:1337–1345), so a condition trigger
 			// shows 16774 where the port printed the masked 14470… (:1338 vs opcode()).
-			log("warning", `Couldn't assign function to ${kind}: ${printFunction(symbol, value)}`);
+			// A note (QUIETLOG-1): the games name a few that none of their scripts use. One that is used is "Unknown Action".
+			log("message", `Couldn't assign function to ${kind}: ${printFunction(symbol, value)}`);
 		}
 	}
 	return { handlers, flags, metadata, opcode, symbols, links, kind, limit };
@@ -218,7 +219,7 @@ function applyOverrides(table, overrides, log) {
 			// trigger: " and then `continue`s without logging it. Port addition
 			// (rule 12): a dropped override must reach the console.
 			log(
-				"warning",
+				"message",
 				`Couldn't assign function to override ${table.kind}: ${printFunction(symbol, id)}`,
 			);
 			continue;
@@ -252,7 +253,7 @@ function applyFlags(table, symbols, name, flag, log) {
 			const kindWord = table.kind === "trigger" ? "Trigger" : table.kind;
 			log("error", `${name} ${kindWord} ${id} (${symbol}) is too high, ignoring`);
 		} else if (!table.handlers[id]) {
-			log("warning", `${name} ${table.kind} ${id} (${symbol}) doesn't exist, ignoring`);
+			log("message", `${name} ${table.kind} ${id} (${symbol}) doesn't exist, ignoring`);
 		} else {
 			table.flags[id] |= flag;
 		}

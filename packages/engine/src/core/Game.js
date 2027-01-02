@@ -12,7 +12,7 @@
 import { SFXChannel } from "@gemrb-js/formats/core/Audio/AudioSettings.js";
 import { FX_DURATION } from "@gemrb-js/formats/core/Effect.js";
 import { GFFlags, setBits, TIMEOFDAY, timeOfDay } from "@gemrb-js/formats/core/globals.js";
-import { ieVarsMap, RESREF_SIZE } from "@gemrb-js/formats/core/ie_types.js";
+import { ieVarsMap, RESREF_SIZE, scriptNameEquals } from "@gemrb-js/formats/core/ie_types.js";
 import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import { log as Log, logData } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { clampToOrientation } from "@gemrb-js/formats/core/Orientation.js";
@@ -87,10 +87,33 @@ const restMovieAreaMask = AREA_TYPE.CITY | AREA_TYPE.FOREST | AREA_TYPE.DUNGEON;
 const DREAM_TINT = new Color(0xf0, 0xe0, 0xd0, 0x10); // light brown scale
 const NIGHT_TINT = new Color(0x80, 0x80, 0xe0, 0x40); // dark, bluish
 const DUSK_TINT = new Color(0xe0, 0x80, 0x80, 0x40); // dark, reddish
+// The light outdoors, as the original engine has it (DAYLIGHT-1): it changes within the hours of dawn and dusk.
+const DAWN_HOUR = 6;
+const DUSK_HOUR = 21;
+const DAY_LIGHT = [255, 255, 255];
+const DAWN_LIGHT = [180, 200, 255];
+const DUSK_LIGHT = [255, 200, 200];
+const NIGHT_LIGHT = [128, 128, 224]; // upstream's NightTint: the original's 100, 100, 200 is hard to see in
+const LIGHT_STEPS = 64; // in an hour of the game; each new light shades every picture anew
 const AF_DREAM = 8; // Map.h:60
 const AT_PST_DAYNIGHT = 0x400; // Map.h:77
 const WB_RAIN = 1; // Game.h:79
 const WB_SNOW = 2; // Game.h:80
+
+/** A light between two others. */
+function lightBetween(from, to, share) {
+	const [r, g, b] = from.map((value, i) => Math.round(value + (to[i] - value) * share));
+	return new Color(r, g, b, 0x40);
+}
+
+/** Has this area a light that follows the clock? (Game.cpp:2287–2291) */
+function followsTheClock(game, map) {
+	const outdoorDayNight = AREA_TYPE.OUTDOOR | AREA_TYPE.DAYNIGHT;
+	if ((map.AreaType & (outdoorDayNight | AREA_TYPE.EXTENDED_NIGHT)) === outdoorDayNight)
+		return true;
+	return Boolean(map.AreaType & AT_PST_DAYNIGHT && game.svc().hasFeature(GFFlags.PST_STATE_FLAGS));
+}
+
 const learnedAndMemorized = 2 | 8; // LS_LEARN | LS_MEMO (Spellbook.h:34–36).
 const healedMessage = { name: "Protection:String", opcode: -1 };
 const disableRest = { name: "DisableRest", opcode: -1 };
@@ -116,7 +139,7 @@ function findRosterActor(actors, selector) {
 	const matches =
 		typeof selector === "number"
 			? (actor) => Number(actor.InParty) === selector
-			: (actor) => actor.getScriptName().toLowerCase() === String(selector).toLowerCase();
+			: (actor) => scriptNameEquals(actor.getScriptName(), String(selector));
 	return actors.find(matches) ?? null;
 }
 
@@ -146,14 +169,14 @@ export class Game extends Scriptable {
 	}
 
 	/**
-	 * A fresh Game's field set (Game.cpp:69–130; the port cited Interface.cpp:2735–2805 — the
-	 * slottype block — until R15-6, r2105). Kept as one method because
-	 * {@link Game#reset} builds the same state in the same object: the port keeps a single
-	 * Game instance — every service, actor and the script runtime hold it by reference —
-	 * where upstream *replaces* the object (`game = std::move(newGame)`,
-	 * Interface.cpp:2613; `game.reset()`, :2496). Port addition, decisions.md 2026-12-16.
+	 * A fresh Game's field set (Game.cpp:69–130). One method because {@link Game#reset} builds the same state in the same
+	 * object, where upstream makes a new one (Interface.cpp:2613; `game.reset()`, :2496): decisions.md 2026-12-16.
+	 * `isOver` (port addition, GAMEGONE-1): the player has left the game, where upstream has no Game object any more.
+	 *
+	 * One instance, since every service, actor and the script runtime hold it by reference.
 	 */
 	#initGame(services) {
+		this.isOver = false;
 		// Interface.cpp:2735–2805. Resource-free games may configure inventory manually.
 		const slots = services.gameData?.loadTable?.("slottype", true);
 		this.slotTable =
@@ -365,6 +388,7 @@ export class Game extends Scriptable {
 		const old = this.partyGold;
 		const sum = ((old | 0) + add32) | 0; // signed(PartyGold) + add, in int
 		this.partyGold = Math.max(0, sum) >>> 0; // std::max(0, …) into the ieDword field
+		this.services.setEventFlag?.(EF_CONTROL); // TALKGOLD-1: the talk window of IWD2 shows it
 		const displaymsg = this.services.displaymsg;
 		if (old < this.partyGold) {
 			displaymsg?.displayConstantStringValue(
@@ -788,7 +812,8 @@ export class Game extends Scriptable {
 	// Game.cpp:1678–1693
 	setTimedEvent(handler, count, keep = false) {
 		if (this.timedEventKept()) {
-			Log(LogLevel.WARNING, "Game", "A kept timed event is pending, ignoring the new one.");
+			// A note: the end of a lost game is asked for twice, by the script and by the rule that nobody lives.
+			Log(LogLevel.MESSAGE, "Game", "A kept timed event is pending, ignoring the new one.");
 			return;
 		}
 		this.keepTimedEvent = Boolean(keep);
@@ -1480,32 +1505,40 @@ export class Game extends Scriptable {
 		return this.restmovies[dream] ?? "********";
 	}
 
-	/** GetGlobalTint (Game.cpp:2281–2308) — the day/night/weather tint color. */
+	/**
+	 * GetGlobalTint (Game.cpp:2281–2308) — the light of the hour, as it is drawn.
+	 * Port deviation (rule 25; DAYLIGHT-1): upstream has full day from 4 to 20, a hard red at 21–22 and at 2–3, and night
+	 * between. The original engine fades: dawn from 6 to 7, dusk from 21 to 22, night until 6. Upstream's rain has
+	 * those hours already (Game.cpp:2431–2437).
+	 */
 	getGlobalTint() {
 		const map = this.getCurrentArea();
 		if (!map) return null;
 		if (map.AreaFlags & AF_DREAM) return DREAM_TINT;
-		const pstDayNight =
-			map.AreaType & AT_PST_DAYNIGHT && this.svc().hasFeature(GFFlags.PST_STATE_FLAGS);
-		const outdoorDayNight = AREA_TYPE.OUTDOOR | AREA_TYPE.DAYNIGHT;
-		if (
-			(map.AreaType & (outdoorDayNight | AREA_TYPE.EXTENDED_NIGHT)) === outdoorDayNight ||
-			pstDayNight
-		) {
-			// Game.cpp:2293 — `core->Time.GetHour(GameTime)`; the services bag never carried
-			// a getHour, so `?? 0` pinned the hour to 0 and every outdoor/daynight area
-			// rendered the NIGHT tint at all hours (dusk unreachable, daytime never null).
-			const daynight = this.time?.getHour?.(this.gameTime) ?? 0;
-			if (daynight < 2 || daynight > 22) return NIGHT_TINT;
-			if (daynight > 20 || daynight < 4) return DUSK_TINT;
-		}
-		if (
-			(map.AreaType & (AREA_TYPE.OUTDOOR | AREA_TYPE.WEATHER)) ===
-			(AREA_TYPE.OUTDOOR | AREA_TYPE.WEATHER)
-		) {
-			// bg1/bg2 rain has no tint.
-			if (this.weatherBits & WB_RAIN) return null;
-		}
+		if (!followsTheClock(this, map)) return null; // rain has no tint either (:2300–2306)
+		const hour = this.time?.getHour?.(this.gameTime) ?? 0;
+		if (hour > DAWN_HOUR && hour < DUSK_HOUR) return null;
+		if (hour !== DAWN_HOUR && hour !== DUSK_HOUR) return lightBetween(NIGHT_LIGHT, NIGHT_LIGHT, 0);
+		const size = this.time.hour_size || 1;
+		const passed = Math.trunc(((this.gameTime % size) * LIGHT_STEPS) / size) / LIGHT_STEPS;
+		const [from, middle, to] =
+			hour === DAWN_HOUR
+				? [NIGHT_LIGHT, DAWN_LIGHT, DAY_LIGHT]
+				: [DAY_LIGHT, DUSK_LIGHT, NIGHT_LIGHT];
+		return passed < 0.5
+			? lightBetween(from, middle, passed * 2)
+			: lightBetween(middle, to, passed * 2 - 1);
+	}
+
+	/** The tint that upstream's stealth law subtracts (Game.cpp:2292–2297, Map.cpp:3429–3438): its own table of hours. */
+	getStealthTint() {
+		const map = this.getCurrentArea();
+		if (!map) return null;
+		if (map.AreaFlags & AF_DREAM) return DREAM_TINT;
+		if (!followsTheClock(this, map)) return null;
+		const daynight = this.time?.getHour?.(this.gameTime) ?? 0;
+		if (daynight < 2 || daynight > 22) return NIGHT_TINT;
+		if (daynight > 20 || daynight < 4) return DUSK_TINT;
 		return null;
 	}
 

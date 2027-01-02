@@ -28,8 +28,19 @@ import { deleteControl } from "../GUIClasses.js";
 import { getClassRowName, getRaceRowName } from "../GUICommon.js";
 import { setupHP } from "../LUCommon.js";
 import { learnSpellCopies } from "../Spellbook.js";
-import { getCharGenWindow, getPersistButtons, updateOverview } from "./CharOverview.js";
-import { addResistances, LEVELS, learnFeatInnates, setupSavingThrows } from "./IDLUCommon.js";
+import {
+	getCharGenWindow,
+	getPersistButtons,
+	positionCharGenWin,
+	updateOverview,
+} from "./CharOverview.js";
+import {
+	addResistances,
+	LEVELS,
+	learnExtraFeats,
+	learnFeatInnates,
+	setupSavingThrows,
+} from "./IDLUCommon.js";
 
 // CharGen9.py:16–20 — the module state the Bio window owns.
 let bioWindow = null;
@@ -115,7 +126,7 @@ export function setRaceBonuses(svc, myChar, racetitle) {
 export function clearPress(svc) {
 	svc.SetToken("BIO", "");
 	editControl?.setText?.(svc.GetToken("BIO") ?? ""); // :62
-	editControl?.focus?.();
+	editControl?.setFocus?.();
 }
 
 /** RevertPress (CharGen9.py:66–75) — the class's stock biography from `bios.2da`. */
@@ -139,7 +150,7 @@ export function revertPress(svc) {
 export function bioCancelPress(svc) {
 	svc.SetToken("BIO", bioData);
 	if (bioWindow)
-		bioWindow.close(); // Window.Close → Window::Close (Window.js:939)
+		bioWindow.close(); // Window.Close → Window::Close (Window.js:983)
 	else Log(LogLevel.WARNING, "iwd2/CharGen9", "BioCancelPress: no bio window to close");
 }
 
@@ -147,7 +158,7 @@ export function bioCancelPress(svc) {
 export function bioDonePress(svc) {
 	svc.SetToken("BIO", editControl?.queryText?.() ?? "");
 	if (bioWindow)
-		bioWindow.close(); // Window.Close → Window::Close (Window.js:939)
+		bioWindow.close(); // Window.Close → Window::Close (Window.js:983)
 	else Log(LogLevel.WARNING, "iwd2/CharGen9", "BioDonePress: no bio window to close");
 }
 
@@ -163,6 +174,7 @@ export function bioPress(svc) {
 		return;
 	}
 	bioWindow = window;
+	positionCharGenWin(window);
 
 	const revert = window.getControl(5); // :94–96
 	revert?.setText?.(svc.getString?.(2240) ?? "");
@@ -177,7 +189,9 @@ export function bioPress(svc) {
 	done?.setAction?.(ControlAction.Click, () => bioDonePress(svc));
 
 	const cancel = window.getControl(2); // :106–108
-	cancel?.setText?.(svc.getString?.(36788) ?? "");
+	// Port deviation (rule 25; BIOPAGE-1): upstream writes "Start Over" (36788) on it, though it only leaves the page, and
+	// shows the page in the middle of the screen, over the frame of the creation (:107, :118).
+	cancel?.setText?.(svc.getString?.(13727) ?? "");
 	cancel?.setAction?.(ControlAction.Click, () => bioCancelPress(svc));
 
 	deleteControl(window, 3, "iwd2/CharGen9"); // :110
@@ -188,7 +202,7 @@ export function bioPress(svc) {
 		revertPress(svc); // :114–116
 	else editControl?.setText?.(bioData); // :117
 	window.displayModal?.(ModalShadow.Gray); // :118 ShowModal(MODAL_SHADOW_GRAY)
-	editControl?.focus?.(); // :119
+	editControl?.setFocus?.(); // :119
 }
 
 /**
@@ -298,6 +312,7 @@ export function nextPress(svc) {
 	// the derived value
 	svc.SetPlayerStat(myChar, LEVELS[cls - 1], 0, 0);
 	svc.SetPlayerStat(myChar, LEVELS[cls - 1], 1);
+	learnExtraFeats(svc, myChar); // TURNCOUNT-1: the abilities the class just gave, counted again
 
 	// :217–220 — starting xp, race dependent
 	const strtxp = svc.LoadTable("strtxp");

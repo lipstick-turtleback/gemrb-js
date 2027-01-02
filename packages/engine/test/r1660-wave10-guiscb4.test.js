@@ -174,7 +174,7 @@ test("W10-GUISB-10: IWD video options add TranslucentBlt and StaticAnims", () =>
 		[3, 5, 6, 7, 9, 21, 22, 32, 33, 35, 36, 37, 38, 40, 41, 42, 44, 46, 48, 50, 51, 52, 54, 56, 57],
 		{ sliders: [3, 22], label: 33 },
 	);
-	const { svc } = baseSvc({ 6: video }, "iwd2");
+	const { svc } = baseSvc({ 6: video }, "iwd"); // its help comes with a click
 	openVideoOptions(svc);
 	for (const [id, ref] of [
 		[56, 15141],
@@ -183,11 +183,27 @@ test("W10-GUISB-10: IWD video options add TranslucentBlt and StaticAnims", () =>
 		[54, 18004],
 		[37, 17205],
 	])
-		checkHelp(video, id, ref, true);
-	video.getControl(37).onMouseLeave({});
-	assert.equal(video.getControl(33).queryText(), "[18038]");
+		checkHelp(video, id, ref);
 	// the shared arm still ran
 	video.getControl(9).doToggle();
 	video.getControl(9).performAction(ControlAction.Click);
 	assert.equal(options["Full Screen"], 1, "the Full Screen checkbox still toggles");
+});
+
+test("the switches for the video cards of 2002 are gray in Icewind Dale II, and say why (DEADOPT-1)", () => {
+	const ids = [3, 5, 6, 7, 9, 21, 22, 32, 33, 35, 36, 37, 38, 40, 41, 42, 44, 46, 48, 50, 51, 52];
+	const video = page(new WindowManager(), 6, [...ids, 54, 56, 57], { sliders: [3, 22], label: 33 });
+	openVideoOptions(baseSvc({ 6: video }, "iwd2").svc);
+	for (const [id, buddy, ref] of [
+		[56, 52, 15141],
+		[57, 54, 18004],
+		[40, 44, 15135],
+	]) {
+		assert.equal(video.getControl(id).greyWhenDisabled, true, `control ${id}`);
+		const area = getScriptingView("OPTHELP");
+		area.setText("before");
+		video.getControl(buddy).onMouseEnter({});
+		video.getControl(buddy).performAction(ControlAction.Click);
+		assert.match(area.queryText(), new RegExp(`^\\[${ref}\\]\\n\\n\\w`), `caption ${buddy}`);
+	}
 });

@@ -323,7 +323,7 @@ test("r1460 the extras menu wires Enhancements / Hidden options / Back on window
 	assert.equal(opened, menu);
 	assert.deepEqual(svc.opened, [5]);
 	assert.equal(menu.getControl(0).text, "Enhancements");
-	assert.equal(menu.getControl(1).text, "Hidden options");
+	assert.equal(menu.getControl(1).text, "Hidden Options");
 	assert.equal(menu.getControl(2).text, "Back");
 	assert.equal(
 		menu.getControl(3).text,

@@ -2,6 +2,7 @@
 // Port addition: no upstream counterpart — the scripts Icewind Dale II has of its own. They come before the shared
 // ones of the same name, as GUIScripts/iwd2/ does on Python's search path (GUIScript.cpp:13266).
 
+import * as AbilitiesIwd2Gui from "./Abilities.js";
 import * as AlignmentIwd2Gui from "./Alignment.js";
 import * as AppearanceIwd2Gui from "./Appearance.js";
 import * as CharGenIwd2Gui from "./CharGen.js";
@@ -16,6 +17,7 @@ import * as CharGen9Iwd2Gui from "./CharGen9.js";
 import * as CharOverviewIwd2Gui from "./CharOverview.js";
 import * as ClassIwd2Gui from "./Class.js";
 import * as CSoundIwd2Gui from "./CSound.js";
+import * as EnemyIwd2Gui from "./Enemy.js";
 import * as FeatsIwd2Gui from "./Feats.js";
 import * as GameIwd2Gui from "./Game.js";
 import * as GenderIwd2Gui from "./Gender.js";
@@ -102,6 +104,10 @@ export const IWD2_MODULES = Object.freeze({
 	// note editor (bg2's copy has all three), and the date stamp publishes `GAMEDAY`
 	// where bg2's publishes `GAMEDAYS`.
 	GUIJRNL: GUIJRNLIwd2Gui,
+	// iwd2/Abilities.py — the ability points of a new hero; iwd2/Enemy.py — the hated race of a ranger, which the
+	// "Skills" step opens before the skills (CharOverview.py:25).
+	Abilities: AbilitiesIwd2Gui,
+	Enemy: EnemyIwd2Gui,
 	// iwd2/Skills.py, iwd2/Feats.py — the two level-up pages that spend points; then
 	// iwd2/Spells.py, the spell step: a dispatcher (nothing to pick goes straight on to the
 	// record sheet) rather than a window of its own.

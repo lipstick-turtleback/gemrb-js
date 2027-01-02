@@ -1,13 +1,20 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// CAPSMIX-1: one kind of capitals for the titles of a game.
+// HEADCASE-1: one way to write the titles of the pages, in every game.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { profileFor } from "@gemrb-js/game-profiles";
+import { titleCase } from "../src/GUIScripts/ChuMeasures.js";
 
-test("a game with small capitals never gets one title in full capitals", () => {
+test("a title in full capitals is written as the other titles are", () => {
 	for (const game of ["bgee", "bg2ee", "iwdee"]) {
-		const { smallCapitals = false, corrections } = profileFor(game);
-		assert.equal(smallCapitals, game !== "bg2ee", game);
-		assert.equal(corrections.has("CGTITLE-1"), !smallCapitals, game);
+		const svc = { gameType: game };
+		assert.equal(titleCase("SKILLS", svc), "Skills", game);
+		assert.equal(titleCase("SPELL INFORMATION", svc), "Spell Information", game);
+		assert.equal(titleCase("Level Up", svc), "Level Up", game);
+		for (const short of ["THAC0", "AC", "HP:"]) assert.equal(titleCase(short, svc), short, game);
+		assert.equal(titleCase("", svc), "", game);
 	}
+});
+
+test("a classic game keeps the letters of its file", () => {
+	assert.equal(titleCase("SKILLS", {}), "SKILLS");
 });

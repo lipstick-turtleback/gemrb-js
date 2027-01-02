@@ -62,6 +62,8 @@ export function decodeRLEData(p, size, colorKey) {
 			}
 			if (px === colorKey) {
 				transQueue = Math.min(1 + next(), pixelCount - i);
+				// BOOT01D of IWD:EE ends with the mark of its last pixel, without the count: nothing is missing.
+				if (truncated && i + 1 === pixelCount) truncated = false;
 			} else {
 				buffer[i] = px;
 				++i;

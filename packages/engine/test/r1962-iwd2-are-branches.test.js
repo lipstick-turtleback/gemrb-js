@@ -19,8 +19,9 @@ import test from "node:test";
 import { GFFlags } from "@gemrb-js/formats/core/globals.js";
 import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { IF } from "../src/core/Scriptable/Scriptable.js";
+import { CREVersion } from "../src/core/versions.js";
 import { parseAre, parseAreEntities, serializeAre } from "../src/plugins/AREImporter/AREFormat.js";
-import { importArea } from "../src/plugins/AREImporter/AREImporter.js";
+import { exportArea, importArea } from "../src/plugins/AREImporter/AREImporter.js";
 import { importCreature } from "../src/plugins/CREImporter/CREImporter.js";
 
 /** @param {...number} flags */
@@ -37,7 +38,15 @@ function spyRuntime() {
 		created,
 		isSavedTrigger: () => false,
 		createScript: (name, owner, index) => {
-			const script = { name, owner, index, running: false, dead: false, dispose() {} };
+			const script = {
+				name,
+				owner,
+				index,
+				running: false,
+				dead: false,
+				dispose() {},
+				getName: () => name,
+			};
 			created.push(script);
 			return script;
 		},
@@ -324,4 +333,52 @@ test("r1962 a nameless CRE gets an empty script name, never undefined (Scriptabl
 		{ hasFeature: features(GFFlags.RULES_3ED), gameData: { getCreature: () => mkActor() } },
 	);
 	assert.equal(map.actors[0].InternalFlags & IF.CLEANUP, 0, "an empty name is not Troll_11");
+});
+
+test("a creature of IWD2 gets all seven scripts of its area record, the one of the tail too (AREASCRIPT-1)", () => {
+	const runtime = spyRuntime();
+	const creature = importCreature(
+		{ strength: 10, hp: 5, maxHp: 5, ea: 255, animId: 0x6000, scripts: [] },
+		{ scriptRuntime: runtime },
+	);
+	const scripts = { override: "S0", general: "S6", class: "S4", race: "S5", default: "S7" };
+	const map = importArea(
+		{
+			name: "AR9000",
+			header: { scriptName: "" },
+			entities: {
+				actors: [
+					{
+						name: "Hidden",
+						pos: { x: 10, y: 10 },
+						destination: { x: 10, y: 10 },
+						flags: 1,
+						orientation: 0,
+						creResRef: "FOO",
+						embedded: false,
+						scripts: { ...scripts, specifics: "S2" },
+						areaScript: "S1",
+					},
+				],
+			},
+		},
+		{
+			hasFeature: noFeatures,
+			gameData: { getCreature: () => creature },
+			...mapServices(runtime),
+		},
+	);
+	// Scriptable.h:33–40; slot 3 is the player's own
+	assert.deepEqual(
+		[0, 1, 2, 4, 5, 6, 7].map((slot) => creature.Scripts[slot]?.name),
+		["S0", "S1", "S2", "S4", "S5", "S6", "S7"],
+	);
+	// and a save keeps them: IWD2 all seven, the other games only what the script page of the area holds
+	const saved = (version) => {
+		creature.creVersion = version;
+		const [actor] = exportArea(map, { putActor: () => new Uint8Array() }).entities.actors;
+		return [...Object.values(actor.scripts), actor.areaScript];
+	};
+	assert.deepEqual(saved(CREVersion.V2_2), ["S0", "S6", "S4", "S5", "S7", "S2", "S1"]);
+	assert.deepEqual(saved(CREVersion.V1_0), ["", "", "", "", "", "S2", "S1"]);
 });

@@ -21,8 +21,8 @@ Three lists get confused with each other, and the page only ever treated part of
   `IE_GUI_MAP` (9), `IE_GUI_CONSOLE` (10) and `IE_GUI_VIEW` (254) are never authored in a CHU,
   they are created in code (the world map window, the minimap window, the console, the
   scrollbar proxies). The port's importer keeps the same seven arms in the same order
-  (`packages/engine/src/plugins/CHUImporter/CHUImporter.js:132–225`, the type table at
-  `:56–64`, `IE_GUI_EDIT` spelled `CHU_CONTROL.TEXTEDIT`).
+  (`packages/engine/src/plugins/CHUImporter/CHUImporter.js:133–226`, the type table at
+  `:57–65`, `IE_GUI_EDIT` spelled `CHU_CONTROL.TEXTEDIT`).
 - **Nine** classes override `DrawSelf`: Button, Label, Progressbar, ScrollBar, Slider, TextArea,
   MapControl, WorldMapControl and GameControl. `TextEdit` has none at all — its text is a
   `TextContainer` subview (`TextEdit.cpp:16–33`) — and `Console` is a `TextEdit` subclass
@@ -272,7 +272,7 @@ knob-only draw plus the `View::SetBackground` hand-off, the TextEdit's single-li
 - **A label without a colour** — 51 labels of BG2:EE use the font `NORMAL` without the colour flag,
   the six ability names of the record sheet among them. That font has two layers, and without
   colours its black body shows with a white fringe. Port deviation (owner directive, LABEL-BG-1):
-  an Enhanced Edition prints them in the light grey of `STONESML`, like the labels beside them.
+  an Enhanced Edition prints them in the light grey of `STONESML`, as the files mean the labels beside them to look.
 - **Label::DrawSelf** (`Label.cpp:25–33`): nothing without a font or text; with
   `UseColor` it prints `PrintColors(textColor, bgColor)`, otherwise with `null`
   colors (the plain white pass). Both colours start as `Color()` = `{0,0,0,0}`
@@ -360,7 +360,7 @@ video seam (a 100×80 frame, a 60×40 MOS at (30,40), two PCs and two notes).
 | `core->HasFeature(GREY_DISABLED_CONTROLS)` | `window.manager.services.hasFeature` (Button.cpp:113)                                                                                                 |
 | `GetGame()->GetGameTime()` draw clock      | `window.manager.services.getMilliseconds` (Button DidDraw)                                                                                            |
 | `gamedata->GetTextFont()` label fallback   | engine-injected `services.getButtonFont` (boot wires `Interface.getButtonFont`, `boot.js:7020`) via `CHUImporter.GetButton` (CHUImporter.cpp:250,278) |
-| `core->GetGUIFPS()` cycle advance          | `Interface.update`'s game-state step → `globalColorCycle.advanceTime` (`Interface.js:5018` ≡ Interface.cpp:1062)                                      |
+| `core->GetGUIFPS()` cycle advance          | `Interface.update`'s game-state step → `globalColorCycle.advanceTime` (`Interface.js:5020` ≡ Interface.cpp:1062)                                      |
 
 ## Window anchors — `Window::SetPosition` (Window.cpp:262–282)
 
@@ -450,7 +450,7 @@ UNPRESSED; the buddy label carries the same tooltip and help Click action.
 Defaults are `Always Dither=0`, `Gore=0`, `Infravision=0`, `Weather=1`, and
 `Heal Party on Rest=0` (`packages/engine/src/data/unhardcoded/shared.js`). The
 same dictionary is what `Interface.saveConfig` writes back
-(`Interface.js:1870` ≡ `Interface.cpp:2389–2430`); the host only supplies the
+(`Interface.js:1871` ≡ `Interface.cpp:2389–2430`); the host only supplies the
 filesystem.
 
 Button 51 is authored for BG2/EE with strref 816 ("Assign Keys") and a real

@@ -212,6 +212,31 @@ test("WindowManager treats disabled and modal windows as input barriers", () => 
 	assert.ok(top.needsDraw() && game.needsDraw());
 });
 
+test("Escape closes an open window once, and a disabled one too (ESCAPETWICE-1)", () => {
+	const manager = new WindowManager();
+	const closed = [];
+	const closeWindow = manager.closeWindow.bind(manager);
+	manager.closeWindow = (win) => {
+		closed.push(win.windowId);
+		closeWindow(win);
+	};
+	const pressEscape = () =>
+		manager.dispatchEvent({
+			type: EventType.KeyDown,
+			keycode: GEM_KEY.ESCAPE,
+			keyboard: { keycode: GEM_KEY.ESCAPE },
+			mod: 0,
+		});
+	manager.createWindow(1, new Region(0, 0, 50, 50)).focus();
+	assert.ok(pressEscape());
+	assert.deepEqual(closed, [1], "the window did it itself");
+	const disabled = manager.createWindow(2, new Region(0, 0, 50, 50));
+	disabled.focus();
+	disabled.setDisabled(true);
+	assert.ok(pressEscape());
+	assert.deepEqual(closed, [1, 2]);
+});
+
 test("WindowManager orders relative to the named window and hits controls on transparent art", () => {
 	const manager = new WindowManager();
 	const first = manager.createWindow(1);
@@ -267,4 +292,37 @@ test("IgnoreEvents HUD panes take clicks, are never focus, and are never raised 
 	manager.cancelPointerTracking();
 	// DispatchMouseDown (Window.cpp:395–397): an event-ignoring window does not Focus().
 	assert.deepEqual(manager.windows, [normal, hud, game], "the click does not raise the pane");
+});
+
+test("DROPACROSS-1: an item dragged from one window lands on a button of another in one movement", () => {
+	let hand = null;
+	const manager = new WindowManager({ getDraggedItem: () => hand });
+	const events = new EventMgr({ windowManager: manager });
+	const bag = manager.createWindow(1, new Region(0, 0, 100, 100));
+	const faces = manager.createWindow(2, new Region(0, 100, 100, 50));
+	const slot = new Button(new Region(10, 10, 30, 30));
+	slot.setAction(ControlAction.DragDropCreate, () => {
+		hand = "axe";
+	});
+	bag.addSubview(slot);
+	const got = [];
+	const face = new Button(new Region(10, 10, 30, 30));
+	face.setAction(ControlAction.DragDropDest, () => {
+		got.push(hand);
+		hand = null;
+	});
+	faces.addSubview(face);
+	const mouse = (type, x, y, buttonStates = GEM_MB.ACTION) =>
+		events.dispatchEvent({ type, pos: new Point(x, y), button: GEM_MB.ACTION, buttonStates });
+	const drag = (x, y) => {
+		mouse(EventType.MouseMove, 20, 20, 0);
+		mouse(EventType.MouseDown, 20, 20);
+		mouse(EventType.MouseMove, 34, 20);
+		mouse(EventType.MouseMove, x, y);
+		mouse(EventType.MouseUp, x, y, 0);
+	};
+	drag(20, 120);
+	assert.deepEqual(got, ["axe"], "the face under the pointer gets it, also before the timers run");
+	drag(80, 140);
+	assert.deepEqual(got, ["axe"], "beside the faces nobody gets it");
 });

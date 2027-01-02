@@ -360,7 +360,7 @@ test("r1977 bioPress builds GUICG 51: four buttons, one deleted control, modally
 			setAction(k, fn) {
 				this.actions.set(k, fn);
 			},
-			focus() {
+			setFocus() {
 				this.focused = true;
 			},
 			queryText: () => "edited",
@@ -389,7 +389,11 @@ test("r1977 bioPress builds GUICG 51: four buttons, one deleted control, modally
 	assert.equal(controls.get(5).text, "str2240", ":98 Revert");
 	assert.equal(controls.get(6).text, "str18622", ":102 Clear");
 	assert.equal(controls.get(1).text, "str11962", ":106 Done");
-	assert.equal(controls.get(2).text, "str36788", ":110 Cancel");
+	assert.equal(
+		controls.get(2).text,
+		"str13727",
+		"Cancel, where :110 writes Start Over (BIOPAGE-1)",
+	);
 	assert.equal(typeof controls.get(1).actions.get(ControlAction.Click), "function");
 	assert.deepEqual(modalCalls, [ModalShadow.Gray], ":121 ShowModal(MODAL_SHADOW_GRAY)");
 	assert.equal(controls.get(4).focused, true, ":122 Focus()");

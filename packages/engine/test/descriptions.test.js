@@ -5,7 +5,7 @@ import test from "node:test";
 import { Font } from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
 import { Region } from "@gemrb-js/formats/core/Region.js";
 import { TextArea } from "../src/core/GUI/TextArea.js";
-import { readDescription, showDescription } from "../src/GUIScripts/Descriptions.js";
+import { readDescription, showDescription, showHint } from "../src/GUIScripts/Descriptions.js";
 
 const AXE = [
 	"Bala's Axe",
@@ -105,4 +105,27 @@ test("a long line of a list goes on under its text, and the line after it is whe
 	);
 	assert.deepEqual(rest.at(-2)[2], "");
 	assert.deepEqual(rest.at(-1).slice(1), [0, "Weight: 6"]);
+});
+
+test("a text that begins with a name and a colon is a text, whatever its length", () => {
+	for (const text of [
+		"BASTARD SWORD: The bastard sword is a double-edged sword and can be wielded with one or two hands.",
+		`DAGGER: ${"The dagger is generally used by Mages and Thieves. ".repeat(5).trim()}`,
+	])
+		assert.equal(readDescription(text)[0].part, "text", text.slice(0, 20));
+	assert.equal(readDescription("Weight: 6")[0].part, "row");
+});
+
+test("a hint has more room around it, once, and a classic game keeps its box", () => {
+	const text = area(200);
+	const before = text.getMargins();
+	showHint(text, "First", ee);
+	const room = text.getMargins();
+	for (const side of ["left", "top", "right", "bottom"]) assert.ok(room[side] > before[side], side);
+	showHint(text, "Second", ee);
+	assert.deepEqual(text.getMargins(), room, "a second text does not shrink the box again");
+	const old = area(200);
+	const own = old.getMargins();
+	showHint(old, "First", { gameType: "bg2" });
+	assert.deepEqual(old.getMargins(), own);
 });

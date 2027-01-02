@@ -50,8 +50,10 @@ import { RES } from "./ieRestype.js";
  * @param {string} resref the resref the caller looks the spell up by
  * @param {number} bookType the book index the getter was asked for
  * @param {number} spellIndex `SpellIndex` — the memorization index, or the book base
+ * @param {object} pc whose book it is; the effects are looked up through this creature
  */
-function pythonSpellDict(spell, resref, bookType, spellIndex) {
+function pythonSpellDict(spell, resref, bookType, spellIndex, pc) {
+	const effects = { resolveEffect: (name) => pc.fxqueue?.resolveEffect?.({ name, opcode: -1 }) };
 	return {
 		...spell,
 		SpellType: spell.SpellType,
@@ -68,7 +70,8 @@ function pythonSpellDict(spell, resref, bookType, spellIndex) {
 		SpellLocation: spell.ext_headers?.[0]?.Location ?? 0,
 		HeaderFlags: spell.Flags,
 		// GUIScript.cpp:8397 — !(Flags & SF_HOSTILE) && !spell->ContainsDamageOpcode()
-		NonHostile: !(spell.Flags & SPL_FLAGS.HOSTILE) && !spell.containsDamageOpcode?.({}) ? 1 : 0,
+		NonHostile:
+			!(spell.Flags & SPL_FLAGS.HOSTILE) && !spell.containsDamageOpcode?.(effects) ? 1 : 0,
 		BookType: bookType, // :51 — just another sorting key
 		SpellResRef: resref, // :52 — unify to the lowercased key
 		SpellIndex: spellIndex, // :57
@@ -107,7 +110,13 @@ export function getKnownSpells(pc, bookType, svc) {
 			}
 			// :91 — `SpellIndex = 1000 * 1<<BookType` "gets assigned properly later" (the
 			// caller adds the row index on the UAW_ALLMAGE row, Spellbook.py:309–312).
-			const entry = pythonSpellDict(spell, spell0.SpellResRef, bookType, 1000 * (1 << bookType));
+			const entry = pythonSpellDict(
+				spell,
+				spell0.SpellResRef,
+				bookType,
+				1000 * (1 << bookType),
+				pc,
+			);
 			entry.MemoCount = 0; // :90
 			knownSpells.push(entry);
 		}
@@ -801,7 +810,7 @@ export function getUsableMemorizedSpells(gs, actor, bookType) {
 				continue; // :54–56
 			}
 			memorizedSpells.push(
-				pythonSpellDict(spell, resref, bookType, index + 1000 * (1 << bookType)),
+				pythonSpellDict(spell, resref, bookType, index + 1000 * (1 << bookType), actor),
 			);
 		}
 	}

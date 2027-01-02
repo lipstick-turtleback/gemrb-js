@@ -303,7 +303,7 @@ export function exportGame(game, services) {
 	// Upstream has one global `core->HasFeature` (CREImporter.cpp:1993–1999 MAGICBIT,
 	// :2057–2060 the EE portrait, EFFImporter.cpp:54–64 FixSaveFlags), so the writer answers it
 	// from the game when the caller injects no bag — the same resolution `exportArea` does
-	// (AREImporter.js:659). Without it `exportCreature` fell back to `() => false` and a
+	// (AREImporter.js:766). Without it `exportCreature` fell back to `() => false` and a
 	// GAM-embedded CRE came out with the EE-off feature set: 31/810 BG2:EE creatures differed
 	// from the ARE/CHR path at `0x3B` (small portrait), the IWD magical⇄undroppable remap was
 	// skipped and FixSaveFlags took the non-EE branch (CRE-27-1, r2117).

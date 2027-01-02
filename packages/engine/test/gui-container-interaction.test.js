@@ -540,7 +540,7 @@ function inventoryRefs(inventory) {
 test("the CHU records became the control types Container.py expects (CHUImporter.cpp:455–468)", () => {
 	const session = makeSession({ pileRefs: ["A"] });
 	const win = session.window;
-	// The authored ids resolve through Window.controls (Window.js:243–250) even
+	// The authored ids resolve through Window.controls (Window.js:286–293) even
 	// though a label hung on a button registers no scripting alias.
 	assert.ok(win.getControl(0) instanceof Button, "ground slot 0");
 	assert.ok(win.getControl(10) instanceof Button, "backpack slot 10");

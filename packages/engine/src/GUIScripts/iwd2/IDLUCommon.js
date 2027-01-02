@@ -26,14 +26,7 @@ import { actorOf, GTV, tableGetValue } from "../../plugins/GUIScript/GUIScript.j
 import { getCommonTables } from "../CommonTables.js";
 import { getAbilityBonus, getClassRowName } from "../GUICommon.js";
 import { RES } from "../ieRestype.js";
-import {
-	getSpellLearningTable,
-	hasSorcererBook,
-	hasSpell,
-	learnPriestSpells,
-	learnSpellCopies,
-	setupSpellLevels,
-} from "../Spellbook.js";
+import { learnPriestSpells, learnSpellCopies, setupSpellLevels } from "../Spellbook.js";
 
 /** MAX_FEATS (IDLUCommon.py:207, 225) — the feat-spell scan bound: 3 × 32 bitfield words. */
 const MAX_FEATS = 96;
@@ -55,6 +48,9 @@ const FIXED_FEAT_SPELLS = Object.freeze([
 	["SPIN279", Feat.RapidShot],
 ]);
 
+/** LISTSHAP.2DA has these three: a saved creature names a shape by its row there. */
+const SHAPE_SPELLS = new Set(["SPIN111", "SPIN245", "SPIN246"]);
+
 /** `FEAT{:02x}` — the payload spell's resref (IDLUCommon.py:208, :219). */
 function featSpellName(i) {
 	return `FEAT${i.toString(16).padStart(2, "0").toUpperCase()}`;
@@ -72,8 +68,11 @@ export function makeSpellCount(svc, pc, spell, count) {
 		Log(LogLevel.ERROR, "iwd2/IDLUCommon", "MakeSpellCount: no actor for {}", pc);
 		return;
 	}
+	// Port deviation (rule 25; SHAPEBOOK-1): upstream puts the shapes of feats in the innate book too, which no row of
+	// LISTINNT names, so every save lost them. The original engine keeps them with the other shapes.
+	const book = SHAPE_SPELLS.has(spell) ? IE_IWD2_SPELL_SHAPE : IE_IWD2_SPELL_INNATE;
 	// only used for innates, which are all level 1 (:164)
-	learnSpellCopies(actor, spell, IE_IWD2_SPELL_INNATE, 0, count - have, LS_MEMO); // :164
+	learnSpellCopies(actor, spell, book, 0, count - have, LS_MEMO); // :164
 }
 
 /**
@@ -119,6 +118,10 @@ export function learnExtraFeats(svc, myChar) {
 		let count = getAbilityBonus(svc, myChar, IE.IE_CHR) + 3;
 		if (count < 1) count = 1; // :255
 		count += svc.GetPlayerStat?.(myChar, IE.IE_FEAT_EXTRA_TURNING) ?? 0;
+		// Port deviation (rule 25; TURNCOUNT-1): the class table of a cleric hands out three uses whatever the Charisma, and
+		// upstream only ever adds, so a clumsy talker had five of them instead of two.
+		if ((svc.CountSpells?.(myChar, "SPIN970", -1, 1) ?? 0) > count)
+			svc.RemoveSpell?.(myChar, "SPIN970");
 		makeSpellCount(svc, myChar, "SPIN970", count);
 	} else {
 		svc.RemoveSpell?.(myChar, "SPIN970");
@@ -304,12 +307,8 @@ export function getRace(svc, pc, tables) {
  */
 export function learnAnySpells(svc, pc, baseClassName, chargen = 1) {
 	const tables = getCommonTables();
-	const mageTableRaw = tableGetValue(tables?.ClassSkills, baseClassName, "MAGESPELL", GTV.STR); // :89
+	const mageTable = tableGetValue(tables?.ClassSkills, baseClassName, "MAGESPELL", GTV.STR); // :89
 	const clericTable = tableGetValue(tables?.ClassSkills, baseClassName, "CLERICSPELL", GTV.STR); // :90
-	// :92–92 — sorcerer books learn from their own table, so they do not get too many spells
-	const mageTable = hasSorcererBook(pc, baseClassName, tables)
-		? getSpellLearningTable(mageTableRaw)
-		: mageTableRaw;
 
 	let level = 1; // :93
 	if (!chargen) {
@@ -337,10 +336,6 @@ export function learnAnySpells(svc, pc, baseClassName, chargen = 1) {
 				break;
 			}
 		}
-
-		// :119–119 — the healing-spell hack, until there is a memorisation phase of its own
-		const idx = hasSpell(pc, booktype, 0, "sppr103");
-		if (idx !== -1) svc.MemorizeSpell(pc, booktype, 0, idx, 1);
 
 		// :119–125 — druid shapes
 		if (!chargen && booktype === IE_IWD2_SPELL_DRUID) {
@@ -417,12 +412,15 @@ export function setupSavingThrows(svc, pc, cls, chargen = false) {
 		return;
 	}
 
-	// :82–92 — the absolute value becomes a difference against the previous row
+	// :82–92 — the absolute value becomes a difference against the row of the old level.
+	// Port deviation (rule 25; SAVEROW-1): upstream takes the row before it (:84), which gives the last
+	// gain a second time at every level. A new hero has no old level.
+	const oldLevel = chargen ? -1 : level - levelDiff;
 	for (let i = 0; i < 3; i++) {
 		const base = svc.GetPlayerStat?.(pc, IE.IE_SAVEFORTITUDE + i, 1) ?? 0;
 		// :84–85 — GetValue answers ints; queryField's text made `base + classBonus` concatenate
 		// ("5" + "2" → "52") (CHU-65). An underflowed row reads the default, 0.
-		const oldClassBonus = Number(tableGetValue(classSaveTable, level - levelDiff - 1, i) ?? 0) || 0;
+		const oldClassBonus = Number(tableGetValue(classSaveTable, oldLevel, i) ?? 0) || 0;
 		const classBonus = Number(tableGetValue(classSaveTable, level, i) ?? 0) || 0;
 		svc.SetPlayerStat?.(pc, IE.IE_SAVEFORTITUDE + i, base + classBonus - oldClassBonus);
 	}

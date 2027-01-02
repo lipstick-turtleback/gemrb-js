@@ -18,6 +18,7 @@ import {
 	getItemDict,
 	getSlotItem,
 	PY_BINDINGS,
+	setAnimation,
 	setBAM,
 	setCreatureStat,
 	setPlt,
@@ -25,12 +26,15 @@ import {
 } from "../plugins/GUIScript/GUIScript.js";
 import { positionStepWin } from "./CharGenCommon.js";
 import { getCommonTables } from "./CommonTables.js";
-import { isAnyEE, isIWD1 } from "./GameCheck.js";
+import { isAnyEE, isIWD1, isIWD2 } from "./GameCheck.js";
 import { getClassRowName, getKitRowName, getRaceRowName } from "./GUICommon.js";
 import { getEquippedQuickSlot } from "./InventoryCommon.js";
 
 // ColorTable (PaperDoll.py:16) — the BG2/EE colour bands.
 const colorTableOf = (svc) => svc.gs.gameData?.loadTable?.("clowncol", true) ?? null;
+
+/** GUIDefines.py — A_ANI_ACTIVE: the animation runs. */
+const A_ANI_ACTIVE = 1;
 
 const COLOR_STATS = [
 	IE.IE_METAL_COLOR,
@@ -123,6 +127,20 @@ export function colorStatsFromPortrait(svc, pc, portraitName) {
 		return rgb;
 	};
 	const get = (col) => tableGetValue(table, name, col, GTV.INT);
+	if (svc.isIWD2 ?? isIWD2(svc)) {
+		// Port deviation (rule 25; DOLLCOLOR-1): unhardcoded/iwd2/pictures.2da of GemRB has the colours of the skin under HAIR and
+		// those of the hair under SKIN: SKINNORM.2DA of the game lists 12, 84 and 85, HAIRNORM.2DA 0, 2 and 3, and the same
+		// numbers stand under the right names in its PORTCOLR.2DA. The metal, the leather and the armour are those of the original.
+		return {
+			[IE.IE_METAL_COLOR]: getColorForStat(30),
+			[IE.IE_MINOR_COLOR]: get("MINOR"),
+			[IE.IE_MAJOR_COLOR]: get("MAJOR"),
+			[IE.IE_SKIN_COLOR]: get("HAIR"),
+			[IE.IE_LEATHER_COLOR]: getColorForStat(23),
+			[IE.IE_ARMOR_COLOR]: getColorForStat(30),
+			[IE.IE_HAIR_COLOR]: get("SKIN"),
+		};
+	}
 	return {
 		[IE.IE_METAL_COLOR]: getColorForStat(0x17), // not editable in GUI, but part of the SetPLT payload
 		[IE.IE_MINOR_COLOR]: get("MINOR"),
@@ -283,8 +301,26 @@ export function openPaperDollWindow(svc, pc, pack = "GUIREC", stats = colorStats
 
 	const updatePaperDoll = () => {
 		const pdoll = getActorPaperDoll(svc, pc);
-		const palette = COLOR_STATS.map((stat) => stats[stat] ?? -1).concat(0);
-		setPlt(svc.gs, dollButton, pdoll, palette, 0);
+		if (svc.isIWD2) {
+			// PaperDoll.py:172–176 — the figure as it stands in the game, moving; only four colours can be chosen
+			const [, minor, major, skin, , , hair] = COLOR_STATS.map((stat) => stats[stat] ?? 0);
+			setAnimation(svc.gs, dollButton, null);
+			setAnimation(svc.gs, dollButton, pdoll, 1, A_ANI_ACTIVE, [
+				0,
+				minor,
+				major,
+				skin,
+				0,
+				0,
+				hair,
+				0,
+			]);
+			setBAM(svc.gs, dollButton, "", 0, 0, 0);
+		} else {
+			const palette = COLOR_STATS.map((stat) => stats[stat] ?? -1).concat(0);
+			setPlt(svc.gs, dollButton, pdoll, palette, 0);
+		}
+		const cycle = svc.isIWD2 ? 1 : 0; // PaperDoll.py:180
 		for (const stat of [IE.IE_MINOR_COLOR, IE.IE_MAJOR_COLOR, IE.IE_SKIN_COLOR, IE.IE_HAIR_COLOR]) {
 			const button = aliasOf(
 				stat === IE.IE_MINOR_COLOR
@@ -295,7 +331,7 @@ export function openPaperDollWindow(svc, pc, pack = "GUIREC", stats = colorStats
 							? "SKIN"
 							: "HAIR",
 			);
-			setBAM(svc.gs, button, "COLGRAD", 0, 0, stats[stat]);
+			setBAM(svc.gs, button, "COLGRAD", cycle, 0, stats[stat]);
 		}
 	};
 
@@ -317,7 +353,7 @@ export function openPaperDollWindow(svc, pc, pack = "GUIREC", stats = colorStats
 	}
 
 	const cancel = aliasOf("CANCEL");
-	cancel?.setText(svc.getString(13727));
+	cancel?.setText(svc.getString(svc.isIWD2 ? 15416 : 13727)); // PaperDoll.py:203 — "Back" on a page of the creation
 	cancel?.setHotKey?.(GEM_KEY.ESCAPE, 0, false); // MakeEscape
 	cancel?.setAction(ControlAction.Click, () => window.close());
 
@@ -408,12 +444,12 @@ function openColorPicker(svc, row, pc, pickedColor, requestedPack) {
 		const srTable = gameData?.loadTable?.("srlist", true);
 		const raceName = getRaceRowName(pc, -1, null, true, svc);
 		const raceIdx = srTable?.findTableValue("ROWNAME", raceName) ?? -1;
-		const raceRow = raceIdx >= 0 ? srTable.rowNameAt(raceIdx) : null;
+		const raceRow = raceIdx >= 0 ? srTable.getRowName(raceIdx) : null;
 		if (raceRow === null) {
 			Log(LogLevel.ERROR, "PaperDoll", "OpenColorPicker: no srlist row for race {}", raceName);
 		} else if (row === 0 || row === 1) {
 			const column = row === 0 ? "HAIRCLRFILE" : "SKINCLRFILE";
-			const raceTable = gameData.loadTable(srTable.getField(raceRow, column), true);
+			const raceTable = gameData.loadTable(tableGetValue(srTable, raceRow, column, GTV.STR), true);
 			if (!raceTable) {
 				Log(
 					LogLevel.ERROR,
@@ -423,7 +459,7 @@ function openColorPicker(svc, row, pc, pickedColor, requestedPack) {
 					raceRow,
 				);
 			} else {
-				btnIDs = range(0, raceTable.rowCount);
+				btnIDs = range(0, raceTable.getRowCount());
 				table = raceTable;
 			}
 		}

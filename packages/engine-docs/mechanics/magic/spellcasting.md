@@ -76,7 +76,7 @@ defensive style — `Spell::GetEffectBlock` rewrites the records it is handed
 (`Effect& fx = features->at(i)`, then `fx.CasterLevel`, `fx.Duration`, `fx.SourceFlags`,
 `fx.Target`, `Spell.cpp:216–284`), so a second cast of the same spell would otherwise start from a
 record the first one already rewrote (an unknown target already forced to preset, `:265–270`). The
-port keeps the same shape (`#copySpell`, `core/Scriptable/Scriptable.js:1159–1169`) and
+port keeps the same shape (`#copySpell`, `core/Scriptable/Scriptable.js:1160–1170`) and
 [`spellcasting.split.test.js`](../../test/magic/spellcasting.split.test.js) pins the observable
 law: two casts of one cached record leave it byte-for-byte unchanged.
 
@@ -122,11 +122,11 @@ moving targets, and expires an actor-target projectile if the actor
 disappears. `Projectile` is the ported class: explode-on-overlap
 (`CheckTrigger`), the secondary-target AOE pass over every actor in
 radius, cone-shaped areas, area-extension projectiles with their cold
-definitions, and the bam/aoe scale factor (`core/Projectile.js:1067,
+definitions, and the bam/aoe scale factor (`core/Projectile.js:1100,
 :1137, :2134, :2264`). Area-target selection is `SpecialSpell.AreaTarget` (32,
 `GameData.h:59`) at both click-to-cast gates — the hover/target-mode gate
 (`GameControl.cpp:1477`) and the click gate (`:2401`), ported at
-`core/GUI/GameControl.js:2646–2650` and `core/GUI/GameControl.js:3119–3121`.
+`core/GUI/GameControl.js:2665–2669` and `core/GUI/GameControl.js:3145–3147`.
 `core/Spell.cpp:234–289`, `core/Projectile.cpp:411–516,555–646,1306–1358,1493–2032`.
 [Projectile spec](projectiles.md) ·
 [Ranged combat pin](../../../engine/test/r1340-combat-ee.test.js)

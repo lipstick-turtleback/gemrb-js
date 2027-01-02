@@ -51,6 +51,9 @@ test("enemy tooltips append the injured string for the HP band", () => {
 				HCStrings.Injured4,
 			].map((i) => `str${i}`),
 		);
+		// "Barely injured" of IWD2 ends with a line break, which made the tooltip a line too high (TIPBREAK-1)
+		setGetStringSeams({ getStringFrom: () => "Barely injured\r\n" });
+		assert.equal(tooltipFor(80, 100), "Ogre\nBarely injured");
 	} finally {
 		setGetStringSeams(null);
 	}

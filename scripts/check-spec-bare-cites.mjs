@@ -73,7 +73,7 @@
 // where the number had drifted, and the file named wherever the paragraph made the reader guess.
 //
 // **Port files are candidates too (wave 13).** A page cites its own port as readily as the oracle —
-// "`tick` is `AmbientMgr.js:337–368`". `MENTION` in the sibling gate matches only
+// "`tick` is `AmbientMgr.js:334–365`". `MENTION` in the sibling gate matches only
 // `.cpp|h|py|mly|ids`, so a `.js` name never entered the candidate pool: the span was attributed to
 // the nearest preceding *oracle* file and judged against that C++ file's length. That is wrong in
 // both directions — a long C++ file "passes" a JS span that overruns its real file, a short one

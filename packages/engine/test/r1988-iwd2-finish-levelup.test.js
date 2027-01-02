@@ -232,6 +232,15 @@ test("GUIREC.py:1467–1477 — the base attack is moved by the table delta and 
 	assert.deepEqual(level, [levelStat, 3], "old 2 + LevelDiff 1");
 });
 
+test("LUFRESH-1 — the hero is counted anew once, after the new level is written", () => {
+	installTables();
+	const svc = levelUpSvc({ stats: { [IE.IE_CLASSLEVELSUM]: 6 } });
+	const written = [];
+	svc.pc.refreshEffects = () => written.push(svc.writes.some(([stat]) => stat === LEVELS[6]));
+	captureLogs(() => finishLevelUp(svc)); // no record window here, which is reported
+	assert.deepEqual(written, [true]);
+});
+
 test("GUIREC.py:1456–1465 — a new class also gets its clssrsmd resistances", () => {
 	installTables();
 	const svc = levelUpSvc({

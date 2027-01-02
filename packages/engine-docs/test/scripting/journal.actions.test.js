@@ -116,3 +116,19 @@ test("direct group deletion takes group zero like any other, and the add-then-gr
 		[4, 2, 7],
 	]);
 });
+
+test("SetQuestDone closes a known quest without a word, and brings no unheard one into the book (QUESTDONE-1)", () => {
+	const told = [];
+	const journal = new Journal(
+		{ gameTime: 99, locals: { find: () => ({ value: 5 }) } },
+		{ hasMiscFeedback: () => true, getString: (ref) => `text ${ref}`, emit: (e) => told.push(e) },
+	);
+	link("addjournalentry")(null, action(10, JournalSection.Unsolved), { journal });
+	assert.equal(told.length, 1);
+	link("setquestdone")(null, action(10), { journal });
+	link("setquestdone")(null, action(34113), { journal });
+	assert.deepEqual(shape(journal), [[10, JournalSection.Solved, 0]]);
+	assert.equal(told.length, 1, "the log does not repeat the old text");
+	link("addjournalentry")(null, action(11, JournalSection.Unsolved), { journal });
+	assert.equal(told.length, 2);
+});

@@ -277,7 +277,7 @@ test("the styled log prints names in capitals and breaks lines between messages,
 	assert.equal(area.style.markup("Paused"), "Paused");
 	assert.equal(area.style.markup(line), `\n${shown}`, "plain text leaves the pen on its line");
 	assert.equal(area.style.optionPrefix(3), "3. ");
-	assert.equal(area.capital, false, "no green first letter (LOGCAP-1)");
+	assert.ok(!area.capital, "no green first letter (LOGCAP-1)");
 	assert.equal(area.textContainer.font.id, "text", "and plain lines are as large as the others");
 	assert.equal(area.style.color(new Color(0x4b4b4bff), COLOR_TYPE.SELECTED).r, 170);
 });

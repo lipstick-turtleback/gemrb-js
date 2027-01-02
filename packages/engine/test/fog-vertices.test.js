@@ -51,7 +51,7 @@ test("geometry fog reaches the capable Video driver with the authored vertices a
 		true,
 	);
 	assert.deepEqual(calls[0].vertices.slice(0, 6), [32, 40, 16, 24, 48, 24]);
-	assert.deepEqual(calls[0].alpha, [128, 128, 128, 128, 128, 0, 128, 0, 0, 128, 0, 128]);
+	assert.deepEqual(calls[0].alpha, [64, 128, 128, 64, 128, 0, 64, 0, 0, 64, 0, 128]);
 	assert.equal(calls[0].flags, BlitFlags.BLENDED);
 	fog.drawFogSmoothing({ x: 16, y: 24 }, FogDirection.NW, BlitFlags.NONE, FogDirection.O);
 	assert.deepEqual(calls[1].alpha, [0, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 255]);
@@ -109,24 +109,26 @@ test("DrawFogCellVertices: side fill bits, halved centers, 0xDB6 full fill, HALF
 	const { ctx, draws } = geometryCtx();
 	const D = FogDirection;
 	ctx.drawFogCellVertices({ x: 0, y: 0 }, D.N, BlitFlags.NONE);
-	// N fills vertices 1,2,4,11 plus the halving set {0,3,6,9} at full alpha;
-	// the rest are 0 except halving vertices (all set here)
-	assert.deepEqual(draws[0].a, [255, 255, 255, 255, 255, 0, 255, 0, 0, 255, 0, 255]);
+	// N fills vertices 1,2,4,11; the centre {0,3,6,9} lies halfway down the slope, so a row of cells has one
+	// even edge. Upstream leaves it dark, which gives every cell a tooth (FOGTEETH-1).
+	assert.deepEqual(draws[0].a, [127, 255, 255, 127, 255, 0, 127, 0, 0, 127, 0, 255]);
 	assert.equal(draws[0].f, BlitFlags.BLENDED);
 	// all four sides → fillBits 0xFFF; with N|S only, centers stay dark
 	ctx.drawFogCellVertices({ x: 0, y: 0 }, D.N | D.S | D.E | D.W, BlitFlags.HALFTRANS);
 	assert.deepEqual(draws[1].a, Array(12).fill(128), "HALFTRANS base alpha 128");
-	// W alone: vertices 1,8,10,11 + halving set; unset halving vertices would halve
+	// W alone: vertices 1,8,10,11 and the halved centre
 	ctx.drawFogCellVertices({ x: 0, y: 0 }, D.W, BlitFlags.NONE);
-	assert.deepEqual(draws[2].a, [255, 255, 0, 255, 0, 0, 255, 0, 255, 255, 255, 255]);
+	assert.deepEqual(draws[2].a, [127, 255, 0, 127, 0, 0, 127, 0, 255, 127, 255, 255]);
+	// a corner: the centre lies on the dark diagonal
+	ctx.drawFogCellVertices({ x: 0, y: 0 }, D.NW, BlitFlags.NONE);
+	assert.deepEqual(draws[3].a, [255, 255, 255, 255, 255, 0, 255, 0, 255, 255, 255, 255]);
 });
 
-test("DrawFogCellVertices halves an unfilled center vertex unless fillBits is 0xDB6 (:217–227)", () => {
+test("DrawFogCellVertices without a direction draws the centre only (:217–227)", () => {
 	const ctx = Object.create(FogRenderer.prototype);
 	ctx.videoCanRenderGeometry = true;
 	const seen = [];
 	ctx.renderFogGeometry = () => seen.push(ctx.fogColors.map((c) => c.a));
-	// direction 0: fillBits = halving bits only, so every center is filled, nothing halved
 	ctx.drawFogCellVertices({ x: 0, y: 0 }, 0, BlitFlags.NONE);
 	assert.deepEqual(seen[0], [255, 0, 0, 255, 0, 0, 255, 0, 0, 255, 0, 0]);
 });

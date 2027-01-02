@@ -3,8 +3,8 @@
 // the interrupt roll's chance arithmetic with literals, and the three script actions that rewrite
 // the chance at runtime. Oracle: `RAND(0, 99) < chance` and the zero-field gate
 // (Map.cpp:2939–2950), SetRestEncounterProbabilityDay/Night (Actions.cpp:4883–4894),
-// SetRestEncounterChance (Actions.cpp:4896–4902). Port: core/Map.js:1729–1741,
-// core/GameScript/ActionLinks.js:3444–3451,4347–4361.
+// SetRestEncounterChance (Actions.cpp:4896–4902). Port: core/Map.js:1758–1770,
+// core/GameScript/ActionLinks.js:3463–3470,4347–4361.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Game } from "@gemrb-js/engine/core/Game.js";

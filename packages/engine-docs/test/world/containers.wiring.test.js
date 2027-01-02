@@ -3,8 +3,8 @@
 // interaction was "still to be wired". It is wired end to end: the ARE importer mounts a
 // container with its outline polygon and position (AREImporter.cpp:694–791 →
 // plugins/AREImporter/AREImporter.js:303–337), and the point form of TileMap::GetContainer
-// (TileMap.cpp:175–197 → core/TileMap.js:158–174) answers by that polygon, not by the bbox,
-// which is what the cursor calls at core/GUI/GameControl.js:2893.
+// (TileMap.cpp:175–197 → core/TileMap.js:155–172) answers by that polygon, not by the bbox,
+// which is what the cursor calls at core/GUI/GameControl.js:2913.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { TileMap } from "@gemrb-js/engine/core/TileMap.js";

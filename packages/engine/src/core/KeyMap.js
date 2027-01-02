@@ -65,6 +65,8 @@ export class KeyMap {
 	constructor(services = {}) {
 		this.services = services;
 		this.keymap = new StringMap(); // KeyMap.h:32
+		/** Port addition (KEYPAGE-1): the key the file gives each row, for the button "Default". */
+		this.fileKeys = new Map();
 	}
 
 	/** InitializeKeyMap (KeyMap.cpp:19–100). */
@@ -108,7 +110,8 @@ export class KeyMap {
 			if (RESERVED_KEY_NAMES.has(val)) continue; // KeyMap.cpp:55
 			// KeyMap.cpp:56–59 — "win1", "win2", "menu": multi-char or already set.
 			if (val.length > 1 || this.keymap.get(val) !== null) {
-				Log(LogLevel.WARNING, "KeyMap", "Ignoring key {}", val); // KeyMap.cpp:69–70
+				// KeyMap.cpp:69–70. A key given twice is a note: GemRB's own file names A twice for the same command (QUIETLOG-1).
+				Log(val.length > 1 ? LogLevel.WARNING : LogLevel.MESSAGE, "KeyMap", "Ignoring key {}", val);
 				continue;
 			}
 
@@ -127,6 +130,7 @@ export class KeyMap {
 			// KeyMap.cpp:73–75 — lookup by either key or name.
 			this.keymap.set(val, func);
 			this.keymap.set(key, func);
+			this.fileKeys.set(key, func.key);
 		}
 		return true;
 	}
@@ -177,6 +181,11 @@ export class KeyMap {
 		if (former !== null) former.key = 0;
 		this.keymap.set(keystr, func);
 		return true;
+	}
+
+	/** Port addition (KEYPAGE-1): the key of a row in the game's own file, 0 for none. */
+	defaultKey(name) {
+		return this.fileKeys.get(name.toLowerCase()) ?? 0;
 	}
 
 	/** LookupFunction (KeyMap.cpp:130–133). */

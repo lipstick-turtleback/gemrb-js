@@ -2539,6 +2539,16 @@ test("State:Sleep bloodrage/elf veto + HELPLESS|SLEEP + no-awaken (FXOpcodes.cpp
 	assert.ok(a.hasSpellState(OpcodeParams.SS_NOAWAKE), "no-awaken spell state");
 	assert.ok(hasIcon(a, PI.SLEEP), "sleep icon");
 	assert.equal(a.InterruptCasting, true, "casting interrupted");
+	// IWD2: damage wakes the sleeper, unless the spell's parameter says otherwise (SLEEPWAKE-1)
+	const sleepOfIwd2 = buildFxOpcodes({ ...ctx, gameType: "iwd2" }).find(
+		(d) => d.name === "State:Sleep",
+	);
+	for (const Parameter2 of [0, 1]) {
+		const sleeper = wiredActor(reg);
+		sleepOfIwd2.fn(sleeper, sleeper, fx({ FirstApply: 0, TimingMode: 0, Parameter2 }));
+		assert.ok(sleeper.stateGet(IE.STATE_SLEEP));
+		assert.equal(sleeper.hasSpellState(OpcodeParams.SS_NOAWAKE), Parameter2 === 1);
+	}
 	// iwd2 elf (race 2) immune
 	const elf = wiredActor(reg, {}, { [IE.IE_RACE]: 2 });
 	const iwd2 = { ...ctx, hasFeature: (f) => f === GFFlags.RULES_3ED };
@@ -3934,7 +3944,7 @@ test("StoneSkinModifier zero/dead veto + skins (FXOpcodes.cpp:6298)", () => {
 	assert.ok(b.hasSpellState(OpcodeParams.SS_IRONSKIN));
 });
 
-test("r1708: stoneskin runs SetGradient(fullstone=14) and sanctuary locks fullwhite=71 (FXOpcodes.cpp:860–881, 5007)", () => {
+test("r1708: stoneskin runs SetGradient(fullstone=72) and sanctuary locks fullwhite=71 (FXOpcodes.cpp:860–881, 5007)", () => {
 	const reg = buildRegistry();
 	const ctx = {
 		resolveEffect: (n) => reg.resolveEffect(n),
@@ -3951,16 +3961,39 @@ test("r1708: stoneskin runs SetGradient(fullstone=14) and sanctuary locks fullwh
 	for (const name of ["StoneSkinModifier", "StoneSkin2Modifier"]) {
 		const a = wiredActor(reg);
 		const locks = recorder(a);
+		for (let i = 0; i < 7; i++) a.Modified[IE.IE_COLORS + i] = 0x12345678;
 		byName(name).fn(a, a, fx({ Parameter1: 4, Parameter2: 0 }));
-		assert.deepEqual(locks, [new Array(7).fill(14)], `${name} locks the plugin's stone gradient`);
+		assert.deepEqual(locks, [new Array(7).fill(72)], `${name} locks the plugin's stone gradient`);
 		for (let i = 0; i < 7; i++)
-			assert.equal(a.getStat(IE.IE_COLORS + i) >>> 0, 0x0e0e0e0e, `${name} IE_COLORS+${i}`);
+			assert.equal(a.getStat(IE.IE_COLORS + i) >>> 0, 0x12345648, `${name}: the body only`);
 	}
 	const s = wiredActor(reg);
 	const sanctuaryLocks = recorder(s);
 	assert.ok(byName("Overlay:Sanctuary"), "Overlay:Sanctuary is registered");
 	byName("Overlay:Sanctuary").fn(s, s, fx({ Parameter1: 0, Parameter2: 0 }));
 	assert.deepEqual(sanctuaryLocks, [new Array(7).fill(71)], "non-EE sanctuary locks fullwhite");
+});
+
+test("the dice of a stoneskin fall once, and hits wear it away (STONEDICE-1)", () => {
+	const reg = buildRegistry();
+	let rolls = 0;
+	const ctx = {
+		resolveEffect: (n) => reg.resolveEffect(n),
+		hasFeature: (f) => f === GFFlags.HAS_EE_EFFECTS || f === GFFlags.IWD_REST_SPAWNS,
+		roll: (_d, _s, add) => add + ++rolls,
+	};
+	const D = buildFxOpcodes(ctx).find((d) => d.name === "StoneSkinModifier");
+	const a = wiredActor(reg);
+	const locks = [];
+	a.getAnims = () => ({ lockPalette: (g, equipment) => locks.push([g[0], equipment]) });
+	const skin = fx({ Parameter1: 5, Parameter2: 1, FirstApply: 1 });
+	D.fn(a, a, skin);
+	assert.equal(a.getStat(IE.IE_STONESKINS), 6);
+	skin.FirstApply = 0;
+	for (let i = 0; i < 50; i++) D.fn(a, a, skin);
+	assert.equal(a.getStat(IE.IE_STONESKINS), 6, "still what was rolled");
+	assert.deepEqual(locks[0], [14, true], "Icewind Dale's stone covers the weapons too");
+	assert.equal(a.getStat(IE.IE_COLORS) >>> 0, 0x0e0e0e0e);
 });
 
 test("r1708: Actor.setLockedPalette reaches CharAnimations.lockPalette (Actor.cpp:2310–2314)", () => {
@@ -6348,16 +6381,37 @@ test("createItemCore charges + Item:CreateDays/CreateInSlot/Remove/RemoveInvento
 	// Item:CreateInSlot: setSlotItemRes + transform (INSTANT_LIMITED → remove)
 	const set = [];
 	const b = wiredActor(reg);
-	b.inventory = { setSlotItemRes: (...args) => set.push(args) };
-	const bfx = fx({ Resource: "SW1H01", Parameter2: 3, TimingMode: FX_DURATION.INSTANT_LIMITED });
-	const bctx = { ...ctx, querySlot: (s) => s + 10 };
+	b.inventory = {
+		killSlot: (slot) => set.push(["old", slot]),
+		setSlotItemRes: (...args) => set.push(args),
+		equipItem: (slot) => set.push(["worn", slot]),
+	};
+	// CDIWDTR1 of IWD:EE gives the troll its regeneration back: slot 7 is the left ring (CREATESLOT-1)
+	const bfx = fx({ Resource: "REG1HP2", Parameter1: 7, TimingMode: FX_DURATION.INSTANT_LIMITED });
+	const bctx = { ...ctx, querySlotEffects: (slot) => (slot === 7 ? 1 : 4) };
 	const res = buildFxOpcodes(bctx)
 		.find((d) => d.name === "Item:CreateInSlot")
 		.fn(b, b, bfx);
-	assert.equal(set[0][1], 13, "querySlot");
+	assert.deepEqual(set, [
+		["old", 7],
+		["REG1HP2", 7, -1, 0, 0],
+		["worn", 7],
+	]);
 	assert.equal(res, FX_RESULT.APPLIED);
 	assert.equal(bfx.Opcode, reg.resolveEffect("Item:Remove"));
 	assert.equal(bfx.TimingMode, FX_DURATION.DELAY_PERMANENT);
+	// Putting it on applies every effect again: this one has to be over by then, or it puts it on for ever
+	const once = fx({
+		Resource: "REG1HP2",
+		Parameter1: 7,
+		TimingMode: FX_DURATION.INSTANT_PERMANENT,
+	});
+	let over;
+	b.inventory.equipItem = () => (over = once.TimingMode);
+	buildFxOpcodes(bctx)
+		.find((d) => d.name === "Item:CreateInSlot")
+		.fn(b, b, once);
+	assert.equal(over, FX_DURATION.JUST_EXPIRED);
 	// Item:Remove: destroyItem + reinit
 	let destroyed = null,
 		reinited = 0;

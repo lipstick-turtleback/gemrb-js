@@ -512,22 +512,6 @@ test("EE boot and area loading report only the known startup diagnostics", {
 		// (docs/engine/verification/known-issues.md, Platform / host).
 		"WARN [Core] No Audio Driver Available (headless harness).",
 		"WARN [ResourceManager] Couldn't find PRO 'SPCONEFI'.",
-		// BG2:EE ships these tables with a "2DA V2.0" signature; upstream warns on
-		// anything but "2DA V1.0" and still parses (2DAImporter.cpp:25–30, r1390).
-		"WARN [2DAImporter] Bad signature (CLASTEXT)! Complaining, but not ignoring...",
-		"WARN [2DAImporter] Bad signature (KITLIST)! Complaining, but not ignoring...",
-		"WARN [2DAImporter] Bad signature (NUMWSLOT)! Complaining, but not ignoring...",
-		"WARN [2DAImporter] Bad signature (CLSWPBON)! Complaining, but not ignoring...",
-		"WARN [2DAImporter] Bad signature (SKILLDEX)! Complaining, but not ignoring...",
-		"WARN [2DAImporter] Bad signature (NPCLEVEL)! Complaining, but not ignoring...",
-		"WARN [2DAImporter] Bad signature (WEAPPROF)! Complaining, but not ignoring...",
-		"WARN [2DAImporter] Bad signature (INTMOD)! Complaining, but not ignoring...",
-		"WARN [2DAImporter] Bad signature (HPCLASS)! Complaining, but not ignoring...",
-		// read during boot since r1483 (Interface::ReadMusicTable, Interface.cpp:1117)
-		"WARN [2DAImporter] Bad signature (SONGLIST)! Complaining, but not ignoring...",
-		"WARN [2DAImporter] Bad signature (STATDESC)! Complaining, but not ignoring...", // STATEICON-1 reads it with the fonts
-		// EE's keymap.ini binds 'a' twice; upstream warns and keeps the first (KeyMap.cpp:69–70, r1403)
-		"WARN [KeyMap] Ignoring key a",
 		// r1639: AddGameOverrides passes flags = 0 for the game folders (Interface.cpp:221–278),
 		// and a stock BG2:EE install has no lang/en_US/movies, sounds/, portraits/ or override/
 		// at the game root — upstream logs exactly these four lines and carries on.
@@ -535,28 +519,6 @@ test("EE boot and area loading report only the known startup diagnostics", {
 		"WARN [ResourceManager] Invalid path given: portraits (Portraits)",
 		"WARN [ResourceManager] Invalid path given: sounds (Sounds)",
 		"WARN [ResourceManager] Invalid path given: override (Override)",
-		// r1744 (wave-13 S6-02): FollowPath (action 37) is unbound in GemRB too — IESDP marks
-		// it `unknown: true` and Actions.cpp has no entry, so a BG2:EE script that issues it
-		// logs the same line upstream. Recorded in docs/engine/verification/known-issues.md.
-		// The line prints through printFunction (GameScript.cpp:1327–1335), which prints the
-		// IDS symbol whole — the fmt field's width equals the paren index, so it never truncates
-		// (W17-S6-09; r1773 had wrongly cut the parameter list off).
-		"WARN [GameScript] Couldn't assign function to action: 37 followpath()",
-		// r2126 (PARTY-AI-ACTIONS-2): 390 DisableAI, 406 ContinueGame and 470 WaitForVoiceChannel
-		// are in BG2:EE's action.ids and in no oracle table row, so the loader reports all three
-		// exactly as upstream does; the two "action 390" lines are the instant-flag and actsleep
-		// passes answering the same unbound id (one line each, then ignored).
-		"WARN [GameScript] Couldn't assign function to action: 390 disableai(o:object*,i:disable*boolean)",
-		"WARN [GameScript] Couldn't assign function to action: 406 continuegame(i:state*boolean)",
-		"WARN [GameScript] Couldn't assign function to action: 470 waitforvoicechannel()",
-		"WARN [GameScript] instant action 390 (disableai(o:object*,i:disable*boolean)) doesn't exist, ignoring",
-		"WARN [GameScript] actsleep action 390 (disableai(o:object*,i:disable*boolean)) doesn't exist, ignoring",
-		// r1773 (rule 12 port addition): GemRB's unhardcoded/shared/gemact.ids declares two
-		// override actions with no Actions.cpp handler (93 LeaveAreaName, 399 ApplySpellPointRes);
-		// upstream's SetupOverrideActions builds the message and drops it without logging
-		// (GameScript.cpp:1610–1615, the same silent shape), the port reports them.
-		"WARN [GameScript] Couldn't assign function to override action: 93 leaveareaname(o:target*)",
-		"WARN [GameScript] Couldn't assign function to override action: 399 applyspellpointres(p:target*,s:spellname*)",
 		// r1757 (wave-14 S2-06): upstream mounts config.CustomFontPath with no RM_SILENT
 		// (Interface.cpp:425), so a host whose default font directory is absent logs this.
 		"WARN [ResourceManager] Invalid path given: /usr/share/fonts/TTF (CustomFonts)",
@@ -571,7 +533,6 @@ test("EE boot and area loading report only the known startup diagnostics", {
 		"no startup diagnostic outside docs/engine/verification/known-issues.md",
 	);
 	assert.ok(seen.includes("WARN [Core] No Video Driver Available (headless harness)."));
-	assert.ok(seen.includes("WARN [KeyMap] Ignoring key a"));
 	if (!hasCone) assert.ok(seen.some((line) => line.includes("Couldn't find PRO 'SPCONEFI'")));
 	seen.length = 0;
 	for (const name of ["AR0604", "AR2400", "AR5203"]) {
@@ -602,10 +563,7 @@ test("EE boot and area loading report only the known startup diagnostics", {
 	// that nothing else appears.
 	assert.deepEqual(
 		seen.filter((l) => l.includes("Bad signature")).sort(),
-		[
-			"WARN [2DAImporter] Bad signature (BACKSTAB)! Complaining, but not ignoring...",
-			"WARN [2DAImporter] Bad signature (INTMOD)! Complaining, but not ignoring...",
-		],
+		[],
 		"area loads only add the upstream 2DA V2.0 signature warnings",
 	);
 	assert.deepEqual(
@@ -962,7 +920,7 @@ test("an EE area floor composes with no compression service passed (PVRZ pages v
 	// AR0600's tileset is nine zlib-deflated PVRZ pages (DXT5). Upstream's PVRZImporter decompresses
 	// them through DecompressStream → the ZLibManager plugin (PVRZImporter.cpp:18–28, Plugin.h:46–57) — the
 	// compressor is an engine plugin, not a per-call service. Boot installs the platform codec
-	// (game-sources.js:175), so composeAreaView must paint the authored floor with `compression`
+	// (game-sources.js:173), so composeAreaView must paint the authored floor with `compression`
 	// left out; before r1510 every page failed with "unsupported file format" and the floor
 	// composed completely blank.
 	const { bootEngine, composeAreaView } = await import("../src/index.js");

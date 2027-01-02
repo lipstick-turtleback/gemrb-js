@@ -23,14 +23,14 @@ A correction that holds for every game belongs to none of them: it is written in
 
 `games/index.js` picks the profile by the type of the running game. Games without a profile keep the upstream layout.
 
-| File       | Content                                                                                                      |
-| ---------- | ------------------------------------------------------------------------------------------------------------ |
-| `ee.js`    | what follows from the controls of a page and so holds for every Enhanced Edition, and helpers for the others |
-| `bg2ee.js` | the measured places of BG2:EE                                                                                |
-| `bgee.js`  | the measured places of BG1:EE, and its numbers of texts                                                      |
-| `iwdee.js` | independent portraits, book grids, dialog insets, options and string numbers for IWD:EE                      |
-| `iwd2.js`  | the script heading, missing legacy scroll bar images and the smooth letters of its picture fonts             |
-| `pstee.js` | the fonts and rule corrections that Planescape: Torment EE shares; its windows are PST's own                 |
+| File       | Content                                                                                                                                                                                                                       |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ee.js`    | what follows from the controls of a page and so holds for every Enhanced Edition, and helpers for the others                                                                                                                  |
+| `bg2ee.js` | the measured places of BG2:EE                                                                                                                                                                                                 |
+| `bgee.js`  | the measured places of BG1:EE, and its numbers of texts                                                                                                                                                                       |
+| `iwdee.js` | independent portraits, book grids, dialog insets, options and string numbers for IWD:EE                                                                                                                                       |
+| `iwd2.js`  | the script heading, missing scroll bar images, the smooth letters of its picture fonts, the margin of its texts, its action bar, the narrow panel, the labels of its shops, sleepers who wake when hurt, and casts in the log |
+| `pstee.js` | the fonts and rule corrections that Planescape: Torment EE shares; its windows are PST's own                                                                                                                                  |
 
 The [IWD2 review](../../../../docs/engine/archive/audits/audit-iwd2-window-content-2026-12-27.md) identified two exceptions.
 CHUImporter.cpp:305–309 uses the supplied font. Only GUIREC 11 control 0x0fffffff substitutes NORMAL for GBTNSTD.
@@ -45,6 +45,9 @@ The shared code never asks for the game. It asks for the correction by its id, o
 - `planks` of the profile: the middle of the plank that the art paints behind a title or a name. The label moves until its letters stand
   there (`placeOnPlank`, PLANK-1). The middle of the letters is asked of the font: halfway between that of a capital and that of a small letter.
   `tools/chu-planks.mjs` measures the art of IWD:EE and writes the list.
+- `plainFonts`: the font a label gets in place of the one its file names (PLAINLABEL-1).
+- `pageFont`: the font of a large box of text, and how large such a box is (PAGETEXT-1).
+- `labelShifts`: how far a label moves to the middle of its plate (LABELPLATE-1), and `itemPlate`: where the name of an item goes (ITEMNAME-1).
 - `skillRoom`: the frames that the art paints around the skills on the level-up page. A class without skills gets the text on its weapons there,
   over a plain piece of the same art (`coverArt`, SKILLROOM-1).
 - `textRef(svc, 34586)`: the scripts name texts by BG2's numbers; this gives the game's own (BGEE-TEXT-1). Only for numbers in the code. One from a file of the game is right already.
@@ -134,15 +137,16 @@ every Enhanced Edition (SPELLSORT-1); upstream names BG2 and BG1:EE only (`GUIMG
 Every bar of both games was measured at both ends, also those that show only with a long text. Where one touched the
 frame, it moved:
 
-| Page                                                                                                           | What was wrong                                                                                | Now                                                              | Id           |
-| -------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | ------------ |
-| level-up, list of proficiencies                                                                                | the bar stood on the frame                                                                    | 21 px to the left in BG2:EE, 17 in BG1:EE, with the buttons      | POINTBAR-1   |
-| shop: buy and sell, steal, bag                                                                                 | both bars on the frame beside the lists, their lower ends on it below                         | inside the lists, 6 px from the frame; the names end before them | STOREBAR-1   |
-| shop: identify, heal, drinks in BG1:EE                                                                         | the bar beside the middle of its strip                                                        | in the middle                                                    | STOREBAR-1   |
-| inventory, record: boxes of numbers                                                                            | right side or lower end on the frame                                                          | inside, and the text ends at the bar                             | TEXTBAR-1    |
-| journal                                                                                                        | the lower end on the frame                                                                    | 5 px shorter in BG2:EE, 4 in BG1:EE                              | TEXTBAR-1    |
-| sound options                                                                                                  | the bar of the description outside its box                                                    | at the right edge of the box                                     | TEXTBAR-1    |
-| save: the Cancel button                                                                                        | 4 px above the middle of its painted frame in BG2:EE                                          | in the middle, as on the page for loading                        | SAVECANCEL-1 |
-| load and save                                                                                                  | the upper end across the frame in BG2:EE, on it in BG1:EE; 8 and 2 px apart on the two pages  | below it, at one place on both pages                             | BARPLACE-1   |
-| note on the map, messages, new priest spells, portrait of one's own in BG2:EE; level-up and creation in BG1:EE | an end or a side on the frame, some only with a long text                                     | up to 10 px shorter, some 5 or 6 px to the left                  | BARPLACE-1   |
-| contingency, dual class in BG1:EE                                                                              | rod and knob drawn with the picture of the upper arrow, since the file leaves the numbers out | the pictures that all other bars have                            | BARFRAMES-1  |
+| Page                                                                                                           | What was wrong                                                                                | Now                                                                       | Id           |
+| -------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ------------ |
+| level-up, list of proficiencies                                                                                | the bar stood on the frame                                                                    | 23 to 26 px to the left, with the names and the buttons                   | POINTBAR-1   |
+| second class, list of proficiencies                                                                            | the bar stood on the post between the panels                                                  | inside the list, 30 and 33 px to the left, with the names and the buttons | DUALBAR-1    |
+| shop: buy and sell, steal, bag                                                                                 | both bars on the frame beside the lists, their lower ends on it below                         | inside the lists, 6 px from the frame; the names end before them          | STOREBAR-1   |
+| shop: identify, heal, drinks in BG1:EE                                                                         | the bar beside the middle of its strip                                                        | inside the list, as in a shop                                             | STOREBAR-1   |
+| inventory, record: boxes of numbers                                                                            | right side or lower end on the frame                                                          | inside, and the text ends at the bar                                      | TEXTBAR-1    |
+| journal                                                                                                        | the lower end on the frame                                                                    | 5 px shorter in BG2:EE, 4 in BG1:EE                                       | TEXTBAR-1    |
+| sound options                                                                                                  | the bar of the description outside its box                                                    | at the right edge of the box                                              | TEXTBAR-1    |
+| save: the Cancel button                                                                                        | 4 px above the middle of its painted frame in BG2:EE                                          | in the middle, as on the page for loading                                 | SAVECANCEL-1 |
+| load and save                                                                                                  | the upper end across the frame in BG2:EE, on it in BG1:EE; 8 and 2 px apart on the two pages  | below it, at one place on both pages                                      | BARPLACE-1   |
+| note on the map, messages, new priest spells, portrait of one's own in BG2:EE; level-up and creation in BG1:EE | an end or a side on the frame, some only with a long text                                     | up to 10 px shorter, some 5 or 6 px to the left                           | BARPLACE-1   |
+| contingency, dual class in BG1:EE                                                                              | rod and knob drawn with the picture of the upper arrow, since the file leaves the numbers out | the pictures that all other bars have                                     | BARFRAMES-1  |

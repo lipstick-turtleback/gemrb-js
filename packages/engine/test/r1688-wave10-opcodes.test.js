@@ -137,6 +137,13 @@ test("W10-OPC-9: the UseAsLibrary branches write upstream's values", () => {
 	assert.equal(plain.firstApply, 0, "the marker is blank padding outside library mode");
 });
 
+test("an effect with a number in its special place is saved with its resources (UNIONCOPY-1)", () => {
+	const saved = decodeCreEffect(
+		putEffectV2(fx({ Opcode: 232, IsVariable: 10, Resource: "CDIWDTR1" })),
+	);
+	assert.equal(saved.resource?.toUpperCase?.() ?? saved.Resource, "CDIWDTR1");
+});
+
 test("W10-OPC-10: Spell:Remove depletes like upstream, both loop shapes", () => {
 	const reg = registry();
 	const remove = reg.findEffect("Spell:Remove");

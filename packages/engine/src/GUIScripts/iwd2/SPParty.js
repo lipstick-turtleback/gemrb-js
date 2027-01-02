@@ -86,25 +86,18 @@ function leaveFor(script, svc) {
 	svc.setNextScript?.(script);
 }
 
-/**
- * ModifyPress (SPParty.py:73–80) — only the first entry is implemented upstream; the
- * rest is its own comment ("here come the real modifications"), and the button stays
- * inert rather than guessing. Logged so the click is not silent (rule 12).
- */
-export function modifyPress(svc) {
-	const pos = svc.getVar("PartyIdx") + svc.getVar("TopIndex");
-	if (pos === 0) {
-		leaveFor("SPPartyFormation", svc);
-		return;
-	}
-	Log(LogLevel.MESSAGE, "iwd2/SPParty", "ModifyPress: party row {} has no modifier yet", pos);
-}
-
-/** DonePress (SPParty.py:82–98) — row 0 to the formation screen, any other to SPParty2. */
+/** DonePress (SPParty.py:82–98) — row 0 to the formation screen, any other to SPParty2, which creates the heroes first. */
 export function donePress(svc) {
-	const pos = svc.getVar("PartyIdx");
+	const pos = svc.getVar("PartyIdx") + (svc.getVar("TopIndex") || 0); // :84 forgets a list that was scrolled
 	leaveFor(pos === 0 ? "SPPartyFormation" : "SPParty2", svc);
 }
+
+/**
+ * ModifyPress (SPParty.py:73–80). Port deviation (rule 25; PARTYMOD-1): upstream has only the first entry and a comment
+ * for the others ("here come the real modifications"). The page that Done leads to has a button for every hero, where
+ * one can be looked at, removed and replaced, so Modify leads there with every party.
+ */
+export const modifyPress = donePress;
 
 /**
  * LoadPartyCharacters (SPParty.py:116–124) — create the selected tag's `Char1…CharN`
@@ -160,7 +153,9 @@ export function onLoad(svc) {
 	doneButton?.setHotKey?.(GEM_KEY.RETURN, 0, false);
 
 	const scrollbar = partySelectWindow.getControl(SCROLLBAR); // :37–38
-	if (scrollbar) controlSetVarAssoc(svc.gs ?? svc, scrollbar, "TopIndex", 0);
+	// Port deviation (rule 25; BARRANGE-1): :38 has no range, so the list scrolled on over empty rows.
+	const last = Math.max(0, partyCount - ROW_COUNT);
+	if (scrollbar) controlSetVarAssoc(svc.gs ?? svc, scrollbar, "TopIndex", 0, 0, last);
 
 	// :40–44 — six radio rows, each bound to PartyIdx = its own number.
 	for (let i = 0; i < ROW_COUNT; i++) {

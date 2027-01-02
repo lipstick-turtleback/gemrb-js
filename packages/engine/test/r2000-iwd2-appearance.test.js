@@ -41,7 +41,8 @@ function captureLogs(fn) {
  */
 function picturesTable() {
 	return new Table(
-		"2DA V1.0\n*\nGENDER MINOR MAJOR SKIN HAIR\n" +
+		// GemRB's own table has the last two headings the wrong way round (DOLLCOLOR-1)
+		"2DA V1.0\n*\nGENDER MINOR MAJOR HAIR SKIN\n" +
 			"HUMANM 1 2 3 4 5\nHUMANF 2 6 7 8 9\nELFM 1 10 11 12 13",
 	);
 }
@@ -68,7 +69,9 @@ function scene({ gender = 2, portrait = "HUMANF", tables = new Map(), paperDoll 
 		GetVar: (name) => svc.getVar(name),
 		getPlayer: () => actor,
 		GetPlayerStat: () => gender,
-		GetPlayerPortrait: () => ({ ResRef: portrait, Sprite: null }),
+		// the hero has no portrait yet, the choice is a token (DOLLCOLOR-1)
+		GetPlayerPortrait: () => ({ ResRef: "None", Sprite: null }),
+		GetToken: (name) => (name === "LargePortrait" ? portrait : ""),
 		loadTable: (name) => {
 			log.tablesRead.push(name);
 			return tables.get(String(name).toLowerCase()) ?? null;
@@ -110,9 +113,9 @@ test("Appearance.py:24–29 — the colours come from the chosen portrait's row"
 	assert.equal(stats[IE.IE_MAJOR_COLOR], 7, ":37 — MAJOR");
 	assert.equal(stats[IE.IE_SKIN_COLOR], 8, ":38 — SKIN");
 	assert.equal(stats[IE.IE_HAIR_COLOR], 9, ":41 — HAIR");
-	assert.equal(stats[IE.IE_METAL_COLOR], 0x17171717, ":35 — 0x17 spread over every byte");
-	assert.equal(stats[IE.IE_LEATHER_COLOR], 0x1b1b1b1b, ":39 — fixed 0x1b");
-	assert.equal(stats[IE.IE_ARMOR_COLOR], 0x16161616, ":40 — fixed 0x16");
+	assert.equal(stats[IE.IE_METAL_COLOR], 30 * 0x01010101, "the metal of the original");
+	assert.equal(stats[IE.IE_LEATHER_COLOR], 23 * 0x01010101, "its leather");
+	assert.equal(stats[IE.IE_ARMOR_COLOR], 30 * 0x01010101, "its armour");
 	assert.equal(getStanceAnim(), "G11", ":16 — the IWD2 stance is installed by this page");
 });
 

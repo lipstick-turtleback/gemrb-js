@@ -103,7 +103,7 @@ export function positionStepWin(window, svc, classicOffset = 0, overview = undef
  */
 export function showChoice(window, name, choice) {
 	getGuiDictionary().set(name, choice);
-	window.redrawControls(name);
+	window?.redrawControls?.(name);
 }
 
 /** Port seam: the actor that GemRB.GetVar("Slot") + GetPlayerStat address

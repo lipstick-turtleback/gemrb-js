@@ -24,7 +24,7 @@ const actorAt = (y, dead = false) => ({
 	Pos: new Point(0, y),
 	getStat: () => (dead ? 0x800 : 0), // IE_STATE_ID & STATE_DEAD
 });
-// Map.js:124 — Priority::Display is the *non-zero* queue id, and SelectObject
+// Map.js:125 — Priority::Display is the *non-zero* queue id, and SelectObject
 // folds every Display-queue actor to key 0 (`if (q) actorh = 0`, Map.cpp:91–92).
 const DISPLAY = 1;
 const RUN_SCRIPTS = 0;

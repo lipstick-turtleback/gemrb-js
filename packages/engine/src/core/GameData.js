@@ -614,11 +614,13 @@ export class GameData {
 			if (!this.RtRows.has(itm.ItemResRef.toLowerCase())) {
 				const item = this.getItem(itm.ItemResRef, true);
 				if (!item) {
+					// Interface.cpp:3425. Port deviation (QUIETLOG-7): an error upstream, but the games were shipped so. In
+					// Icewind Dale II the slimes carry such an item, and RNDTRES.2DA names 00CIShiC, which nobody made.
 					this.#log(
-						"error",
+						"message",
 						"Interface",
-						`Nonexistent random item (bad table entry) detected: ${itm.ItemResRef}`,
-					); // Interface.cpp:3425
+						`Item ${itm.ItemResRef}, named by a ${loop ? "treasure table" : "creature"}, is not in the game: left out`,
+					);
 					return false;
 				}
 				// try detecting malformed / placeholder items, present in iwd2
@@ -971,7 +973,7 @@ export class GameData {
 	 * the table use the highest column. A missing table is ignored forever. */
 	getXPBonus(bonusType, level) {
 		if (xpBonusIgnore) return 0;
-		const xpBonus = this.loadTable("xpbonus");
+		const xpBonus = this.loadTable("xpbonus", true); // QUIETLOG-1: IWD2 has none
 		if (!xpBonus) {
 			xpBonusIgnore = true;
 			return 0;
@@ -1335,7 +1337,7 @@ export class GameData {
 	getItemAnimation(itemRef) {
 		if (this._ignoreItemAnim) return 0;
 		if (this.itemAnims.size === 0) {
-			const table = this.loadTable("itemanim");
+			const table = this.loadTable("itemanim", true); // QUIETLOG-1: only some games have it
 			if (!table) {
 				this._ignoreItemAnim = true;
 				return 0;
@@ -1414,7 +1416,7 @@ export class GameData {
 	/** GetFactoryResource (GameData.cpp:310–360) — verified, unit-tested (gamedata.test.js). */
 	getFactoryResource(resName, type, silent = false) {
 		if (!resName) {
-			Log(LogLevel.WARNING, "GameData", "GetFactoryResource refused an empty resref");
+			Log(LogLevel.MESSAGE, "GameData", "GetFactoryResource refused an empty resref");
 			return null;
 		}
 		const objectIndex = this.factory.isLoaded(resName, type);

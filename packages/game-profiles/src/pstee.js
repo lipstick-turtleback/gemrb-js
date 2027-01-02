@@ -5,6 +5,6 @@ import { EE_EXTRA_FONTS } from "./ee.js";
 
 /** @type {import("./index.js").GameProfile} */
 export const pstee = Object.freeze({
-	corrections: new Set(["LOGOPEN-1", "PALTURN-1"]),
+	corrections: new Set(["LOGOPEN-1", "PALTURN-1", "SPELLGLOW-1"]),
 	extraFonts: EE_EXTRA_FONTS,
 });

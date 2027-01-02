@@ -25,10 +25,9 @@ import { AutoresizeFlags, ViewFlags } from "../../core/GUI/View.js";
 import { WindowFlags, WindowPosition } from "../../core/GUI/Window.js";
 import {
 	buttonSetPicture,
+	gameGetPartyGold,
 	getPlayerPortrait,
-	viewSetBackground,
 } from "../../plugins/GUIScript/GUIScript.js";
-import { createTextArea } from "../GUIClasses.js";
 import { setupMenuWindowControls } from "../MenuWindow.js";
 import { GS } from "../MessageWindow.js";
 import { bindPortraitWindow } from "../PortraitWindow.js";
@@ -77,7 +76,6 @@ export function resetIwd2MessageWindow() {
 
 /** ColorWhitish (GUIDefines.py:71) — 215/215/215, the inventory overlay's text colour. It was
  * aliased to ColorWhite (255) here, so the overlay drew brighter than upstream (CHU-26). */
-const COLOR_WHITISH = new Color(215, 215, 215, 255);
 
 /**
  * OnLoad (iwd2/MessageWindow.py:17–65) — the whole bottom HUD: the options pane that also
@@ -206,38 +204,18 @@ export function updateControlStatus() {
 		expand = GS.LARGEDIALOG;
 		largeMW.setVisible(true);
 		largeMW.setDisabled(false);
+		// Port addition (rule 25; TALKGOLD-1): the window has a field for the party's gold, which the original keeps
+		// up to date and upstream leaves empty.
+		largeMW
+			.getControl(0x10000009)
+			?.setText(String(gameGetPartyGold({ game: svc.gs?.getGame?.() ?? svc.game })));
 	} else {
 		largeMW.setVisible(false);
 	}
 
-	// :86–99 — an inventory sheet over the HUD needs a second MsgSys to keep the log readable:
-	// an overlay text area over the main one, inside the small window.
-	const inventoryWindow = svc.getView?.("WIN_INV", 0) ?? null;
-	if (inventoryWindow?.isVisible?.() && !svc.getView?.("MsgSys", 1)) {
-		const msgTA = svc.getView?.("MsgSys", 0) ?? null;
-		if (!msgTA) {
-			Log(LogLevel.WARNING, "iwd2/MessageWindow", "UpdateControlStatus: no MsgSys to overlay");
-			return;
-		}
-		const f = msgTA.frame;
-		// :93 — CreateTextArea(0x0fff0000, x+3, y+3, w, h, "NORMAL") in the *small* window.
-		const overlayTA = createTextArea(
-			smallMW,
-			0x0fff0000,
-			f.x + 3,
-			f.y + 3,
-			f.w,
-			f.h,
-			"NORMAL",
-			svc.gs ?? svc,
-		);
-		overlayTA?.setColor(COLOR_WHITISH, COLOR_TYPE.NORMAL);
-		if (overlayTA) viewSetBackground(overlayTA, "msgta", svc.gs ?? svc); // :95
-		viewAddAlias(overlayTA, "MsgSys", 1, false); // :96
-		overlayTA?.setText(""); // :97 SetText(None) clears
-		msgTA.setVisible(false); // :98
-		return;
-	}
+	// Port deviation (owner directive, rule 25; INVLOG-1): with the inventory open upstream lays an empty text area
+	// over the log and hides the log (:86–99), for the refusals of the inventory. Here the log stays to be
+	// read, and DisplayString writes the refusals into it (DisplayMessage.cpp:225–229).
 
 	if (mtasize === expand) return; // :101–102
 	mtasize = expand; // :104
@@ -277,7 +255,11 @@ export function updateControlStatus() {
 
 	if (inDialog) {
 		// :124–136 — the dialogue branch pins the speaker's portrait on the large window.
-		const pc = svc.gameGetFirstSelectedPC?.() ?? null;
+		// Port deviation (rule 25; TALKFACE-1): upstream shows the first hero that is selected, also when another one talks.
+		const pc =
+			svc.getVar?.("DLG_SPEAKER") ||
+			svc.getVar?.("DLG_TARGET") ||
+			(svc.gameGetFirstSelectedPC?.() ?? null);
 		const portrait = pc
 			? (svc.GetPlayerPortrait?.(pc, 1)?.Sprite ??
 				(svc.gs ? (getPlayerPortrait(svc.gs, pc, 1)?.Sprite ?? null) : null))

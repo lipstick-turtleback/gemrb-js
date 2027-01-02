@@ -128,7 +128,7 @@ export class ScrollView extends View {
 		// fields not yet initialized; Window re-runs the lookup after its own init.
 		if (scrollbarTemplate) {
 			if (new.target === ScrollView) this.setVScroll(null);
-		} else {
+		} else if (scrollbarTemplate !== false) {
 			Log(
 				LogLevel.ERROR,
 				"ScrollView",

@@ -121,7 +121,7 @@ test("stock BG2:EE opening uses both dispatch paths and a separate skip script",
 	const replay = new ScriptRuntime({
 		matching: { getScriptableFromObject: (_, o) => (o.objectName ? runner : null) },
 		log: (level, msg) => {
-			if (level === "error") failures.push(msg);
+			if (level === "error" || msg.includes("CutSceneID")) failures.push(msg);
 		},
 	});
 	new GameScript("newgame", sender, opening, replay).evaluateAllBlocks();

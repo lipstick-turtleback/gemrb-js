@@ -63,6 +63,31 @@ function mkManager(clock) {
 	return { manager, tt };
 }
 
+test("TIPLIVE-1: a hint on screen follows what lies under the resting pointer, without a new sound", () => {
+	const previous = WindowManager.TooltipTime;
+	const clock = { value: 1000 };
+	const playback = fakePlayback();
+	setAudioPlayback(playback);
+	const { manager, tt } = mkManager(clock);
+	let text = "Orc: Uninjured";
+	manager.hoverWin = { tooltipText: () => text };
+	try {
+		manager.drawTooltip({}, { x: 100, y: 100 });
+		manager.drawTooltip({}, { x: 100, y: 100 });
+		text = "Orc: Almost dead";
+		clock.value = 1100;
+		manager.drawTooltip({}, { x: 100, y: 100 });
+		assert.equal(tt.text, "Orc: Almost dead");
+		text = "";
+		manager.drawTooltip({}, { x: 100, y: 100 });
+		assert.equal(tt.text, "", "the orc died");
+		assert.equal(playback.calls.length, 1);
+	} finally {
+		WindowManager.TooltipTime = previous;
+		setAudioPlayback(null);
+	}
+});
+
 test("DrawTooltip plays DS_TOOLTIP on the GUI channel (WindowManager.cpp:562–568)", () => {
 	const previous = WindowManager.TooltipTime;
 	const clock = { value: 1000 };

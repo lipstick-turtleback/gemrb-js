@@ -79,6 +79,7 @@ test("r1514: every fx_ handler in IWDOpcodes.js is registered by its builder", (
 		"handleSaveBoni",
 		"undepleteSourceInnate",
 		"applyDamageNearby",
+		"setSkinGradient",
 	]);
 	const unnamed = defined.filter(
 		(name) => !nonOpcodeHelpers.has(name) && !builder.includes(`wrap(${name})`),

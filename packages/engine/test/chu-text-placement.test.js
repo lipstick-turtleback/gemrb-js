@@ -47,9 +47,14 @@ test("text keeps the same distance from its painted frame on every page of BG2:E
 	// The painted opening of the chargen help, and the control right at its corner (GUICG.CHU window 7)
 	assert.deepEqual(textInset(game, "GUICG", 7, 41), { left: 9, top: 7 });
 	assert.deepEqual(textInset(game, "guirec", 2, 45), { left: 0, top: 6 });
+	assert.deepEqual(textInset(game, "GUIJRNL", 2, 1), { left: 0, top: 0, bottom: 16 });
 	assert.equal(textInset(game, "GUICG", 11, 7), null, "26 and 32 px already");
 	assert.equal(textInset(game, "GUIWORLD", 0, 1), null);
 	assert.equal(textInset({ gameType: "bg2" }, "GUICG", 7, 41), null, "classic: as authored");
+	// IWD:EE paints a box around the text of a chapter, right at its edge; the others paint none.
+	const room = { left: 14, top: 12, bottom: 12, right: 14 };
+	assert.deepEqual(textInset({ gameType: "iwdee" }, "GUICHAP", 2, 2), room);
+	assert.equal(textInset(game, "GUICHAP", 62, 2), null);
 });
 
 test("a slider's last step is at the end of its bar (SLIDERSPAN-1)", () => {
@@ -162,4 +167,16 @@ test("descriptions keep clear of the shop's parchment border on every side (STOR
 	});
 	assert.ok(Object.values(margins).every((side) => side >= 6));
 	assert.equal(margins.left, margins.right);
+});
+
+test("a game can give all its text boxes one margin, but not those of one line (TEXTROOM-1)", () => {
+	const iwd2 = { gameType: "iwd2" };
+	const inset = textInset(iwd2, "GUIREC", 2, 45, 200);
+	assert.ok(inset.left >= 4 && inset.top >= 4, JSON.stringify(inset));
+	assert.equal(textInset(iwd2, "GUIREC", 2, 45, 20), null);
+	assert.equal(
+		textInset({ gameType: "bg2" }, "GUIREC", 2, 45, 200),
+		null,
+		"only where a profile says so",
+	);
 });

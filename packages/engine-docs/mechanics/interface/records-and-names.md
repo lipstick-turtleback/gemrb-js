@@ -20,7 +20,7 @@ wrong-name bug in this port has been a surface asking for the wrong one.
 `ImportFile.py:49` and `LevelUp.py:84` rely on that.
 
 **The trap:** `Scriptable::GetName` — the port's `actor.getName()` — is _not_ one of these four. For
-`ST_ACTOR` it returns `GetLongName()` (`Scriptable.cpp:1603–1625`, `Scriptable.js:1116–1138`), so a
+`ST_ACTOR` it returns `GetLongName()` (`Scriptable.cpp:1603–1625`, `Scriptable.js:1117–1139`), so a
 label written as `setText(actor.getName())` prints the long name even when the line above it says
 `GetPlayerName (pc, 0)`.
 
@@ -137,11 +137,11 @@ own font and pictures. Port deviations (rule 25), all in the script of the windo
   black shadow (HPTEXT-1).
 - **Text areas** keep 10 px from their painted frame on the left and 8 px at the top. The files put them between 1 and 20 px
   from it. [The profile of each game](../runtime/per-game-corrections.md) holds the missing margins, measured in its art, and the window loader adds them
-  (TEXTMARGIN-1, which replaces TEXTTOP-1).
+  (TEXTMARGIN-1, which replaces TEXTTOP-1). The chapter pages of IWD:EE paint a pale box exactly as large as their text area; their text keeps 14 pixels from its sides and 12 from its top and bottom.
 - **The page for portraits of one's own**, in character creation and in the game: where there is no portrait to list, the
   explanations fill their boxes in the size of the message log. Beside a list they stay small (PORTTEXT-1). In the game the
   page shows the portrait in use until another is picked; upstream leaves its frames empty (PORTNOW-1).
-- **A row of a store list** is centred on its icon; the file puts the text at the top (STOREROW-1).
+- **A row of a store list** is centred on its icon; the file puts the text at the top (STOREROW-1, and STOREROW-2 for Icewind Dale II).
 - **The two weights on a shop's backpack** are centred in its painted panel, which is smaller than the button (STOREPACK-1).
 - **Item and cure descriptions in a shop** keep 10 px from the parchment's border at the sides and 12 px at the top (STOREPARCH-1).
 - **A spell's title** is centred on the whole plate. The file has two labels there and only the left
@@ -164,9 +164,13 @@ own font and pictures. Port deviations (rule 25), all in the script of the windo
 - **Labels written in lower case** ("information", "level up", "ambient volume") are drawn as the others, with
   capitals: some 90 labels of the text file have none, often beside others that do. The rule is one function,
   `labelCase` in `Label.js`, used where the window files are read. The first word, the last and all of four letters
-  or more get a capital (LABELCASE-1, which replaces TITLECASE-1).
-- **The portrait page of character creation** has its title in capitals, as RACE, CLASS and the others (CGTITLE-1). BG1:EE and IWD:EE write all such titles in small capitals, so there it keeps its
-  own letters, and so do the headings of the level-up page (CAPSMIX-1).
+  or more get a capital (LABELCASE-1, which replaces TITLECASE-1). The race, the alignment and the gender on the record page follow it too.
+- **The first portrait (PORTROLL-1)** is any one of the chosen gender. Upstream counts a row too many for women, which showed an empty head, and never
+  picks the first man (`GUIPortraitCommon.py:162–175`; its IWD2 branch is right).
+- **Titles and headings in capitals (HEADCASE-1).** BG2:EE's text file has "SKILLS", "RACE" and "PROFICIENCY SLOTS" beside "Level Up" and
+  "Appearance". In the three Enhanced Editions all of them are written as "Level Up" is, and so are the names of stores, which upstream puts in
+  capitals (`GUISTORE.py:970–989`). The function is `titleCase` in `ChuMeasures.js`. Abbreviations such as THAC0 stay, and so do the captions of
+  buttons. This replaces CGTITLE-1 and CAPSMIX-1.
 
 ## Two colours of BG2:EE pages
 

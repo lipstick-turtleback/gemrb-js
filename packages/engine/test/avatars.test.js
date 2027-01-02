@@ -16,7 +16,7 @@ import {
 } from "../src/core/Avatars.js";
 import { UNHARDCODED_BG2EE } from "../src/data/unhardcoded/index.js";
 
-const rows = avatarTablesFromUnhardcoded();
+const rows = avatarTablesFromUnhardcoded({}, UNHARDCODED_BG2EE);
 
 test("vendored avatars.2da parses, sorts ascending, and keeps known rows", () => {
 	assert.ok(rows.length > 300, `expected the full table, got ${rows.length} rows`);

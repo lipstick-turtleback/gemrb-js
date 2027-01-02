@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // r2289 (SOAK-22): AREImporter loads the <wed>LM/LN lightmap through LoadImageAs8bit
-// (AREImporter.cpp:193, :148–163), exactly like the heightmap (r2286). A truecolour lightmap
-// (BG:EE AR0607LM) therefore becomes SDL's all-white INDEX8 image — every cell index 0 —
-// and actors are lit white. The port used to drop it and light them black.
+// (AREImporter.cpp:193, :148–163), exactly like the heightmap (r2286). A truecolour one (BG:EE AR0607LM, and the city
+// of Baldur's Gate at night) keeps its colours; upstream makes it white all over (TRUELIGHT-1).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { loadAreaSearchmap } from "../src/core/Video/AreaView.js";
+import { loadAreaSearchmap, loadImageAs8bit } from "../src/core/Video/AreaView.js";
 
 function bmp(w, h, bpp, pixel) {
 	const pal = bpp === 8 ? 256 * 4 : 0;
@@ -48,14 +47,27 @@ function load(lm) {
 	return { map, lines };
 }
 
-test("a truecolour lightmap converts like LoadImageAs8bit: white palette, index 0", () => {
+test("TRUELIGHT-1: a truecolour lightmap lights each cell with its own colour", () => {
 	const { map, lines } = load(bmp(4, 3, 24, (x) => 40 * x));
-	assert.ok(map.lightPalette, "the area keeps a light palette instead of falling back to black");
-	const c = map.lightPalette.getColorAt(0);
-	assert.deepEqual([c.r, c.g, c.b], [255, 255, 255]);
-	assert.ok(map.lighting.every((i) => i === 0));
-	assert.ok(lines.some(([level, , msg]) => level === "warning" && /truecolour/.test(msg)));
-	assert.ok(!lines.some(([level, , msg]) => level === "error" && /lightmap/.test(msg)));
+	const light = [...map.lighting.slice(0, 4)].map((i) => map.lightPalette.getColorAt(i).g);
+	assert.deepEqual(light, [0, 40, 80, 120]);
+	assert.deepEqual(
+		lines.filter(([, , msg]) => /lightmap/.test(msg)),
+		[],
+	);
+});
+
+test("TRUELIGHT-1: more than 256 colours are reduced to near ones", () => {
+	const rgba = new Uint8Array(64 * 64 * 4).fill(255);
+	for (let i = 0; i < 64 * 64; i++) rgba.set([(i % 64) * 4, (i >> 6) * 4, 30], i * 4);
+	const { indices, palette } = loadImageAs8bit({ width: 64, height: 64, rgba });
+	for (let i = 0; i < 64 * 64; i++) {
+		const { r, g, b } = palette.getColorAt(indices[i]);
+		assert.ok(Math.abs(r - rgba[i * 4]) <= 16 && Math.abs(g - rgba[i * 4 + 1]) <= 16, `cell ${i}`);
+		assert.equal(b, 30);
+	}
+	const empty = loadImageAs8bit({ width: 0, height: 0, rgba: new Uint8Array() });
+	assert.equal(empty.indices.length, 0);
 });
 
 test("a paletted lightmap passes through unchanged", () => {

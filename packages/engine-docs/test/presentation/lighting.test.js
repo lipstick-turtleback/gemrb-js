@@ -51,16 +51,23 @@ function gameAt(hour, areaType = AREA_TYPE.OUTDOOR | AREA_TYPE.DAYNIGHT, extra =
 
 const rgb = (c) => (c ? [c.r, c.g, c.b, c.a] : null);
 
-describe("lighting.md §3 — the day/night phase table (Game.cpp:2281–2308)", () => {
+describe("lighting.md §3 — the light of the hour (Game.cpp:2281–2308)", () => {
 	const expected = (h) => {
 		if (h < 2 || h > 22) return NIGHT;
 		if (h > 20 || h < 4) return DUSK;
 		return null;
 	};
 
-	it("covers all 24 hours: night 23/0/1, dusk 2/3/21/22, none 4–20", () => {
+	it("stealth keeps upstream's table: night 23/0/1, dusk 2/3/21/22, none 4–20", () => {
 		for (let h = 0; h < 24; h++) {
-			assert.deepEqual(rgb(gameAt(h).getGlobalTint()), expected(h), `hour ${h}`);
+			assert.deepEqual(rgb(gameAt(h).getStealthTint()), expected(h), `hour ${h}`);
+		}
+	});
+
+	it("what is drawn: day after 6 and before 21, night but for the hours of dawn and dusk (DAYLIGHT-1)", () => {
+		for (let h = 0; h < 24; h++) {
+			const light = h === 21 ? [255, 255, 255, 0x40] : h > 6 && h < 21 ? null : NIGHT;
+			assert.deepEqual(rgb(gameAt(h).getGlobalTint()), light, `hour ${h}`);
 		}
 	});
 
@@ -101,7 +108,7 @@ describe("lighting.md §3 — the day/night phase table (Game.cpp:2281–2308)",
 describe("lighting.md §2 — GetLightLevel arithmetic (Map.cpp:3427–3438)", () => {
 	const level = (c, tint) => {
 		const game = new Game({});
-		game.getGlobalTint = () => tint;
+		game.getStealthTint = () => tint;
 		const area = new AreaMap("AR0000", null, { game });
 		area.tileProps = { queryLighting: () => c };
 		return area.getLightLevel(new Point(0, 0));
@@ -124,7 +131,7 @@ describe("lighting.md §2 — GetLightLevel arithmetic (Map.cpp:3427–3438)", (
 
 	it("a lightmap cell with no image is Color() — black, level 0 (TileProps.cpp:115–119)", () => {
 		const game = new Game({});
-		game.getGlobalTint = () => null;
+		game.getStealthTint = () => null;
 		const area = new AreaMap("AR0000", null, { game });
 		area.tileProps = { queryLighting: () => new Color(0, 0, 0, 0) };
 		assert.equal(area.getLightLevel(new Point(0, 0)), 0);

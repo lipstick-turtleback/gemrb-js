@@ -289,7 +289,10 @@ function runUnderWatchdog({ command, limit, label, interval }) {
 				process.kill(-child.pid, "SIGKILL"); // group sweep catches anything spawned meanwhile
 				signaled++;
 			} catch (err) {
-				if (err.code !== "ESRCH")
+				// macOS answers EPERM for a group whose last processes, stopped just above, are not yet collected
+				if (err.code === "EPERM" && signaled > 0)
+					detail(`${label}: group ${child.pid} is already gone`);
+				else if (err.code !== "ESRCH")
 					log(`${label}: SIGKILL of group ${child.pid} failed: ${err.message}`);
 			}
 		}

@@ -7,6 +7,7 @@ import {
 	cast,
 	click,
 	clicks,
+	DUAL_CLASS,
 	explore,
 	key,
 	look,
@@ -49,23 +50,6 @@ const newcomer = (name) => [
 	...clicks("ABILITIES", "DONE"),
 	play(200),
 	click("SKILLS"),
-];
-/** A human of the best abilities, bound to no alignment, may take any second class. */
-const DUAL_CLASS = [
-	{
-		run: (g) => {
-			const nature = [
-				[231, 1],
-				[217, 0x22],
-			];
-			const best = [36, 38, 39, 40, 41, 42].map((stat) => [stat, 18]);
-			for (const [stat, value] of [...nature, ...best]) g.pcs[0].setBase(stat, value);
-		},
-	},
-	key("r"),
-	play(300),
-	click("DUAL-CLASS"),
-	play(300),
 ];
 
 /** The question mark on the left panel. */

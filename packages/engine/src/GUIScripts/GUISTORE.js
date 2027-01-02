@@ -47,7 +47,7 @@ import {
 	setSprites,
 	setViewTooltip,
 } from "../plugins/GUIScript/GUIScript.js";
-import { centerDrawing, nameItem, placePage } from "./ChuMeasures.js";
+import { centerDrawing, nameItem, placePage, titleCase } from "./ChuMeasures.js";
 import { addScrollbarProxy } from "./CommonWindow.js";
 import { showDescription } from "./Descriptions.js";
 import { isAnyEE, isBG1, isBG2OrEE, isIWD1, isIWD2, isPST, SV_HEIGHT } from "./GameCheck.js";
@@ -67,17 +67,18 @@ import { createButtonLabel, ITM_ACTIONS, setEncumbranceLabels } from "./Inventor
 import { insetParchment } from "./StatDetails.js";
 
 /**
- * A list row's name label. Port deviation (rule 25; STOREROW-1): the Enhanced Editions author
+ * A list row's name label. Port deviation (rule 25; STOREROW-1): the Enhanced Editions and IWD2 author
  * these labels level with the row's icon but with the text at the top (alignment 16), so a
  * one-line name sat above the middle of its picture. The text is centred on the row.
  */
 export function rowName(svc, win, id) {
 	const label = win.getControl(id);
-	if (label && isAnyEE(svc)) label.setAlignment(IE_FONT_ALIGN_LEFT | IE_FONT_ALIGN_MIDDLE);
+	if (label && (isAnyEE(svc) || corrects(svc, "STOREROW-1")))
+		label.setAlignment(IE_FONT_ALIGN_LEFT | IE_FONT_ALIGN_MIDDLE);
 	return label;
 }
 
-/** GUICommonWindows.getView (GUICommonWindows.js:63–65) — alias lookup first,
+/** GUICommonWindows.getView (GUICommonWindows.js:64–66) — alias lookup first,
  * then the host svc seam. */
 function view(name, svc) {
 	return getScriptingView(name, 0) ?? svc?.getView?.(name, 0) ?? null;
@@ -166,12 +167,23 @@ function setupScrollBar(bar, count, varName = "TopIndex", svc = null) {
  * UpdateStoreCommon's title (GUISTORE.py:970–989): the store's name in upper case — except on
  * IWD2, which passes the raw StrRef to `SetText` because Targos' name "wouldn't fit as uppercase
  * either" (:974–978). Every pane's title goes through here.
+ * Port deviation (rule 25; HEADCASE-1): in the Enhanced Editions it is written like every other heading.
  * @returns {string|null} text to draw, or null when the store has no name (StoreName == -1)
  */
 function storeTitleText(svc, getString, storeName) {
 	if (storeName === -1 || storeName == null) return null;
 	const text = getString(storeName);
-	return isIWD2(svc) ? text : text.toUpperCase();
+	return isIWD2(svc) ? text : titleCase(text.toUpperCase(), svc);
+}
+
+/**
+ * "Cure Light Wounds - 10 GP" in a label too narrow for it: the price goes to the second line as a whole.
+ * Port addition: upstream breaks the line at any space, also between the number and its coins.
+ */
+export function keepPriceWhole(label, text) {
+	const wide = (words) => label.font?.stringSizeWidth?.(words, 0) > label.frame.w;
+	const [, name, price] = /^(.*\S) (\d+ \S+(?: \(\d+\))?)$/.exec(text) ?? [];
+	return name && wide(text) && !wide(name) ? `${name}\n${price}` : text;
 }
 
 /**
@@ -244,14 +256,17 @@ export function infoWindow(svc, entry, item) {
 	const identified = Boolean(entry.Flags & IE_INV_ITEM.IDENTIFIED);
 	const pst = isPST(svc);
 	// :1528–1536 — which label carries the name differs per family
-	const [nameId, fakeId] = hasBG2Pages(svc)
-		? [0x10000000, 0x10000007]
-		: pst
-			? [0x0fffffff, 0x10000000]
-			: [0x10000007, 0x10000000];
+	// Port deviation (rule 25; STORENAME-1): in IWD2 the second label is red and says that an item is not identified.
+	const names = corrects(svc, "STORENAME-1");
+	const [nameId, fakeId] =
+		hasBG2Pages(svc) || names
+			? [0x10000000, 0x10000007]
+			: pst
+				? [0x0fffffff, 0x10000000]
+				: [0x10000007, 0x10000000];
 	// :1538–1542 — Window.AliasControls: the text area, Done and description-icon ids
 	const alias = pst ? { INFTA: 4, INFBTN: 3, INFIMG: 6 } : { INFTA: 5, INFBTN: 4, INFIMG: 7 };
-	win.getControl(fakeId)?.setText(""); // :1544–1545 fake label
+	win.getControl(fakeId)?.setText(names && !identified ? svc.getString(17108) : ""); // :1544–1545 fake label
 	// :1547–1555 — the description bam, only in BG1, BG2/EE and PST
 	if (isBG1(svc) || hasBG2Pages(svc) || pst) {
 		const button = win.getControl(alias.INFIMG);
@@ -1076,7 +1091,8 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 					(!side || getRighthandStore()) && entry.InfiniteSupply !== -1
 						? ` (${entry.AmountInStock})`
 						: "";
-				label.setText(setupItemsLabel(svc, getString, { inventory, steal: false, name }) + count);
+				const caption = setupItemsLabel(svc, getString, { inventory, steal: false, name }) + count;
+				label.setText(keepPriceWhole(label, caption));
 				button.setTooltip(name);
 				button.setAction(ControlAction.Click, () => {
 					if (row.allowed) {
@@ -1514,7 +1530,7 @@ export function bindStoreIdentifyWindow(win, footer, svc) {
 					svc.SetToken?.("ITEMCOST", "0");
 					row.button.enableBorder(0, false);
 				}
-				row.label.setText(getString(storeStrrefs(svc).itemnamecost));
+				row.label.setText(keepPriceWhole(row.label, getString(storeStrrefs(svc).itemnamecost)));
 			} else {
 				row.button.setState(ButtonState.DISABLED);
 				row.button.setFlags(ButtonFlags.NO_IMAGE, BitOp.OR);
@@ -1767,7 +1783,7 @@ export function bindStoreHealWindow(win, footer, svc) {
 				const curePrice = String(realCurePrice(cure, pc, svc));
 				svc.SetToken?.("ITEMNAME", getString(spell?.SpellName ?? -1));
 				svc.SetToken?.("ITEMCOST", curePrice);
-				row.label.setText(getString(storeStrrefs(svc).itemnamecost));
+				row.label.setText(keepPriceWhole(row.label, getString(storeStrrefs(svc).itemnamecost)));
 				if (top + i === index) {
 					// GUISTORE.py:784–786 — `TextArea.SetText (Cure['Description'])`, i.e.
 					// GetStoreCure's speldesc lookup (GUIScript.cpp:7858), not the SPL's desc.
@@ -2524,7 +2540,7 @@ export function bindStoreRentWindow(win, footer, svc) {
 		}
 		const restTable = svcInner.gameData?.loadTable?.("restheal", true) ?? null;
 		const healFor = restTable?.queryFieldSigned(index, 0) ?? 0; // GUISTORE.py:1943–1944
-		// GemRB.RestParty (GUIScript.js:4391, GUIScript.cpp:11617–11655) — the binding's own
+		// GemRB.RestParty (GUIScript.js:4395, GUIScript.cpp:11617–11655) — the binding's own
 		// name is capitalised, like GetRumour below: the GUIScript service object carries the
 		// Python binding names, not the boot facade's camelCase seams (r2208).
 		if (!svcInner.RestParty) {

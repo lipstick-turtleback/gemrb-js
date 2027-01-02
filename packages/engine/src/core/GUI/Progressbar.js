@@ -82,7 +82,7 @@ export class Progressbar extends Control {
 					const win = this.getWindow();
 					const pack = win?.firstScriptingRef?.()?.scriptingGroup?.() ?? "no pack";
 					Log(
-						LogLevel.WARNING,
+						LogLevel.MESSAGE,
 						"GUI",
 						"Progressbar drawn without a cap sprite ({} window {} control {})",
 						pack,

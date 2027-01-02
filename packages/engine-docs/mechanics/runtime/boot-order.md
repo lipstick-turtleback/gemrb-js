@@ -131,16 +131,16 @@ open by design and one is gated:
 | #   | Divergence                                                                                                     | Status today                                                                                                                                   |
 | --- | -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | D1  | `bootEngine` armed `Start` even with `config.UseAsLibrary` set (r2281)                                         | **fixed r2282** — `if (!config.UseAsLibrary) interfaceSetNextScript("Start")` (`boot.js:2933`); `r2282-dev-start.test.js`                      |
-| D2  | Dev entries built the game in host code and **erased** the armed script (`clearNextScript`)                    | **fixed r2282** — the host arms `armDevStart` instead (`boot.js:8657–8660`), and `clearNextScript` survives only for headless drivers (D5)     |
+| D2  | Dev entries built the game in host code and **erased** the armed script (`clearNextScript`)                    | **fixed r2282** — the host arms `armDevStart` instead (`boot.js:8727–8730`), and `clearNextScript` survives only for headless drivers (D5)     |
 | D3  | `?save=` loaded the GAM from host code before any frame ran                                                    | **fixed r2287** — the recipe names a slot, the engine queues it and `HandleFlags` reads it in `QF_LOADGAME` (`pumpLoadGame`, `boot.js:8843`)   |
 | D4  | Two loops: `runMenus`'s pre-game loop, then the host's game frame loop; area load happens between them         | **open** — `packages/host/src/menus.js:63,69` then `packages/host/src/frame-loop.js`                                                           |
 | D5  | Headless tests and soak probes must call `clearNextScript()` or the first `updateGameLoop` runs `Start.OnLoad` | **open by design** — `boot.js:8654` (`clearNextScript`, "hosts use armDevStart")                                                               |
-| D6  | A game type whose `Start` is not ported falls back to bg2's `Start`, which refuses → the pre-game loop waits   | **open, gated** — `hasStartFlow()` (`ScriptModules.js`, exposed to the host at `boot.js:8666`) lets the host refuse by name instead of waiting |
+| D6  | A game type whose `Start` is not ported falls back to bg2's `Start`, which refuses → the pre-game loop waits   | **open, gated** — `hasStartFlow()` (`ScriptModules.js`, exposed to the host at `boot.js:8744`) lets the host refuse by name instead of waiting |
 
 A load into a running game replaces it, as `LoadGame` does in GemRB, all or none (`Interface.cpp:2512–2625`). The engine's
 `loadSavedGame` (`boot.js:8770`) keeps the one `Game` object and empties it only after every file of the save has been read (RELOAD-1).
 A failure is logged as `Unable to load game.` and thrown on, so that the flag pump drops the queued follow-up actions
-(`Interface.js:4131–4132`). The page restarts its session for a load instead.
+(`Interface.js:4133–4134`). The page restarts its session for a load instead.
 
 The one genuine platform constraint is unchanged ([older boot plan](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/plans/boot-plan.md)
 § "The central wiring problem"): file reads are async, so area resources must be
@@ -316,6 +316,8 @@ the callback moving with the instance).
   disables the next session's `EveryoneDead`) — where upstream has no Game object at all. The flag pump
   now supplies `Game#reset`, the port's in-place analogue of `game = nullptr` / `std::move(newGame)`
   (GO-27-1).
+- **Port deviation (rule 25; GAMEOVER-1):** the script command `GameOver(text)` of the Enhanced Editions opens the death window with that text, or the
+  usual one for -1. Upstream has it as another name of `QuitGame` (`GameScript.cpp:718`), and `BALDUR.BCS` calls it when nobody of the party lives, so the window never showed.
 - The death window asks for a **window pack computed from the screen**: `GUIWORLD.py:125` reads
   `GUICommon.GetWindowPack()`, which picks `GUIW20`/`GUIW19`/`GUIW13`/`GUIW10`/`GUIW08` from
   `SV_HEIGHT`/`SV_WIDTH` + `HasResource` and defaults to `GUIW` (`GUICommon.py:20–71`). The port asks a

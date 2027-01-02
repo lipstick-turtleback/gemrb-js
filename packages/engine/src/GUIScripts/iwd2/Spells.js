@@ -13,7 +13,7 @@ import { IE_IWD2_SPELL_DOMAIN } from "../../core/Spellbook.js";
 import { actorOf, GTV, tableGetValue } from "../../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "../CommonTables.js";
 import { getClassRowName } from "../GUICommon.js";
-import { openSpellsWindow } from "../LUSpellSelection.js";
+import { needsOnlyMemoStep, openSpellsWindow } from "../LUSpellSelection.js";
 import { isSorcererBook, removeKnownSpells, unsetupSpellLevels } from "../Spellbook.js";
 import { finishLevelUp } from "./GUIREC.js";
 import { LEVELS, learnAnySpells } from "./IDLUCommon.js";
@@ -105,7 +105,10 @@ export function setupSpellsWindow(svc, chargen = 0) {
 	// :50–53 — a class without a spell table, or a non-sorcerer book on a level-up, has no picks
 	const bookType = tableGetValue(tables?.ClassSkills, className, "BOOKTYPE", GTV.INT); // :52
 	const canLearn = chargen || isSorcererBook(bookType);
-	if (spellTableName === "*" || !canLearn) {
+	const spellBookType = tableGetValue(tables?.ClassSkills, className, "SPLTYPE", GTV.INT); // :62
+	// clerics and druids learn nothing, but prepare their spells on the same page (PRIESTPREP-1)
+	const prepares = needsOnlyMemoStep(svc, spellBookType, chargen);
+	if ((spellTableName === "*" && !prepares) || !canLearn) {
 		if (chargen)
 			svc.SetNextScript("CharGen7"); // :53
 		else finishLevelUp(svc); // :53–53
@@ -127,7 +130,6 @@ export function setupSpellsWindow(svc, chargen = 0) {
 		passedLevel = svc.GetPlayerStat(myChar, LEVELS[classIndex]); // :59 — the global id, as upstream
 	}
 
-	const spellBookType = tableGetValue(tables?.ClassSkills, className, "SPLTYPE", GTV.INT); // :62
 	// :63 — OpenSpellsWindow (actor, table, level, diff, kit, chargen, recommend, booktype)
 	return openSpellsWindow(
 		actor,

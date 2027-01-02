@@ -9,7 +9,7 @@ Oracle: `core/Inventory.cpp`, `core/Interface.cpp` (SanitizeItem),
 `AdjustEnchantment` was verified and pinned where it belongs: the engine test
 `actor-verify.test.js` ("adjustEnchantment: creature-type override respects IDS,
 item type and hand filters"), against `Actor.cpp:9626–9689` and the port's
-`adjustEnchantment` (`Actor.js:1281`), called from `Actor.js:8409`.
+`adjustEnchantment` (`Actor.js:1340`), called from `Actor.js:8520`.
 
 ## The weapon enchantment + item-flags model (op 120 prerequisite)
 
@@ -33,7 +33,7 @@ item type and hand filters"), against `Actor.cpp:9626–9689` and the port's
 
   The engine applies the same shift when it sanitizes a slot
   (`packages/engine/src/core/Inventory.js:167–170`) and reads it back as
-  `wi.itemflags = weapon.Flags` (`Inventory.js:1506`).
+  `wi.itemflags = weapon.Flags` (`Inventory.js:1512`).
 
 ## Effective enchantment — `Actor.cpp:9626–9689`
 
@@ -114,6 +114,10 @@ Wired into the melee damage path: `ModifyWeaponDamage` (`Actor.cpp:9695`) calls
 clears `critical`, and returns early — a party member also shows
 "WeaponIneffective" and autopauses UNUSABLE (`Actor.cpp:9745–9753`).
 The engine's `Actor.modifyWeaponDamage` (`core/Scriptable/Actor.js`) does the same: it adjusts the enchantment, asks `fxqueue.weaponImmunity`, and on a block zeroes the damage and, for party members, shows `WeaponIneffective` (string or verbal constant).
+
+**Port addition (ENGINELINES-1).** Upstream's strings.2da has no text for it in BG2 and the Enhanced Editions, so a hero whose voices lack the
+line said nothing. The Enhanced Editions list what their program says in `ENGINEST.2DA`: `STRREF_FEEDBACK_IMMUNE_TO_WEAPON` is 11025, "Weapon Ineffective." The port
+takes the lines that upstream leaves out from there (also those of a set snare), writes them as it writes "Critical Miss", and the hero says the line too.
 
 ## Deviations
 

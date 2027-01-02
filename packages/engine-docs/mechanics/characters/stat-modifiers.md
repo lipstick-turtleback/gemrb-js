@@ -56,7 +56,7 @@ Consequences (the whole design falls out of this):
    re-applied, and the next tick restores the pre-effect value.
 3. `Actor::AddEffects(EffectQueue&&)` (`Actor.cpp:2705–2721`) is the load path:
    ResetStats → AddAllEffects → RefreshEffects. It is ported as
-   `Actor.addEffects` (`Actor.js:5344–5363`). The save _writer_ is not in the
+   `Actor.addEffects` (`Actor.js:5438–5457`). The save _writer_ is not in the
    port yet — `SaveGame.js` is the slot object only and `SaveGameMgr.js` holds
    no serializer — so when it lands it must serialize the queue, never the
    modified stats.
@@ -183,13 +183,13 @@ back to `BaseStats[IE_TOHIT /*7*/]` (`ie_stats.h:224`; `SetBase`
 in `GetTotal()` (`:202–205`, the sum itself at `:207–214`), and the hit check
 adds the total to the d20 roll: `roll + rollMod > defense` (`Actor.cpp:7613`)
 — **bonus form**, bigger is better. The port runs that same expression
-(`resolveNonCriticalAttack`, `Actor.js:1405–1416`; called at `Actor.js:8727`), which under
+(`resolveNonCriticalAttack`, `Actor.js:1474–1487`; called at `Actor.js:8911`), which under
 `ReverseToHit` reduces to the classic `d20 + AC > THAC0` form because every
 bonus in the total arrives **negated** — see "ReverseToHit and the
 THAC0/APR import" below.
 
 Branches (upstream `fx_to_hit_modifier`, `FXOpcodes.cpp:2563–2591` → port
-`fxToHit`, `handlers.js:1533–1553`):
+`fxToHit`, `handlers.js:1538–1558`):
 
 - `default:` + `case MOD_ADDITIVE` (`FXOpcodes.cpp:2569–2572`):
   `HandleFxBonus(p1, permanent)` (`CombatInfo.cpp:278–294`) — transient
@@ -201,11 +201,11 @@ Branches (upstream `fx_to_hit_modifier`, `FXOpcodes.cpp:2563–2591` → port
 - `MOD_ABSOLUTE` (`:2561–2568`): permanent `SetBase(p1)`; transient
   `SetFxBonus(p1 − GetBase(), ADDITIVE)` — upstream's own FIXME "two such
   effects probably should not stack, but they do for now" (`:2565`) falls
-  out of the same math. Port identical (`handlers.js:1540–1543`).
+  out of the same math. Port identical (`handlers.js:1545–1548`).
 - `MOD_PERCENT` (`:2569–2576`): `percentage = GetBase()*p1/100`. The product
   is `int * ieDword`, so it promotes to unsigned 32 bits and **wraps before
   the divide**; the port reproduces that with `((base * p1) >>> 0) / 100`
-  (`handlers.js:1544–1550`). Then the same permanent/transient pair. The
+  (`handlers.js:1549–1555`). Then the same permanent/transient pair. The
   sibling test pins that wrap with a literal vector: base 17 times p1 = 2³¹
   gives 21 474 836, not the 365 072 220 a float multiply would.
 - Always `return FX_PERMANENT` (`:2578`) — durations live in the queue, the
@@ -219,7 +219,7 @@ _is_ `BaseStats[IE_TOHIT /*7*/]`, which `SetBase` writes
 `RefreshTotal` (`:262–274`), the six bonus setters (`:294–314`),
 `HandleFxBonus` (`:369–378`) — and the CRE importer seeds it with the
 record's signed THAC0 byte (`ToHit.SetBase(parsed.thac0)`,
-`CREImporter.js:668`). `Actor.getToHit` (`Actor.js:2560–2639`) ends with the
+`CREImporter.js:681`). `Actor.getToHit` (`Actor.js:2631–2710`) ends with the
 generic fold, negated under `ReverseToHit` exactly as `Actor::GetToHit`
 (`Actor.cpp:7110`, fold at `Actor.cpp:7178–7180`). Neither the oracle nor the port has
 a `HandleGenericBonus`: the generic line goes through the ordinary
@@ -346,7 +346,7 @@ resistance = 0` (`:7897–7901`) — defends against out-of-range values in
 (999999)` (`:7908`) — and with `HEAL_ON_100PLUS = 1` (`gemrb.ini:120`)
    the negative damage **heals** the target; the 100 % cap lives in
    `Heal()` (`Actor.cpp:8209`), so heals arriving via `damageActor` are
-   uncapped there too (`Actor.damage`'s plain HP add, `Actor.js:4423+`, never `Heal()`).
+   uncapped there too (`Actor.damage`'s plain HP add, `Actor.js:4497+`, never `Heal()`).
 6. The COMBAT log prints the **original** damage value (`:7877`, as `damage + resisted`).
 
 **Ordering laws inside `Actor::Damage` (verified line by line, ported in
@@ -356,9 +356,9 @@ resistance = 0` (`:7897–7901`) — defends against out-of-range values in
 (`:4412`/`:4432`)** — a fully resisted hit leaves `LastHitter` untouched
 ([every other one writes it](../scripting/events.md#who-attacked-last-and-how), LASTHITTER-1) —
 while `TRIGGER_TOOKDAMAGE`/`TRIGGER_HITBY` fire **unconditionally** below it
-(`:4433–4441`). The HP write is `:4528` (not `:4572`); the zero-exit
-`if (damage == 0 && resisted == 0) return` sits **after** triggers and the
-HP write at `:4586`. Melee (`combat.js`) no longer writes HP directly:
+(`:4433–4441`). The HP write is inside that gate (`Actor.cpp:4527–4533`); the zero-exit
+`if (damage == 0 && resisted == 0) return` (`Actor.cpp:4624`) sits **after** the
+triggers and the HP write. Melee (`combat.js`) no longer writes HP directly:
 `damageActor` is the single HP-write path on the damage path, which is what
 makes resistances real instead of cosmetic.
 
@@ -401,7 +401,7 @@ sees real creature numbers. **The whole saves+resists+luck block is read
 the `| 0` read law, deviation 1), where a `SetBase` runtime write would
 pass through `ClampStat` (`Actor.cpp:2566`; its signed bypass `:2520`
 keeps negatives from being maximized either way). Seeding therefore uses
-the import-time raw write (`CREImporter.js:1076–1087`, a `signedByte` per stat, no `ClampStat`), which also mirrors
+the import-time raw write (`CREImporter.js:1090–1101`, a `signedByte` per stat, no `ClampStat`), which also mirrors
 upstream's `Modified` sync (normally done by the first `resetStats` pass,
 `Actor.cpp:2900+` — we seed both arrays so combat before the first tick
 already sees the values). Ground truth on the BG2 demo disc (AR0601):
@@ -456,7 +456,7 @@ is parsed as a header count `fix`, the first `fix` slots of every column get
 (strmod 26 rows, strmodex 101, dexmod 26, xpbonus named rows).
 
 `MaximumAbility` is `ini["resources"]/MaximumAbility`, default **25**
-(`Interface.cpp:1586`) — `MAXIMUM_VALUES` (`Actor.js:1037`, filled by `setMaximumAbility`, `:650–657`) already uses it;
+(`Interface.cpp:1586`) — `MAXIMUM_VALUES` (`Actor.js:1096`, filled by `setMaximumAbility`, `:650–657`) already uses it;
 `prepareThievingTables`'s old 18 default was wrong for BG2 and now defaults
 to 25 too (its tests pass 18 explicitly where the shape is checked).
 
@@ -512,9 +512,9 @@ fumble handling (`Actor.cpp:7552–7582,7617–7623`).
 
 ## MC_LARGE_CREATURE alternative damage dice (round 50)
 
-**Where.** `performAttack`'s dice block (`Actor.js:8684–8695`); the CRE importer
+**Where.** `performAttack`'s dice block (`Actor.js:8795–8806`); the CRE importer
 writes the flags dword into `BaseStats[IE_MC_FLAGS]` (slot 215, `ie_stats.h:514`)
-raw (`CREImporter.js:604`), mirroring `str->ReadDword(act->BaseStats[IE_MC_FLAGS])`
+raw (`CREImporter.js:617`), mirroring `str->ReadDword(act->BaseStats[IE_MC_FLAGS])`
 (`plugins/CREImporter/CREImporter.cpp:829`). The weapon header carries the
 alt triplet (`altDiceSides`/`altDiceThrown`/`altDamageBonus`, Item.h, read
 in `ITMImporter.cpp`) through the ext header (`ITMImporter.js:33,38`).
@@ -639,6 +639,10 @@ already lands there: `convertDamageType` maps weapon header damageType 5 →
   `core->ApplyEffect` (the global next-tick queue);
 - finally `damage = Modified[IE_HITPOINTS] − 1` — the blow is clamped so the
   target survives at exactly 1 HP.
+
+**Port deviation (rule 25; FISTDEATH-1).** Undead die of the blow, and so do elves under the third edition and all who are immune to
+opcode 39. Upstream leaves them awake at 1 HP, and no fist could ever kill them. The original engine of Icewind Dale II has these
+exceptions in its damage effect.
 
 The dedupe is `HasEffectWithParamPair` → `HasOpcodeWithParamPair`
 (EffectQueue.cpp:1799–1823): MATCH_OPCODE + **MATCH_LIVE_FX** (the

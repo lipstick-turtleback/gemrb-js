@@ -117,6 +117,30 @@ resolves all 14 rows, `getFont("normal")`/`getFont("STATES")` hit, the commented
 `STONESM2` is a miss (null), and `getTextFont()`/`getButtonFont()` resolve
 FLOATTXT/STONESML through the ini (line heights 13 and 16 on BG2:EE).
 
+## Plain letters in place of small capitals (PLAINLABEL-1)
+
+`STONESML` and `STONEBIG` have small capitals where other fonts have small letters. **Port deviation (owner request):** in the Enhanced Editions
+every label and text box that names one of them is drawn with `NORMAL` at 17 px (`plainFonts` of the profile → the font `LABEL`), and so are the rows of Assign
+Keys, Hidden Options and the Help pages. The record of IWD:EE is such a box. Buttons keep `STONESML`, because their captions are all in large capitals, where it has no small ones.
+
+## Larger letters for a page of text (PAGETEXT-1)
+
+Most texts of the Enhanced Editions name `NORMAL`, which is 14 px high. **Port deviation (owner request):** a text box or a field to write in that
+is at least as large as `pageFont` of the profile says (270 by 160 pixels) is drawn with `LABEL`, 17 px (`pageFontFor` in `CHUImporter.js`). A smaller box
+keeps its letters, because more lines fit so. `TOOLFONT`, the bold italics of the records, shops and item pages, is a font of `plainFonts` since then.
+
+## A line break behind a wrapped word (WRAPBREAK-1)
+
+`Font::StringSize` (`core/GUI/TextSystem/Font.cpp:571–660`) has one flag for a new line. When a word does not fit and a line break comes right behind
+it, two lines end but one is counted, so the text is measured a line too low. **Port deviation (rule 25):** both are counted (`stringSize` in `Font.js`).
+
+## Only whole lines in a box that scrolls (WHOLELINES-1)
+
+Upstream draws every line that touches the box, so the first and the last were often cut through the middle of their letters. **Port deviation
+(rule 25):** in the Enhanced Editions the visible part ends between two lines (`wholeLinesIn` in `TextContainer.js`, `TextArea.wholeLines`). Three pixels of the
+space around the letters may be cut, and a box lower than three lines shows what it can. The entries of a list go by the height of the
+list, not by their own. The log of the game keeps its own way.
+
 ## BAM font metrics (pinned here)
 
 The long form lives in [`bitmap-resources.md`](../resources/bitmap-resources.md#bam-fonts-and-plain-text-layout);
@@ -173,7 +197,7 @@ characters is not printed.
   and lands on BAM (`boot.js:2715`), which is why the EE CHU names are all BAM
   here; see the TTF/atlas section below for the rows that really are TTF.
   `loadFonts`' half of that law (`preferredType` is BAM when `FLAGS & 1`, else
-  TTF; `Interface.js:3514–3520`) is pinned by
+  TTF; `Interface.js:3516–3522`) is pinned by
   `packages/engine/test/fonts-table.test.js:72,81`; the TTF-then-BAM **order**
   is the wiring closure's, and has no headless pin (booting an engine with a
   video that has no face driver is what it would take);
@@ -370,6 +394,11 @@ takes a quarter of the font's height (`TTFFont.cpp:198`), which ran words togeth
 The Enhanced Editions have states up to 206, and `statdesc.2da` names a picture for 188 and above in its
 column BAM_FILE. Those states get characters of their own (`stateGlyph`), and the font loader fills them from
 the pictures. State 193 has no text, and its picture BDMAREK is not shipped.
+
+## The small numbers of Icewind Dale II (DIGITSTEP-1)
+
+The numbers on a heap of items are pictures 6 pixels wide, and the original sets them 5 apart. Upstream uses their full width. The
+Enhanced Editions have pictures of 10 pixels and keep them. [Test](../../../engine/test/bam-font.test.js)
 
 ## Outline letters for picture fonts
 

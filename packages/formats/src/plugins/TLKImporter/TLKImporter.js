@@ -189,6 +189,7 @@ export class TLKImporter {
 	constructor(services = {}) {
 		this.services = services;
 		this.charname = 0; // TLKImporter.h:31
+		this.neverRecorded = new Set(); // no more than the talk table has texts
 		if (services.hasFeature?.(CHARNAMEISGABBER)) this.charname = -1;
 		// gender.2da: per-token type (actor slot) + male/female strrefs (:30–47)
 		this.gtmap = new Map();
@@ -466,7 +467,21 @@ export class TLKImporter {
 		if (!ref && !(flags & SF.ALLOW_ZERO)) return new StringBlock();
 		const entry = this.services.getEntry?.(ref);
 		if (!entry) return new StringBlock();
-		return new StringBlock(this.getString(ref, flags), entry.soundRef);
+		return new StringBlock(this.getString(ref, flags), this.recordingOf(entry, ref));
+	}
+
+	/**
+	 * The recording that belongs to a text. Port addition (QUIETLOG-1): half of the recordings named in the talk tables of the
+	 * Enhanced Editions were never shipped, 2,285 in IWD:EE. There is nothing to play then, and a note says so once.
+	 */
+	recordingOf(entry, ref) {
+		const name = entry.soundRef ?? "";
+		if (!name || (this.services.hasSound?.(name) ?? true)) return name;
+		if (!this.neverRecorded.has(name)) {
+			this.neverRecorded.add(name);
+			Log(LogLevel.MESSAGE, "TLKImporter", "No recording '{}' of text {} in this game", name, ref);
+		}
+		return "";
 	}
 
 	/** GetString (:356–424). */
@@ -493,7 +508,7 @@ export class TLKImporter {
 			const entry = this.services.getEntry?.(ref);
 			if (!entry?.text) return "";
 			type = entry.flags ?? 0;
-			soundRef = entry.soundRef ?? "";
+			if (flags & SF.SOUND) soundRef = this.recordingOf(entry, ref);
 			if (type & 1) string = entry.text;
 		}
 		if (flags & SF.RESOLVE_TAGS || type & 4) string = this.resolveTags(string);

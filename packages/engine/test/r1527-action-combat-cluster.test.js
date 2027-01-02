@@ -256,6 +256,25 @@ test("r1527: EquipMostDamagingMelee/EquipRanged call EquipBestWeapon with the ri
 	assert.equal(eq.length, 2, "non-actor sender: no-op");
 });
 
+test("EQUIPWEAPON-1: in Icewind Dale II EquipWeapon leaves a held weapon alone, and bare hands take a bow first", () => {
+	const masks = (game, { fists, bow = true }) => {
+		const seen = [];
+		const inventory = {
+			fistsEquipped: () => fists,
+			equipBestWeapon: (mask) => {
+				seen.push(mask);
+				return mask !== EQUIP.RANGED || bow;
+			},
+		};
+		h.equipweapon({ Type: ST_ACTOR, inventory }, act(), { ...rt(), gameType: game });
+		return seen;
+	};
+	assert.deepEqual(masks("iwd2", { fists: false }), [], "the archer keeps the bow");
+	assert.deepEqual(masks("iwd2", { fists: true }), [EQUIP.RANGED]);
+	assert.deepEqual(masks("iwd2", { fists: true, bow: false }), [EQUIP.RANGED, EQUIP.MELEE]);
+	assert.deepEqual(masks("bg2ee", { fists: false }), [EQUIP.MELEE | EQUIP.RANGED]); // Actions.cpp:6765–6772
+});
+
 test("HIDDENTARGET-1: only AttackReevaluate may shoot at a creature whose picture is removed", () => {
 	const shoot = (name) => {
 		const triggers = [];

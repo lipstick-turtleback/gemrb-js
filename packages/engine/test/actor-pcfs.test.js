@@ -42,13 +42,28 @@ test("pcf_state locks stone/ice palettes, else re-runs infravision and unlocks (
 	a.setLockedPalette = (g) => locked.push([...g]);
 	a.unlockPalette = () => unlocked++;
 	pcf_state(a, 0, IE.STATE_PETRIFIED);
-	assert.deepEqual(locked[0], new Array(7).fill(93), "STONE_GRADIENT");
+	assert.deepEqual(locked[0], new Array(7).fill(72), "STONE_GRADIENT");
 	pcf_state(a, 0, IE.STATE_FROZEN);
 	assert.deepEqual(locked[1], new Array(7).fill(71), "ICE_GRADIENT");
 	assert.equal(infra + unlocked, 0);
 	pcf_state(a, 0, 0);
 	assert.equal(infra, 1);
 	assert.equal(unlocked, 1);
+});
+
+test("PANICRING-1: the circle is coloured anew when panic or rage begins or ends, and only then", () => {
+	const a = mkActor({ game: { infravision: () => {} } });
+	let rings = 0;
+	a.setCircleSize = () => rings++;
+	a.unlockPalette = () => {};
+	pcf_state(a, 0, IE.STATE_PANIC);
+	assert.equal(rings, 1, "fear begins");
+	pcf_state(a, IE.STATE_PANIC, IE.STATE_PANIC | IE.STATE_BLUR);
+	assert.equal(rings, 1, "another state leaves the ring alone");
+	pcf_state(a, IE.STATE_PANIC | IE.STATE_BLUR, 0);
+	assert.equal(rings, 2, "fear ends");
+	pcf_state(a, 0, IE.STATE_BERSERK);
+	assert.equal(rings, 3, "rage begins");
 });
 
 test("pcf_ea deselects actors turning hostile (Actor.cpp:941–947)", () => {

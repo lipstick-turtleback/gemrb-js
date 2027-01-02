@@ -138,7 +138,7 @@ and resets the map stencil viewport (`door-verify.test.js`). The engine plays th
   rules in this order — `TRAVEL ⇒ |PASSABLE`; `DOOR_IMPASSABLE|ACTOR ⇒ &~PASSABLE`; and
   `DOOR_OPAQUE` makes the value **become** `SIDEWALL`, discarding PASSABLE and both door bits.
   `RadiusFixupEntry` (`PathFinder.h:200–210`) composes the same rules a second time for a circle
-  of ≤ 2. The port is those two 256-entry tables (`core/PathFinder.js:616–629`), pinned by
+  of ≤ 2. The port is those two 256-entry tables (`core/PathFinder.js:622–635`), pinned by
   [`doors.fixup.test.js`](../../test/world/doors.fixup.test.js) against a recomputation of
   the three rules, not against the port's own constants.
 - **Line of sight**: only `SIDEWALL` stops a ray — and it stops it through the fixup above, not
@@ -232,7 +232,7 @@ the door's ARE `openFailureText` (`Door::LockedStrRef`,
 `TRIGGER_PICKLOCK_FAILED 0x60`) land on the door at the call site. The BCS
 **PickLock** action (§8) and the GUI Pick target mode both reach this core: a
 Pick-mode door click runs `GameControl::TryToPick`
-(`GameControl.js:3024–3040`), which queues `PickLock([-1])` or
+(`GameControl.js:3044–3060`), which queues `PickLock([-1])` or
 `RemoveTraps([-1])` (`:2875`).
 
 ## 8. BCS actions (`Actions.cpp:2575–2594` / `2593–2610` / `2520–2569` / `2612–2654`)
@@ -334,7 +334,7 @@ wrong — corrected here and in `decisions.md` 2026-11-10 round 71.)
 - Sounds are played by the engine, including ToggleDoor's refusal `DS_OPEN_FAIL`/`DS_CLOSE_FAIL` (`Actions.cpp:2645–2647`, engine `ActionLinks.js`) and the pick-success `DS_PICKLOCK` (`Highlightable.js`).
 - The GUI door click path landed in round 73: `Door::HitTest` (§11),
   `TileMap::GetDoor(Point)` (`TileMap.cpp:75–81`) ≡ `TileMap.getDoor(point)`
-  (`core/TileMap.js:145–150`; the exact-`toOpen` pick is the separate
+  (`core/TileMap.js:142–147`; the exact-`toOpen` pick is the separate
   `GetDoorByPosition`, `:83–94`), hover through `GameControl.getHoverObject`
   (`core/GUI/GameControl.js:599`) and the click handler `mouseDown` (`:73`),
   which issues the real opcodes.
@@ -342,9 +342,9 @@ wrong — corrected here and in `decisions.md` 2026-11-10 round 71.)
   show the area cursor, and Pick mode shows the trap, lock or stealth cursor.
 - `RemoveTraps` landed round 74 (§12) for doors + containers. The remaining
   gap is the InfoPoint proximity-trap **entry point**: the port has the class
-  (`TileMap.addInfoPoint` → `InfoPoint.fromARE`, `core/TileMap.js:99–121`) and
+  (`TileMap.addInfoPoint` → `InfoPoint.fromARE`, `core/TileMap.js:95–117`) and
   the object-matching leg that resolves a proximity by script name
-  (`getActorObject`, `core/GameScript/Matching.js:57–61`), but no proximity entry point —
+  (`getActorObject`, `core/GameScript/Matching.js:58–62`), but no proximity entry point —
   upstream's is `InfoPoint::Entered` (`InfoPoint.cpp:151–211`; the page used to call it
   `TriggerSpot`, which exists nowhere): it tests the outline or the `TRAP_USEPOINT`/
   `TrapLaunch`/`TalkPos` distances, refuses while `IF_INTRAP` is set (`:191–193`), skips a trap
@@ -353,7 +353,7 @@ wrong — corrected here and in `decisions.md` 2026-11-10 round 71.)
 - Pick XP events (`kind:"xp"`) wait for `Game::ShareXP`
   (`Game.cpp:1232–1252`, port `Game.shareXP`, `Game.js:1233`; the page used to call it
   `PartyGiveXP`, which exists nowhere); the engine dispatch drops them too
-  (the `picklock` and `removetraps` actions, `ActionLinks.js:6512,8130`) — as
+  (the `picklock` and `removetraps` actions, `ActionLinks.js:6531,8152`) — as
   does the host UI path.
 - `SetNewOverlay` and `DoorTrigger::StatePolygon` are ported and pinned:
   `Door.setNewOverlay` re-applies `ToggleTiles` on the new overlay
@@ -370,8 +370,8 @@ wrong — corrected here and in `decisions.md` 2026-11-10 round 71.)
   GUI cursor state only — upstream has no per-tick detector behind it — and
   the modal subsystem is backlog.
 - EF_TARGETMODE is a host seam (`GameControl.resetTargetMode`,
-  `core/GUI/GameControl.js:2686`, raised as `EventFlags.TARGETMODE`,
-  `core/Interface.js:4896`), not a sim concept (rule 5: sim is model).
+  `core/GUI/GameControl.js:2705`, raised as `EventFlags.TARGETMODE`,
+  `core/Interface.js:4898`), not a sim concept (rule 5: sim is model).
 
 ## 11. `Door::HitTest` and the cursor's `GetDoor(Point)` (round 73)
 
@@ -398,7 +398,7 @@ door's clickable region **for its current state**:
 `TileMap::GetDoor(const Point&)` (`core/TileMap.cpp:75–81`) scans the map's
 doors **in ARE record order** and returns the first `HitTest` winner (overlaps
 are resolved by record order, not depth). Our mirror: `TileMap.getDoor(point)`
-(`core/TileMap.js:145–150`), called from `GameControl.getHoverObject`.
+(`core/TileMap.js:142–147`), called from `GameControl.getHoverObject`.
 
 Cursor law (`GameControl::UpdateCursor`, `GameControl.cpp:1367–1427`):
 `overMe = area->TMap->GetDoor(pos)` runs **before** the InfoPoint/container

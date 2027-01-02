@@ -58,8 +58,8 @@ and 219 names.
 
 ## What the port's table holds
 
-`PY_BINDINGS` (`packages/engine/src/plugins/GUIScript/GUIScript.js:3156–5019`) is one frozen
-object with 279 keys, and `installPythonBindings` (`:5014–5022`) copies every key onto the
+`PY_BINDINGS` (`packages/engine/src/plugins/GUIScript/GUIScript.js:3160–5023`) is one frozen
+object with 279 keys, and `installPythonBindings` (`:5018–5026`) copies every key onto the
 facade `boot.js` builds (`guiScriptSvc()`; the host never builds one — see below). The values come in three shapes, and the shape decides how the call is made:
 
 | Value                               | Entries | At call time                                                      |
@@ -148,7 +148,7 @@ number cannot drift silently. `SoftEndPL` moved from an inline no-op arrow to th
 seam in r2091 (found-issues M2), which is one arrow fewer and one alias more.
 
 A module may also lift a binding out of the facade (`const { getString } = svc;`,
-`GUIScripts/GUISTORE.js:550`, `:787`) and call it unqualified, where a scanner reading only
+`GUIScripts/GUISTORE.js:565`, `:787`) and call it unqualified, where a scanner reading only
 `svc.<Name>(…)` sees nothing. Those sites are **judged now**, under a deliberately narrow rule: a
 name counts only when this file destructures it from `svc`, the facade or the binding table answers
 its member, and the file declares no `function`/`const`/`let`/`var` of that spelling — a local

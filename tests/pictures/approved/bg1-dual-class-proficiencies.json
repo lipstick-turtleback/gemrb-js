@@ -1,0 +1,125 @@
+{
+	"id": "bg1-dual-class-proficiencies",
+	"set": "bg1",
+	"title": "BG1:EE: the weapons of the second class",
+	"game": "bg1",
+	"save": "bg1-keep",
+	"recipe": {
+		"id": "bg1-keep",
+		"about": "the library of Candlekeep and its garden",
+		"area": "AR2600",
+		"at": [2250, 2150],
+		"party": ["Brogan", "Aelis", "Selune", "Pip", "Fenwick"],
+		"level": 3,
+		"quiet": true
+	},
+	"frame": [1366, 768],
+	"steps": [
+		{
+			"click": "DONE"
+		},
+		{
+			"mouse": [1272, 745]
+		},
+		{
+			"play": 800
+		},
+		{
+			"run": "(g) => { const nature = [ [231, 1], [217, 0x22], [201, 1], [34, Math.max(3, g.pcs[0].getBase(34))], ]; const best = [36, 38, 39, 40, 41, 42].map((stat) => [stat, 18]); for (const [stat, value] of [...nature, ...best]) g.pcs[0].setBase(stat, value); }"
+		},
+		{
+			"key": "r"
+		},
+		{
+			"play": 300
+		},
+		{
+			"click": "DUAL-CLASS"
+		},
+		{
+			"play": 300
+		},
+		{
+			"click": "CLASS"
+		},
+		{
+			"click": "THIEF"
+		},
+		{
+			"click": "DONE"
+		},
+		{
+			"play": 200
+		},
+		{
+			"click": {
+				"win": 5,
+				"id": 4
+			}
+		},
+		{
+			"mouse": [1272, 745]
+		},
+		{
+			"play": 800
+		}
+	],
+	"windows": [15, 5, 2, 1, 0],
+	"issues": [
+		{
+			"window": "GUIREC 2",
+			"kind": "picture and frame differ",
+			"id": 2,
+			"type": "Button",
+			"frame": {
+				"x": 610,
+				"y": 136,
+				"w": 172,
+				"h": 266
+			},
+			"art": {
+				"w": 127,
+				"h": 30
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 8,
+			"type": "Button",
+			"frame": {
+				"x": 1295,
+				"y": 0,
+				"w": 67,
+				"h": 16
+			},
+			"art": {
+				"w": 64,
+				"h": 14
+			}
+		},
+		{
+			"window": "GUIW10 0",
+			"kind": "picture and frame differ",
+			"id": 10,
+			"type": "Button",
+			"frame": {
+				"x": 5,
+				"y": 0,
+				"w": 67,
+				"h": 16
+			},
+			"art": {
+				"w": 64,
+				"h": 14
+			}
+		}
+	],
+	"log": [
+		"warning: [resource:ResourceManager] Couldn't find PRO 'STRMVENG'.",
+		"warning: [resource:ResourceManager] Couldn't find PRO 'TRAPSPIK'.",
+		"warning: [resource:ResourceManager] Couldn't find PRO 'TRAPBOOM'.",
+		"warning: [resource:ResourceManager] Couldn't find PRO 'SPENBLD'.",
+		"warning: [resource:ResourceManager] Couldn't find PRO '_UNUSED_'."
+	]
+}

@@ -111,7 +111,8 @@ const KEY_ID = 300;
 const TAB_ID = 400;
 
 const label = (row) => row.replaceAll("_", " ");
-const keyText = (code) => (code ? String.fromCharCode(code).toUpperCase() : "-");
+export const keyText = (code, none = "-") =>
+	code ? String.fromCharCode(code).toUpperCase() : none;
 
 /**
  * Whether a key can be bound. The view takes digits, '-' and '=' before it asks the keymap
@@ -129,7 +130,7 @@ export function isBindableKey(code) {
  */
 export function openKeyOptions(svc) {
 	if (!svc.hasResource?.("GKEYMAP", SClassID.IE_MOS_CLASS_ID)) {
-		// IWD2 and classic BG2 share the button but not the picture; there it stays upstream's TODO.
+		// Classic BG2 has the button but not the picture; there it stays upstream's TODO. IWD2 has iwd2/GUIKEYS.js.
 		Log(LogLevel.WARNING, "GUIOPT", "Assign Keys: this game has no GKEYMAP picture");
 		return null;
 	}

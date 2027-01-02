@@ -2,7 +2,7 @@
 
 # Port status — single source of truth
 
-Last decision: **2027-01-01** · [beyond GemRB](./beyond-gemrb.md) · [what is left](./remaining-parts-plan.md) · [decision history](./decisions.md)
+Last decision: **2027-01-03** · [beyond GemRB](./beyond-gemrb.md) · [what is left](./remaining-parts-plan.md) · [decision history](./decisions.md)
 
 **Jump to:** [pending queue](#pending-work-queue-prioritized) · [remaining files](#prioritized-remaining-work-by-remaining-loc) · [verification](#verification-status-mechanical-ports)
 
@@ -12,7 +12,7 @@ The percentages say how much of GemRB's structure is here. They do not say how w
 
 ## At a glance
 
-- **Beyond GemRB:** **268 differences**, each with a ledger row and a test: see [`beyond-gemrb.md`](beyond-gemrb.md).
+- **Beyond GemRB:** **354 differences**, each with a ledger row and a test: see [`beyond-gemrb.md`](beyond-gemrb.md).
 - **Realistic structural coverage:** **97.3%** (139,291 / 143,162 must-port LOC).
 - **Remaining structural work:** **3,871 LOC** across 47 partial files.
 - **Pending work queue:** 8 items (1 P0 · 1 P1 · 1 P2 · 5 P3).
@@ -70,17 +70,17 @@ How much of each upstream function body's *shape* the port carries: branch point
 | `core/System/VFS.cpp` | **26.5%** | 99% | 815 |
 | `plugins/TTFImporter/TTFFontManager.cpp` | **33%** | 99% | 165 |
 | `plugins/SDLVideo/SDL20Video.cpp` | **46.1%** | 90% | 1,204 |
-| `core/PathFinder.cpp` | **47.1%** | 99% | 1,034 |
-| `plugins/FXOpcodes/FXOpcodes.cpp` | **47.9%** | 99% | 8,712 |
+| `plugins/FXOpcodes/FXOpcodes.cpp` | **48%** | 99% | 8,712 |
+| `core/PathFinder.cpp` | **48.1%** | 99% | 1,034 |
 | `plugins/IWDOpcodes/IWDOpcodes.cpp` | **50.6%** | 99% | 3,374 |
-| `core/Interface.cpp` | **51.6%** | 99% | 4,289 |
+| `core/Interface.cpp` | **51.7%** | 99% | 4,289 |
 | `core/Game.cpp` | **52%** | 99% | 2,705 |
 | `core/Scriptable/InfoPoint.cpp` | **53.1%** | 99% | 260 |
 | `core/Scriptable/Door.cpp` | **54.4%** | 99% | 388 |
 | `plugins/PSTOpcodes/PSTOpcodes.cpp` | **54.4%** | 99% | 1,256 |
 | `core/EffectQueue.cpp` | **58.3%** | 99% | 2,523 |
-| `core/Scriptable/Actor.cpp` | **59%** | 99% | 11,969 |
-| `core/Map.cpp` | **59.2%** | 99% | 3,510 |
+| `core/Scriptable/Actor.cpp` | **58.7%** | 99% | 11,969 |
+| `core/Map.cpp` | **59.5%** | 99% | 3,510 |
 | `plugins/SDLVideo/SDLVideo.cpp` | **59.7%** | 90% | 496 |
 | `core/Scriptable/Highlightable.cpp` | **61.5%** | 99% | 319 |
 | `core/Scriptable/Scriptable.cpp` | **61.6%** | 99% | 1,690 |

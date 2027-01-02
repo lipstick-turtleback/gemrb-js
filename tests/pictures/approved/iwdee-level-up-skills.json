@@ -157,21 +157,5 @@
 			}
 		}
 	],
-	"log": [
-		"warning: [other:RLE] DecodeRLEData: RLE stream ended early (13x13)",
-		"warning: [resource:ResourceManager] Couldn't find MOS 'HAMT_L'.",
-		"warning: [resource:ResourceManager] Couldn't find MOS 'HFW_L'.",
-		"warning: [resource:CHUImporter] GUIREC window 3 control 112: BAM 'GUISTMSC' cycle 10 has 0 frames; frame index out of range (unpressed 0, pressed 1, selected 0, disabled 2), so those button states paint nothing",
-		"warning: [resource:CHUImporter] GUIREC window 3 control 113: BAM 'GUISTMSC' cycle 10 has 0 frames; frame index out of range (unpressed 0, pressed 1, selected 0, disabled 2), so those button states paint nothing",
-		"warning: [resource:CHUImporter] GUIREC window 3 control 114: BAM 'GUISTMSC' cycle 10 has 0 frames; frame index out of range (unpressed 0, pressed 1, selected 0, disabled 2), so those button states paint nothing",
-		"warning: [resource:CHUImporter] GUIREC window 3 control 115: BAM 'GUISTMSC' cycle 10 has 0 frames; frame index out of range (unpressed 0, pressed 1, selected 0, disabled 2), so those button states paint nothing",
-		"warning: [resource:CHUImporter] GUIREC window 3 control 116: BAM 'GUISTMSC' cycle 10 has 0 frames; frame index out of range (unpressed 0, pressed 1, selected 0, disabled 2), so those button states paint nothing",
-		"warning: [resource:CHUImporter] GUIREC window 3 control 117: BAM 'GUISTMSC' cycle 10 has 0 frames; frame index out of range (unpressed 0, pressed 1, selected 0, disabled 2), so those button states paint nothing",
-		"warning: [resource:CHUImporter] GUIREC window 3 control 118: BAM 'GUISTMSC' cycle 10 has 0 frames; frame index out of range (unpressed 0, pressed 1, selected 0, disabled 2), so those button states paint nothing",
-		"warning: [resource:CHUImporter] GUIREC window 3 control 120: BAM 'GUISTMSC' cycle 10 has 0 frames; frame index out of range (unpressed 0, pressed 1, selected 0, disabled 2), so those button states paint nothing",
-		"warning: [resource:CHUImporter] GUIREC window 3 control 121: BAM 'GUISTMSC' cycle 10 has 0 frames; frame index out of range (unpressed 0, pressed 1, selected 0, disabled 2), so those button states paint nothing",
-		"warning: [resource:CHUImporter] GUIREC window 3 control 122: BAM 'GUISTMSC' cycle 10 has 0 frames; frame index out of range (unpressed 0, pressed 1, selected 0, disabled 2), so those button states paint nothing",
-		"warning: [resource:CHUImporter] GUIREC window 3 control 123: BAM 'GUISTMSC' cycle 10 has 0 frames; frame index out of range (unpressed 0, pressed 1, selected 0, disabled 2), so those button states paint nothing",
-		"warning: [other:CommonWindow] AddScrollbarProxy: window 3 has no control 99 sibling; attaching in front"
-	]
+	"log": []
 }

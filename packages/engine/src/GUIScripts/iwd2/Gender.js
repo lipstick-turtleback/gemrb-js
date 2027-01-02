@@ -19,6 +19,7 @@ import { ButtonFlags, ButtonState } from "../../core/GUI/Button.js";
 import { ControlAction } from "../../core/GUI/Control.js";
 import { WindowPosition } from "../../core/GUI/Window.js";
 import { controlSetVarAssoc } from "../../plugins/GUIScript/GUIScript.js";
+import { showChoice } from "../CharGenCommon.js";
 import { positionCharGenWin } from "./CharOverview.js";
 
 /** Gender.py:11–13 — the window, its description area and the Done button. */
@@ -162,6 +163,7 @@ export function onLoad(svc) {
 	femaleLabel?.setText?.(svc.GetString(STR.FEMALE_LABEL));
 	controlSetVarAssoc(svc.gs ?? svc, maleLabel, "Gender", 1); // :50
 	controlSetVarAssoc(svc.gs ?? svc, femaleLabel, "Gender", 2); // :51
+	showChoice(window, "Gender", 0);
 	maleLabel?.setAction?.(ControlAction.Click, () => clickedMale(svc)); // :52
 	femaleLabel?.setAction?.(ControlAction.Click, () => clickedFemale(svc)); // :53
 

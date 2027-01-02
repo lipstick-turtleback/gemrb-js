@@ -17,6 +17,7 @@ import { EffectQueue, FX_RESULT } from "../src/core/EffectQueue.js";
 import { ScriptRuntime } from "../src/core/GameScript/GameScript.js";
 import { ScriptVariables } from "../src/core/GameScript/GSUtils.js";
 import { AF_BLOCKING } from "../src/core/GameScript/ScriptFlags.js";
+import { AreaMap } from "../src/core/Map.js";
 import { Actor } from "../src/core/Scriptable/Actor.js";
 
 let lines;
@@ -97,8 +98,55 @@ test("an action whose target object selects nothing is a warning (Player2–6 ex
 	assert.deepEqual(logs, [
 		// The port addition reuses the upstream object dump (GameScript.cpp PrintAction
 		// debug style): an unnamed object prints "Object: <name>".
-		["warning", "Attack(O:Target*): target Object: GHOST\n not found (sender THIEF)"],
+		["warning", "Attack(O:Target*): target Object: GHOST not found (sender THIEF)"],
 	]);
+});
+
+test("QUIETLOG-5: to hide somebody who is not here is a note, to show them a warning", () => {
+	const logs = [];
+	const runtime = new ScriptRuntime({
+		actions: { 1: () => {} },
+		getActionName: () => "HideCreature(O:Object*,I:State*Boolean)",
+		matching: { getScriptableFromObject: () => null },
+		log: (level) => logs.push(level),
+	});
+	const order = (name, state) => {
+		const ghost = { objectName: name, objectFilters: [0], objectFields: [] };
+		return Object.assign(makeAction(1, [null, ghost, null]), { int0Parameter: state });
+	};
+	runtime.executeAction(sender(), order("DEAD_BODY_00", 1));
+	runtime.executeAction(sender(), order("SWIFT_THOMAS", 0));
+	assert.deepEqual(logs, ["message", "warning"]);
+});
+
+test("a missing target is told once, and one who was here and is gone is a note (QUIETLOG-1)", () => {
+	const logs = [];
+	const runtime = new ScriptRuntime({
+		actions: { 1: () => {} },
+		getActionName: () => "DestroySelf()",
+		matching: { getScriptableFromObject: () => null },
+		log: (level, msg) => logs.push([level, /target Object: (\w+)/.exec(msg)?.[1]]),
+	});
+	const demon = sender();
+	const map = new AreaMap("area");
+	const girl = { getScriptName: () => "Girl Form", clearPath() {}, setMap() {} };
+	map.clearSearchMapFor = () => {};
+	map.actors.push(girl);
+	map.removeActor(girl);
+	demon.getCurrentArea = () => map;
+	const order = (name) =>
+		makeAction(1, [{ objectName: name, objectFilters: [0], objectFields: [] }]);
+	for (const name of ["girlform", "girlform", "Nobody", "Nobody", "Nobody"])
+		runtime.executeAction(demon, order(name));
+	assert.deepEqual(
+		logs.filter(([level]) => level !== "debug"),
+		[
+			["message", "girlform"],
+			["error", "Nobody"],
+		],
+	);
+	for (let i = 0; i < 1200; i++) runtime.executeAction(demon, order(`n${i}`));
+	assert.ok(runtime.missingTold.size <= 500, "it does not remember for ever");
 });
 
 test("an opcode with no handler warns once per opcode (EffectQueue.cpp:1234 port gap)", () => {

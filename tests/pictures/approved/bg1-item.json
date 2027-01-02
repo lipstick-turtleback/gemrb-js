@@ -99,10 +99,6 @@
 		"warning: [resource:ResourceManager] Couldn't find PRO 'TRAPSPIK'.",
 		"warning: [resource:ResourceManager] Couldn't find PRO 'TRAPBOOM'.",
 		"warning: [resource:ResourceManager] Couldn't find PRO 'SPENBLD'.",
-		"warning: [resource:ResourceManager] Couldn't find PRO '_UNUSED_'.",
-		"warning: [gui:GUI] OrderRelativeTo refused: 0 or 0 not an open window",
-		"warning: [script:GameScript] dialogue(o:object*): target IDS Targeting: 2 0 0 0 0 0 0 0 0 0",
-		"error: [script:GameScript] Target for dialog couldn't be found (Sender: Imoen, Type: 0).",
-		"error: [script:GameScript] Target object: IDS Targeting: 2 0 0 0 0 0 0 0 0 0"
+		"warning: [resource:ResourceManager] Couldn't find PRO '_UNUSED_'."
 	]
 }

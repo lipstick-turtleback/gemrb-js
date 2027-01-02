@@ -209,7 +209,7 @@ export function initSpellBookWindow(window, svc) {
 			);
 			continue;
 		}
-		button.setAction(ControlAction.Click, () => updateSpellBookWindow(svc, window));
+		button.setAction(ControlAction.Click, () => changeBook(svc, button));
 		button.setFlags(ButtonFlags.RADIOBUTTON, BitOp.OR);
 		controlSetVarAssoc(svc.gs, button, "SpellBookSpellLevel", i);
 	}
@@ -274,7 +274,14 @@ export function newSpellBookWindow(window, svc) {
 
 /** ChangeBook (iwd2/GUISPL.py:76–77) — a book radio press repaints the whole page. */
 export function changeBook(svc, button) {
-	updateSpellBookWindow(svc, button?.window ?? spellWindow());
+	const window = button?.window ?? spellWindow();
+	toTopOfList(window);
+	updateSpellBookWindow(svc, window);
+}
+
+/** Port deviation (owner directive, rule 25; BOOKTOP-1): as in the original, another book or level is shown from its first spell. */
+function toTopOfList(window) {
+	window?.getControl?.(54)?.scrollTo?.({ x: 0, y: 0 });
 }
 
 /**
@@ -283,7 +290,8 @@ export function changeBook(svc, button) {
  * repaint. Selecting the radio writes `SelectedBook` through its variable association.
  */
 export function spellBookCycle(svc, button) {
-	if (!button?.value) return null;
+	// Upstream's `if not btn.Value` also refuses the first book, whose number is 0 (BOOKBACK-1).
+	if (!(button?.value >= 0) || button.isDisabled?.()) return null;
 	const window = button.window ?? spellWindow();
 	const radio = window?.getControl?.(88 + Number(button.value));
 	if (!radio) {
@@ -296,6 +304,7 @@ export function spellBookCycle(svc, button) {
 		return null;
 	}
 	radio.setState(ButtonState.SELECTED);
+	toTopOfList(window);
 	return updateSpellBookWindow(svc, window);
 }
 
@@ -353,8 +362,8 @@ export function updateSpellBookWindow(svc, window) {
 		right?.setValue?.(bookIndex + 1);
 		bookType = activeBooks[bookIndex] ?? 0;
 	} else {
-		// :150–152 — upstream prints this to stdout; the port logs it (rule 12).
-		Log(LogLevel.WARNING, "iwd2/GUISPL", "UpdateSpellBookWindow: no book selected");
+		// :150–152 — a hero without spells has no book. Upstream leaves the arrows as they were.
+		for (const id of [92, 93]) window.getControl(id)?.setDisabled?.(true);
 	}
 
 	const level = Number(svc.getVar?.("SpellBookSpellLevel") ?? 0);
@@ -424,10 +433,11 @@ export function updateSpellBookWindow(svc, window) {
 			const ks = known[spellIdx];
 			setSpellIcon(svc.gs, button, ks.SpellResRef, 0);
 			button.setValue?.(spellIdx);
-			if (!sorcererStyle) {
-				button.setAction(ControlAction.Click, () => onSpellBookMemorizeSpell(svc, button));
-			}
+			// Upstream leaves the action of the hero before on the button of a sorcerer.
+			const prepare = sorcererStyle ? null : () => onSpellBookMemorizeSpell(svc, button);
+			button.setAction(ControlAction.Click, prepare);
 			label?.setText(svc.getString(ks.SpellName));
+			bindSpellName(window, i, button);
 			button.setVisible(true);
 		} else {
 			button.setVisible(false);
@@ -454,6 +464,19 @@ export function updateSpellBookWindow(svc, window) {
 		controlSetVarAssoc(svc.gs, scrollBar, "SpellTopIndex", spellTopIndex, 0, knownCount - 8);
 	}
 	return window;
+}
+
+/**
+ * Port deviation (owner directive, rule 25; BOOKNAMES-1): in the original the button with the name of a spell does
+ * what the icon beside it does. Upstream gives it no action.
+ */
+function bindSpellName(window, row, icon) {
+	const name = window.getControl(46 + row);
+	if (!name) return;
+	for (const action of [ControlAction.Click, ControlAction.RightClick])
+		name.setAction(action, () => {
+			if (icon.isVisible()) icon.performAction(action);
+		});
 }
 
 /* ---------------------------------------------------------------- sub-windows --- */

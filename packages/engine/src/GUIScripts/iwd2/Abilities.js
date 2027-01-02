@@ -16,6 +16,7 @@ import { GTV, tableGetValue } from "../../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "../CommonTables.js";
 import { deleteControl } from "../GUIClasses.js";
 import { getKitRowName, getRaceRowName } from "../GUICommon.js";
+import { placeOverPage } from "../GUICommonWindows.js";
 import { positionCharGenWin } from "./CharOverview.js";
 import { openEnemyWindow } from "./Enemy.js";
 
@@ -215,6 +216,7 @@ export function openAbilitiesWindow(svc, chargen, points) {
 		if (abilityWindow) positionCharGenWin(abilityWindow); // :118
 	} else {
 		abilityWindow = svc.LoadWindow?.(7, "GUIREC") ?? null; // :120
+		placeOverPage(abilityWindow, svc);
 	}
 	const window = abilityWindow;
 	if (!window) {

@@ -206,3 +206,33 @@ test("r1599 GUICG19 ChangeVoice resets the sequence; Next sets the sound + CharG
 		setPlatformFilesystem(prev);
 	}
 });
+
+test("without a standard voice the list begins with one of the hero's gender (VOICESEX-1)", () => {
+	const prev = setPlatformFilesystem({
+		listSync: () => ["Female1a.wav", "Male1a.wav"],
+		isDirectorySync: (path) => !path.endsWith(".wav"),
+		existsSync: () => true,
+	});
+	try {
+		for (const [sex, first] of [
+			[IE.SEX_MALE, "male1"],
+			[IE.SEX_FEMALE, "female1"],
+		]) {
+			const h = mk();
+			h.svc.gameType = "iwdee";
+			h.pc.getStat = (stat) => (stat === IE.IE_SEX ? sex : 0);
+			let offered = [];
+			const offer = h.voiceList.setSelectOptions.bind(h.voiceList);
+			h.voiceList.setSelectOptions = (options, ...rest) => {
+				offered = options;
+				offer(options, ...rest);
+			};
+			onLoad(h.svc);
+			const chosen = offered.find(({ value }) => value === h.voiceList.value);
+			assert.equal(offered.length, 2);
+			assert.equal(chosen?.text.toLowerCase(), first);
+		}
+	} finally {
+		setPlatformFilesystem(prev);
+	}
+});

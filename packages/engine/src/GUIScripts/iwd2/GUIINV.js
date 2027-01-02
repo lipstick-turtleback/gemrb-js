@@ -232,7 +232,9 @@ export function initInventoryWindow(window, svc) {
 		if (!button) continue;
 		button.setAction(ControlAction.HoverBegin, () => mouseEnterSlot(svc, button));
 		button.setAction(ControlAction.HoverEnd, () => mouseLeaveSlot(svc, button));
-		controlSetVarAssoc(svc.gs, button, "ItemButton", slot + 1);
+		// Port deviation (DRAGDROP-1): upstream binds the slots to `ItemButton` (:117), and a control takes only what is
+		// dragged from one of the same variable (Control.cpp:253–263): a drag to the ground or to the figure was refused.
+		button.value = slot + 1;
 		button.setFont(svc.getFont?.("NUMFONT") ?? null);
 	}
 	svc.setVar?.("TopIndex", 0); // :117
@@ -271,7 +273,10 @@ export function updateInventoryWindow(window, svc) {
 	const count = getContainer(svc.gs, pc, 1)?.ItemCount ?? 0; // :142
 	// :145–146 — the two columns: six visible rows, so ceil((Count - 6) / 2) is the last page.
 	const top = Math.max(0, Math.floor((count - 6 + 1) / 2));
-	controlSetVarAssoc(svc.gs, window.getControl(66), "TopIndex", top);
+	// Port deviation (GROUNDLIST-1): upstream passes the last row as the *value* (:146), so the list jumped to its end
+	// with every item moved, and the bar kept the range of an empty one. The other games pass value and range.
+	const shown = Math.min(svc.getVar?.("TopIndex") ?? 0, top);
+	controlSetVarAssoc(svc.gs, window.getControl(66), "TopIndex", shown, 0, top);
 	updateQuickSlots(window, svc, pc); // :150–160
 	updateControlStatus(); // :162
 	refreshInventoryWindow(svc); // :163

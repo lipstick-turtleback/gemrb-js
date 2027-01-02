@@ -56,6 +56,7 @@ import { EndsWithFilter } from "@gemrb-js/formats/core/System/FileFilters.js";
 import { DirectoryIterator, PathDelimiterW, pathJoin } from "@gemrb-js/formats/core/System/VFS.js";
 import { GA, IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
+import { corrects } from "../../games/index.js";
 import { DAMAGE } from "../../includes/damages.js";
 import { Feat } from "../../includes/ie_feats.js";
 import { OpcodeParams, PI } from "../../includes/opcode_params.js";
@@ -711,6 +712,64 @@ export function applyDamageTable(tm, types = null) {
 		damageSparks.fill("", slot, slot + 3)[slot] = lingering;
 		damageGradients.fill(-1, slot, slot + 3);
 	}
+}
+
+/** The types of damage by the name dmgtypes.2da has for them. */
+const DAMAGE_WORDS = {
+	FIRE: DAMAGE.DAMAGE_FIRE,
+	PIERCING: DAMAGE.DAMAGE_PIERCING,
+	SLASHING: DAMAGE.DAMAGE_SLASHING,
+	CRUSHING: DAMAGE.DAMAGE_CRUSHING,
+	MISSILE: DAMAGE.DAMAGE_MISSILE,
+	ELECTRICITY: DAMAGE.DAMAGE_ELECTRICITY,
+	COLD: DAMAGE.DAMAGE_COLD,
+	MAGIC: DAMAGE.DAMAGE_MAGIC,
+	ACID: DAMAGE.DAMAGE_ACID,
+	POISON: DAMAGE.DAMAGE_POISON,
+	MAGICFIRE: DAMAGE.DAMAGE_MAGICFIRE,
+	MAGICCOLD: DAMAGE.DAMAGE_MAGICCOLD,
+	STUNNING: DAMAGE.DAMAGE_STUNNING,
+};
+/** The sounds of blows that upstream builds from the armor: HIT_01A … HIT_04D. */
+const BLOW_SOUND = /^HIT_0[1-4]$/i;
+/** type of damage → its sound, "" for none; @type {Map<number, string>} */
+const hitSounds = new Map();
+/** @type {import("@gemrb-js/game-profiles").HitSounds|null} */
+let blowSounds = null;
+
+/**
+ * Port deviation (rule 25; HITSOUND-1): what a hit sounds like, from the SOUND column of the game's dmgtypes.2da, or from
+ * the profile of a game without it. Upstream has a list of its own, where flames play "FIRE", which no game ships. What
+ * the game names and does not have (`exists`) is silence, as it was in the original.
+ */
+export function applyHitSounds(types, shipped = null, exists = () => true) {
+	hitSounds.clear();
+	blowSounds = shipped;
+	for (const [word, type] of Object.entries(DAMAGE_WORDS)) {
+		const sound = shipped ? shipped.sounds[word] : types?.queryField(word, "SOUND");
+		if (sound === undefined || BLOW_SOUND.test(sound)) continue;
+		hitSounds.set(type, isStar(sound) || !exists(sound) ? "" : sound);
+	}
+}
+
+/** The name of a blow in IWD2: what it was dealt with, what it met, and one of several takes, never the same twice. */
+function blowSound(actor, damagetype) {
+	const weapon = blowSounds.weapons[damagetype];
+	if (!weapon) return "";
+	const inventory = actor.inventory;
+	const worn = inventory?.getSlotItem?.(Inventory.getArmorSlot());
+	const item = worn && actor.services.gameData?.getItem?.(worn.ItemResRef, true);
+	const code = item?.AnimationType ?? "";
+	if (item) actor.services.gameData.freeItem?.(item, worn.ItemResRef, false);
+	const size = actor.circleSize ?? 1;
+	let met = code[1] === "A" ? blowSounds.armors[code[0]] : undefined;
+	if (!met && blowSounds.bones.includes(actor.BaseStats[IE.IE_ANIMATION_ID])) met = "BN";
+	met ??= blowSounds.bodies[Math.min(Math.max(size, 1), blowSounds.bodies.length) - 1];
+	const takes = weapon.takes[met];
+	let take = RAND(1, takes);
+	if (actor.lastBlow === `${weapon.name}${met}${take}`) take = (take % takes) + 1;
+	actor.lastBlow = `${weapon.name}${met}${take}`;
+	return `H_${weapon.name}_${met}${take}`;
 }
 
 // armor_types / dmg_types (Actor.cpp:4823–4824): IWD2 hit-sound name fragments.
@@ -1380,6 +1439,14 @@ function partyAttackRecord(attacker, time, target = null) {
 }
 
 /**
+ * HARMLESS-1. Port deviation (data over GemRB, which adds the bonuses all the same, Actor.cpp:7590-7600): a weapon without
+ * dice and without a bonus of its own does no damage, however strong or skilled its bearer is. IESDP says so of the
+ * extended header of ITM V1, and the original Icewind Dale II does the same. The teachers of the tutorial of Baldur's Gate fight with such swords.
+ */
+export const isHarmlessWeapon = (header, wi) =>
+	header.DiceThrown === 0 && header.DamageBonus === 0 && !wi?.launcherDmgBonus;
+
+/**
  * The non-critical half of the hit comparison (Actor.cpp:7601–7615), extracted so its law can be
  * pinned without a live weapon chain (r2210, R20-TEST-01):
  *
@@ -1391,8 +1458,8 @@ function partyAttackRecord(attacker, time, target = null) {
  *
  * Port deviation (rule 25; TIEHITS-1): with THAC0 a roll that exactly meets the number needed hits.
  * The BG2:EE manual says "equal to or greater" and works an example (Mastering Melee and Magic,
- * pp. 15–16); Actor.cpp:7613 asks for more, which cost every attack one chance in twenty. The other
- * direction (IWD2) keeps upstream's strict comparison.
+ * pp. 15–16); Actor.cpp:7613 asks for more, which cost every attack one chance in twenty. Icewind Dale II
+ * does the same in the other direction, and its 20 always hits (`tieHits`, TIEHITS-2).
  *
  * @param {object} a
  * @param {number} a.roll the d20 (or the attacker's own attack-roll dice)
@@ -1401,6 +1468,7 @@ function partyAttackRecord(attacker, time, target = null) {
  * @param {number} a.toHit the attacker's effective THAC0
  * @param {boolean} a.reverseToHit Actor's ReverseToHit (PST-style roll-under)
  * @param {boolean} a.immobile the target is immobile or asleep — always hit
+ * @param {boolean} [a.tieHits] a roll that meets the armor class hits, and so does each 20
  * @returns {boolean}
  */
 export function resolveNonCriticalAttack({
@@ -1410,10 +1478,12 @@ export function resolveNonCriticalAttack({
 	toHit,
 	reverseToHit,
 	immobile,
+	tieHits = false,
 }) {
 	if (immobile) return true;
 	if (roll === 1) return false;
-	return reverseToHit ? roll + rollMod >= toHit : roll + rollMod > defense;
+	if (reverseToHit) return roll + rollMod >= toHit;
+	return tieHits ? roll === 20 || roll + rollMod >= defense : roll + rollMod > defense;
 }
 
 /** `core->Time.attack_round_size` for any actor-shaped object — the orbit of seven call sites that
@@ -2094,7 +2164,8 @@ export class Actor extends Movable {
 				break;
 			default:
 				// Actor.cpp:5277–5279 — non-innate unhandled types log before the average
-				if (spelltype !== IE_SPL.INNATE) {
+				// Port deviation (QUIETLOG-1): type 0 is that of the spells behind buttons, such as finding traps.
+				if (spelltype !== IE_SPL.INNATE && spelltype !== 0) {
 					Log(
 						LogLevel.WARNING,
 						"Actor",
@@ -3763,7 +3834,10 @@ export class Actor extends Movable {
 		}
 		const s = this.svc();
 		if (this.InParty) s.game?.selectActor(this, false, 0 /* SELECT_NORMAL */);
-		if (extraFeedback) {
+		// Port deviation (rule 25; RAGETEXT-1): this kind of panic has no state of its own, so upstream says it again at every
+		// check while it lasts.
+		const raging = mode === PanicMode.Berserk && this.BaseStats[IE.IE_CHECKFORBERSERK] !== 0;
+		if (extraFeedback && !raging) {
 			s.displaymsg?.displayConstantStringName(
 				HCStrings.MoraleBerserk + mode - 1,
 				GUIColors.WHITE,
@@ -4612,7 +4686,13 @@ export class Actor extends Movable {
 		// stunning damage on a zero-min-hp target sleeps instead of killing
 		// (Actor.cpp:4499–4514; Modified[] is ieDword, so `<= 0` means == 0)
 		if (this.BaseStats[IE.IE_HITPOINTS] >>> 0 <= damage >>> 0) {
-			if (this.Modified[IE.IE_MINHITPOINTS] === 0 && damagetype & DAMAGE.DAMAGE_STUNNING) {
+			// Port deviation (rule 25; FISTDEATH-1): upstream keeps undead and those who cannot sleep at 1 hp for ever. The
+			// original engines let them die of a fist.
+			if (
+				this.Modified[IE.IE_MINHITPOINTS] === 0 &&
+				damagetype & DAMAGE.DAMAGE_STUNNING &&
+				this.#canBeKnockedOut()
+			) {
 				const below1hp = (damage - this.BaseStats[IE.IE_HITPOINTS] + 1) >>> 0;
 				const sleepRef = { name: "State:Helpless", opcode: -1 };
 				const sleep = this.fxqueue?.hasEffectWithParamPair(sleepRef, 0, 0) ?? null;
@@ -4896,6 +4976,20 @@ export class Actor extends Movable {
 		}
 
 		return true;
+	}
+
+	/** Port addition (FISTDEATH-1): whether a stunning blow puts this creature to sleep and not to death. */
+	#canBeKnockedOut() {
+		if (this.getStat(IE.IE_GENERAL) === IE.GEN_UNDEAD) return false;
+		const s = this.svc();
+		// elven progeny never sleeps under the third edition (FXOpcodes.cpp:2211–2215)
+		const race = this.getStat(IE.IE_RACE);
+		if (s.third && (race === 2 || race === 3)) return false;
+		const sleep = s.resolveEffect?.({ name: "State:Helpless", opcode: -1 }) ?? -1;
+		return !["Protection:Opcode", "Protection:Opcode2"].some((name) => {
+			const ward = s.resolveEffect?.({ name, opcode: -1 }) ?? -1;
+			return ward >= 0 && this.fxqueue?.hasEffectWithParam(ward, sleep);
+		});
 	}
 
 	/** SetBaseHP (Actor.cpp:1142–1145). */
@@ -6412,6 +6506,16 @@ export class Actor extends Movable {
 	displayCombatFeedback(damage, resisted, damagetype, hitter) {
 		// shortcircuit for disintegration, which wouldn't hit any of the below
 		if (damage === 0 && resisted === 0) return;
+		// TICKLOG-1: poison and disease say it once as long as nothing else is said
+		const log = this.services.displaymsg;
+		const show = () => this.showCombatFeedback(damage, resisted, damagetype, hitter);
+		const ticks = hitter?.Type !== ScriptableType.ST_ACTOR || damagetype === DAMAGE.DAMAGE_POISON;
+		if (ticks && log?.displayNews) log.displayNews(show);
+		else show();
+	}
+
+	/** The lines of displayCombatFeedback. */
+	showCombatFeedback(damage, resisted, damagetype, hitter) {
 		// skip in dialogs to avoid Saradush spam in non-pausing ones
 		if (this.services.gameControl?.inDialog?.()) return;
 		// Scriptable::As<Actor>: only an actor can be a damager (Scriptable.h `Type`).
@@ -6555,7 +6659,15 @@ export class Actor extends Movable {
 	displayStringOrVerbalConstant(str, vcStat, vcCount = 1) {
 		// Actor.cpp:3625 DisplayMessage::GetStringReference(str); the `services` seam it read
 		// was never set, so the string was never shown (CHU-98).
-		const strref = interfaceGetDisplayMessage()?.getStringReference?.(str) ?? -1;
+		const messages = interfaceGetDisplayMessage();
+		// Port addition (ENGINELINES-1): a line from the game's own list is written as the other news of a
+		// fight are, without asking for subtitles, and the hero says it too.
+		if (messages?.SRefs?.fromGame.has(str)) {
+			messages.displayConstantStringName(str, GUIColors.WHITE, this);
+			this.verbalConstant(vcStat, vcCount);
+			return;
+		}
+		const strref = messages?.getStringReference?.(str) ?? -1;
 		if (strref != null && strref !== -1) {
 			this.services.displayStringCore?.(this, strref, DSF.CONSOLE | DSF.CIRCLE);
 		} else {
@@ -6701,11 +6813,8 @@ export class Actor extends Movable {
 	drawActorSprite(p, flags, animParts, tint) {
 		if (tint.a === 0) return;
 		let f = flags;
-		const anims = this.getAnims?.();
-		if (!anims?.paletteLocked) {
-			f |= BlitFlags.COLOR_MOD;
-			if (tint.a < 255) f |= BlitFlags.ALPHA_MOD;
-		}
+		f |= BlitFlags.COLOR_MOD;
+		if (tint.a < 255) f |= BlitFlags.ALPHA_MOD;
 		for (const part of animParts ?? []) {
 			const anim = part.first;
 			const palette = part.second ?? part.palette;
@@ -7641,7 +7750,9 @@ export class Actor extends Movable {
 			sound.ref = own.length ? own[RAND(0, own.length - 1)] : "";
 			return true;
 		}
-		const { tab, prefix } = this.getSoundTable();
+		// Port deviation (QUIETLOG-1): most creatures have their sounds in their own file, and no table. Its absence
+		// stays a message of the loader, not a warning.
+		const { tab, prefix } = this.getSoundTable(true);
 		if (!tab) return false;
 		let idx = 0;
 		const V = Verbal;
@@ -8134,7 +8245,7 @@ export class Actor extends Movable {
 	deathVariable(text, name = this.getScriptName(), suffix = "") {
 		if (text.length <= 32) return text;
 		Log(
-			LogLevel.ERROR,
+			LogLevel.MESSAGE, // QUIETLOG-1: upstream's error, but Dead() cuts its name the same way and finds it
 			"Actor",
 			`Scriptname {} (name: {}) is too long for generating death globals${suffix}!`,
 			name,
@@ -8735,10 +8846,14 @@ export class Actor extends Movable {
 		let roll = this.luckyRoll(1, attackRollDiceSides, 0, LR.CRITICAL);
 		const criticalHitBonus = this.getStat(IE.IE_CRITICALHITBONUS) | 0; // Actor.cpp:7571,7574
 		let criticalroll = roll + criticalHitBonus + criticalBonus;
+		let threat = false;
+		let confirmRoll = 0;
 		if (this.third) {
 			// IWD2 rolls separately against the weapon's adjusted threat range (Actor.cpp:7572–7582).
 			const threatRangeMin = wi.critrange - criticalHitBonus;
+			threat = roll >= threatRangeMin;
 			criticalroll = this.luckyRoll(1, attackRollDiceSides, 0, LR.CRITICAL);
+			confirmRoll = criticalroll;
 			if (criticalroll < threatRangeMin || this.getStat(IE.IE_SPECFLAGS) & IE.SPECF_CRITIMMUNITY)
 				criticalroll = 1;
 			else criticalroll = attackRollDiceSides;
@@ -8780,6 +8895,17 @@ export class Actor extends Movable {
 		let success = critical;
 		const defense = target.getDefense(damagetype, wi.wflags, this);
 		const rollMod = this.ReverseToHit ? defense : toHit;
+		const tieHits = corrects(this.services, "TIEHITS-2");
+		// Port deviation (rule 25; CRITCONFIRM-1): a roll in the range of the weapon only threatens, and the second roll has
+		// to hit the armor too. Upstream says so above its own code (Actor.cpp:7568) and then lets the range alone decide,
+		// so that a blow which missed by far was critical. Whom no critical hit can harm is the target, not the attacker.
+		if (this.third && corrects(this.services, "CRITCONFIRM-1")) {
+			critical =
+				threat &&
+				!(target.getStat(IE.IE_SPECFLAGS) & IE.SPECF_CRITIMMUNITY) &&
+				resolveNonCriticalAttack({ roll: confirmRoll, rollMod, defense, toHit, tieHits });
+			success = critical;
+		}
 		// Actor.cpp:7601–7615, extracted so the comparison is pinnable on its own (R20-TEST-01).
 		if (!critical) {
 			success = resolveNonCriticalAttack({
@@ -8788,6 +8914,7 @@ export class Actor extends Movable {
 				defense,
 				toHit,
 				reverseToHit: this.ReverseToHit,
+				tieHits,
 				// autohit immobile enemies (true for atleast stun, sleep, timestop)
 				immobile: target.immobile() || Boolean(target.getStat(IE.IE_STATE_ID) & IE.STATE_SLEEP),
 			});
@@ -8876,6 +9003,7 @@ export class Actor extends Movable {
 		const md = this.modifyWeaponDamage(wi, target, damage, critical);
 		damage = md.damage;
 		critical = md.critical; // Actor.cpp:7686 — the by-ref out-param, not the roll
+		if (isHarmlessWeapon(hittingheader, wi)) damage = 0;
 		if (this.third && target.getStat(IE.IE_MC_FLAGS) & IE.MC_INVULNERABLE) {
 			Log(LogLevel.COMBAT, "Actor", "Attacking invulnerable target, nulifying damage!"); // Actor.cpp:7688
 			damage = 0;
@@ -9074,6 +9202,11 @@ export class Actor extends Movable {
 
 	/** PlayHitSound (Actor.cpp:4828–4941) — verified, unit-tested (r1579-actor-hitswing-sounds.test.js). */
 	playHitSound(resdata, damagetype, suffix) {
+		const own = hitSounds.get(damagetype) ?? (blowSounds ? blowSound(this, damagetype) : undefined);
+		if (own !== undefined) {
+			if (own) this.services.playSound?.(own, this.Pos, AudioPreset.SPATIAL, SFXChannel.HITS);
+			return;
+		}
 		let type;
 		let levels = true;
 		// SOUND column in ee dmgtypes.2da
@@ -10031,10 +10164,10 @@ export class Actor extends Movable {
 		let index = idx & 15;
 		let shift = Math.floor(idx / 16);
 		// invalid value, would crash original IE
-		if (index > 6) return;
+		if (index > 6 && shift !== 15) return;
 		// don't modify the modified stats if the colors were locked (for this ai cycle)
 		const anims = this.getAnims?.();
-		if (anims && anims.paletteLocked) return;
+		if (anims?.paletteLocked && (anims.lockEquipment || shift === 0 || shift === 15)) return;
 		let value;
 		if (shift === 15) {
 			// put gradient in all four bytes of value
@@ -10179,12 +10312,12 @@ export class Actor extends Movable {
 	}
 
 	/** SetLockedPalette (Actor.cpp:2310–2314) — verified, unit-tested (fxopcodes.test.js). */
-	setLockedPalette(gradients) {
+	setLockedPalette(gradients, equipment = false) {
 		const anims = this.getAnims?.();
 		if (!anims) return; // cannot apply it (yet)
 		// Actor.cpp:2310–2314 — r1708: this called `anims.LockPalette?.()`, a method that does
 		// not exist (CharAnimations.lockPalette), so no palette ever locked.
-		anims.lockPalette(gradients);
+		anims.lockPalette(gradients, equipment);
 	}
 
 	/** SetMCFlag (Actor.cpp:4131–4136) — verified, unit-tested (r1863-actor-tail.test.js). */
@@ -11848,7 +11981,7 @@ export const pcf_bounce = overlayPCF(OV.OV_BOUNCE, true);
 
 // Locked palettes for petrified/frozen actors (Actor.cpp:198–199, 1099–1101)
 const ICE_GRADIENT = 71;
-const STONE_GRADIENT = 93;
+const STONE_GRADIENT = 72;
 const fullwhite = Object.freeze(new Array(7).fill(ICE_GRADIENT));
 const fullstone = Object.freeze(new Array(7).fill(STONE_GRADIENT));
 
@@ -11930,8 +12063,11 @@ export function pcf_animid(actor, _oldValue, newValue) {
 }
 
 /** pcf_state (Actor.cpp:1105–1119) — stone/ice palettes, else infravision + unlock. */
-export function pcf_state(actor, _oldValue, State) {
+export function pcf_state(actor, oldValue, State) {
 	if (actor.InParty) actor.svc().setEventFlag?.(EventFlags.PORTRAIT);
+	// Port deviation (rule 25; PANICRING-1): panic and rage colour the circle (Actor.cpp:484), but upstream
+	// colours it anew only for morale, sides and talks, so the ring of a fear spell came late or never went.
+	if ((oldValue ^ State) & (IE.STATE_PANIC | IE.STATE_BERSERK)) actor.setCircleSize();
 	if (State & IE.STATE_PETRIFIED) {
 		actor.setLockedPalette(fullstone);
 		return;

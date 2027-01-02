@@ -53,7 +53,7 @@ return FX_APPLIED
 
 `STATE_STUNNED` (0x8, ie_stats.h:89) is a member of `STATE_STILL`
 (0xc8 = STUNNED|FROZEN|PETRIFIED), which is `Actor::Immobile`'s third of **four**
-gates (`Actor.cpp:6702–6719`; the port's `immobile()`, `Actor.js:1962–1969`):
+gates (`Actor.cpp:6702–6719`; the port's `immobile()`, `Actor.js:2032–2039`):
 `IE_CASTERHOLD` (`:6676`), `IE_HELD` (`:6679`), `STATE_STILL` (`:6682`) and
 `game->TimeStoppedFor(this)` (`:6686`). `STATE_HELPLESS` is **not** among them,
 which is why the attack roll tests sleep on its own line. The stunned actor
@@ -232,6 +232,10 @@ else: STATE_SET(STATE_HELPLESS|STATE_SLEEP)                                     
 InterruptCasting = true                       # :2240
 return FX_PERMANENT                           # :2241
 ```
+
+IWD2 is different in this port (SLEEPWAKE-1): a sleeper wakes when it is hurt unless `Parameter2` is set, because the
+text of its Sleep spell says so and its own engine looks at nothing but the parameter. Upstream's feature check lets
+nobody wake there.
 
 The two bits are written **together** and only the sleep bit is ever cured:
 `Cure:Sleep` (op 2, `fx_cure_sleep_state`, `:1066–1074`) base-cures

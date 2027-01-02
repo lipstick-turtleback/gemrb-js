@@ -15,9 +15,10 @@ export const BG2EE = gameFolder("Baldur's Gate II Enhanced Edition");
 /** Links the files of an install into `root`, which gets a save folder of its own. */
 export function linkInstall(root, game) {
 	if (existsSync(join(root, "save"))) return;
-	mkdirSync(join(root, "save"), { recursive: true });
+	// Icewind Dale II keeps its saves in `mpsave`
+	for (const own of ["save", "mpsave"]) mkdirSync(join(root, own), { recursive: true });
 	for (const name of readdirSync(game))
-		if (name.toLowerCase() !== "save") symlinkSync(join(game, name), join(root, name));
+		if (!/^(mp)?save$/i.test(name)) symlinkSync(join(game, name), join(root, name));
 }
 
 /**

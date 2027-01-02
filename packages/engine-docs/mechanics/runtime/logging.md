@@ -135,7 +135,7 @@ folder handle or browser-storage copy.
   the boot cache: `Couldn't find <kind> '<ref>'.`, as a WARNING for content
   (BAM/VVC/ITM/SPL/CRE/DLG/BCS/PRO/area) and a MESSAGE for tables and IDS, which
   are often optional probes (`GameData::LoadTable(silent)`). Undecodable BAM
-  frames, missing sounds, VVCs and host sprite or GUI art are WARNINGs, each
+  frames, missing sounds (but for a recording that only the table of texts names: a MESSAGE, once), VVCs and host sprite or GUI art are WARNINGs, each
   logged once. ResourceBytes probe misses are DEBUG.
 - **Script.** The ACTIONS trace sits at its upstream position, once per action
   start, at MESSAGE (see the deviations below). `ScriptDebugLog` covers the
@@ -149,6 +149,8 @@ folder handle or browser-storage copy.
 - **Combat.** The upstream `Log(COMBAT, "Actor"/"Attack", …)` lines in
   PerformAttack (`Actor.cpp:7422–7704`) and DisplayCombatFeedback (`:4642`,
   `:4696`, `:4709`) carry roll/damage data. Death is a COMBAT line (port addition).
+- **The game's own log.** Damage without an attacker, and poison, is said once for each creature and amount as long as nothing else is said
+  (`DisplayMessage.displayNews`, TICKLOG-1). Each blow still has its line.
 - **Spells and effects.** The cast start is MESSAGE (port addition). The upstream
   `Scriptable` cast errors are kept. A targetless opcode is MESSAGE
   (`EffectQueue.cpp:1240`). An opcode with no handler in this port is a WARNING,
@@ -238,3 +240,7 @@ so the numbers move with the code; the closure is the contract, not the count.
 ## Bounded diagnostics
 
 The logging boundary copies plain diagnostic fields and summarizes live objects before forwarding or retaining an event. It limits traversal depth, field count and text size, marks cycles, and skips accessors. Use explicit actor IDs, names and resource references for searchable diagnostics. The per-logger once-key cache evicts old keys when full. When testing engine graphs, compare identities in a scalar expression so Node's assertion formatter does not inspect the whole graph on failure.
+
+An order to somebody who is not there is told once for each script, and again only at the debug level. It is a note when a creature of that
+name was in the area and is gone or dead (`AreaMap.hadActor`), and a warning or error when nobody ever had the name (QUIETLOG-1). The cut scenes follow the same rule (QUIETLOG-6). Areas of
+V9.1 (Icewind Dale II) hold a set of creatures for each strength of the party, and their scripts name all of them, so nobody is missed there.

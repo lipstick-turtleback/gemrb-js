@@ -122,5 +122,5 @@
 			}
 		}
 	],
-	"log": ["warning: [other:RLE] DecodeRLEData: RLE stream ended early (13x13)"]
+	"log": []
 }

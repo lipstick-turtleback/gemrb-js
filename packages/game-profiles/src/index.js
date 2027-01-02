@@ -37,12 +37,14 @@ import { pstee } from "./pstee.js";
  * @property {number} [expansionLevel] iwd/Game.py:24 upgrades saves straight to this level (no ToB chain)
  * @property {ReadonlySet<string>} corrections ledger ids of the corrections this game takes
  * @property {ReadonlySet<string>} [missingBars] missing scroll bar art that can use the default template
+ * @property {Readonly<{from: string, to: string, width: number, height: number}>} [pageFont] the font of a box of text at least that large
  * @property {Readonly<Record<string, Record<string, {from: string, to: string}>>>} [labelFonts] pack → "window:control" → font substitution
  * @property {Readonly<Record<number, number>>} [texts] string number of BG2:EE → that of the same text here
  * @property {Readonly<Record<string, Record<string, number>>>} [captions] window file → "window:label" → its string
  * @property {Readonly<Record<string, Place[]>>} [places] page → where its controls go
- * @property {Readonly<Record<string, Record<string, [number, number]>>>} [textMargins] window file →
- *   "window:control" → what the margin lacks on the left and at the top
+ * @property {Readonly<Record<string, Record<string, [number, number, number?, number?]>>>} [textMargins] window file →
+ *   "window:control" → what the margin lacks on the left, at the top, at the bottom and on the right
+ * @property {readonly number[]} [textRoom] the same for every other box of text with room for more than two lines (TEXTROOM-1)
  * @property {Readonly<Record<string, {trough: number, slider: number}>>} [barFrames] picture file of a scroll bar → its rod and knob
  * @property {Readonly<Record<string, Record<string, number[]>>>} [bars] window file → "window:scroll bar" → its place:
  *   x, y, height, in the window (BARPLACE-1)
@@ -62,6 +64,9 @@ import { pstee } from "./pstee.js";
  * @property {Readonly<Record<string, number>>} [surgeTexts] BG2:EE's number of each wild surge message → the game's own
  * @property {readonly string[]} [creatures] rows of avatars.2da for creatures that only this game has (IWDCREATURE-1)
  * @property {ReadonlyArray<readonly number[]>} [creatureStances] animation, pose without art, the pose drawn instead
+ * @property {HitSounds} [hitSounds] what a hit sounds like in a game without dmgtypes.2da (HITSOUND-1)
+ * @property {Readonly<Record<number, StrikeLimit>>} [strikeLimits] number of a projectile → whom its area strikes at most (STRIKELIMIT-1)
+ * @property {readonly number[]} [defaultActions] the first three buttons of the action bar, where a hero's own follow (SAVEBAR-1)
  * @property {Record<string,number[]>} [modalMessages] beginning and end of each modal action
  * @property {Record<string,number[]>} [inventoryEmblems] centres painted into the inventory background instead of a separate picture
  * @property {number} [mageSlots] known spells in the larger mage grid
@@ -72,7 +77,10 @@ import { pstee } from "./pstee.js";
  * @property {readonly {name: string, unless?: string}[]} [openingGlobals] variables set when a game is entered without them
  * @property {readonly number[]} [startVersion] version label in the campaign chooser, x, y, width and height
  * @property {number} [versionRise] how far above the foot of the start windows the version stands
- * @property {Readonly<{levelUp: number, creation: number}>} [barMiddles] the middle of the black bar over the points
+ * @property {Record<number, {names: number[], points: number[], press: number[], pairs: number[][]}>} [skillRows] the controls of the
+ *   rows of skills, by LUSKILLS_TYPE_* (2 creation, 4 second class), in a game with more of them than upstream counts (SKILLROW7-1)
+ * @property {Readonly<{levelUp: number, creation?: number}>} [barMiddles] the middle of the black bar over the points
+ * @property {{names: number, buttons: number, bar: number}} [creationShift] the same for the page of weapons of a new character
  * @property {{names: number, buttons: number, bar: number}} [dualClassShift] the same as levelUpShift, for the page of weapons
  *   of a second class, whose bar stood on the post between the panels
  * @property {{names: number, buttons: number, bar: number}} [levelUpShift] how far the parts of the list of weapons move on the
@@ -81,11 +89,29 @@ import { pstee } from "./pstee.js";
  *   of the level-up page that cover what it paints around its skills, and where the description of a weapon and its bar go then
  *   (SKILLROOM-1)
  * @property {number} [prologue] the name of chapter 0 in the journal (PROLOGUE-1)
- * @property {boolean} [smallCapitals] the headings of the pages are in capitals of two sizes
  * @property {Readonly<{left: number, width: number, row: number}>} [bookStrip] the paper strip of the mage book
  * @property {readonly number[]} [hints] the hints of the load screen, where the table names other texts (LOADHINT-1)
  * @property {readonly number[]} [staleHints] hints of the table that are not true in this game (LOADHINT-1)
  * @property {Readonly<{first: number, refs: number[]}>} [chapters] the names of the chapters
+ */
+
+/**
+ * @typedef {object} StrikeLimit one of the first three, and who is out of the question
+ * @property {[count: number|"caster", sides: number]} [levels] dice for the sum of their levels, one for each level of the caster
+ * @property {[count: number, sides: number]} [creatures] dice for their number
+ * @property {number} [hitPoints] the sum of their hit points
+ * @property {number} [most] nobody with more levels or hit points than this
+ * @property {readonly number[]} [general] only creatures of these kinds, of GENERAL.IDS
+ * @property {readonly number[]} [not] none of these kinds
+ */
+
+/**
+ * @typedef {object} HitSounds
+ * @property {Record<string, string>} sounds word of a type of damage → its sound, `*` for none
+ * @property {Record<number, {name: string, takes: Record<string, number>}>} weapons type of damage → what H_ names it, and its recordings
+ * @property {Record<string, string>} armors first letter of the picture of an armor → what H_ names it
+ * @property {readonly string[]} bodies what H_ names a body without armor, by the size of its circle from 1
+ * @property {readonly number[]} bones animations that rattle
  */
 
 /** @typedef {[id: number, x: number|null, y: number|null, w?: number|null, h?: number|null]} Place null keeps the file's */

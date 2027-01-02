@@ -89,7 +89,7 @@ test("a label moves to the middle of its plate, and its letters to that of a pla
 test("labels of the Enhanced Editions have no small capitals", () => {
 	for (const game of ["bgee", "bg2ee", "iwdee"]) {
 		const { plainFonts, extraFonts } = profileFor(game);
-		assert.deepEqual(Object.keys(plainFonts), ["STONESML", "STONEBIG"], game);
+		assert.deepEqual(Object.keys(plainFonts), ["STONESML", "STONEBIG", "TOOLFONT"], game);
 		for (const plain of Object.values(plainFonts))
 			assert.ok(extraFonts.some(({ resref }) => resref === plain));
 		assert.ok(

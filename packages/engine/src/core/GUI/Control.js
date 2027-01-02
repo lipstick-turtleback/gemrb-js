@@ -139,6 +139,9 @@ export class ControlDragOp extends DragOp {
 		const src = this.source();
 		const dst = this.destination();
 		if (dst) {
+			// Port addition (DRAGTWICE-1): a drop in the same sweep as the pick-up found nothing in the hand, and the
+			// item was picked up after it.
+			src?.pendingDrag?.();
 			// Control.h:104–111 — the actions of a successful drag.
 			if (src?.supportsAction?.(ControlAction.DragDropSource)) {
 				src.performAction(ControlAction.DragDropSource);
@@ -173,6 +176,7 @@ export class Control extends View {
 		this.controlId = 0; // Control.h:121 — ControlID (the CHU-authored id)
 		this.repeatDelay = 0; // Control.h:209 — 0 = act on release only
 		this.actionTimer = null; // Control.h:211 — Timer* actionTimer
+		this.pendingDrag = null; // the pick-up that waits for the next sweep of the timers
 	}
 
 	/** CreateScriptingRef (Control.cpp:351–354) — controls alias as ControlScriptingRef. */
@@ -371,7 +375,14 @@ export class Control extends View {
 				"DragOperation: scheduling DragDropCreate on {}",
 				this.varName ?? this.controlId,
 			);
-			this.actionTimer = setTimer(() => handler(this), 0, 0); // Control.cpp:248 — keep the handle so ClearActionTimer's guard (Control.cpp:207–212) can see it
+			// Port deviation (DRAGTWICE-1): upstream keeps the timer after it ran (Control.cpp:248). The next drag from
+			// this control was then refused as if it were repeating (:236), and its release taken for a click.
+			this.pendingDrag = () => {
+				this.pendingDrag = null;
+				this.clearActionTimer();
+				handler(this);
+			};
+			this.actionTimer = setTimer(() => this.pendingDrag?.(), 0, 0);
 		}
 		return new ControlDragOp(this);
 	}

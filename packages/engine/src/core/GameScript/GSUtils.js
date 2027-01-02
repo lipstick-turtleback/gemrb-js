@@ -1073,9 +1073,7 @@ export function clickCore(sender, me, speed, runtime) {
 		sender.releaseCurrentAction();
 		return;
 	}
-	const gc = runtime.gameControl;
-	gc?.onMouseDown(me, 0);
-	gc?.onMouseUp(me, 0);
+	runtime.gameControl?.clickMap(me); // SCRIPTCLICK-1
 	sender.releaseCurrentAction();
 }
 
@@ -1212,7 +1210,7 @@ export function moveItemCore(
 		myinv = null;
 	}
 	if (lostitem && !gotitem)
-		runtime.displaymsg?.displayMsgCentered(HCStrings.LostItem, FT.ANY, GUIColors.XPCHANGE); // GSUtils.cpp:717
+		runtime.displaymsg?.displayMsgCentered(HCStrings.LostItem, FT.ANY, GUIColors.XPCHANGE, item); // GSUtils.cpp:717
 	if (!myinv) return 1; // MIC.GotItem (actually lost, not gained)
 	if (myinv.addSlotItem(item, SLOT_ONLYINVENTORY) !== ASI.SUCCESS) {
 		map?.addItemToLocation(target.Pos, item); // drop at feet
@@ -1227,7 +1225,7 @@ export function moveItemCore(
 		return -1; // MIC.Full
 	}
 	if (gotitem && !lostitem)
-		runtime.displaymsg?.displayMsgCentered(HCStrings.GotItem, FT.ANY, GUIColors.XPCHANGE); // GSUtils.cpp:736
+		runtime.displaymsg?.displayMsgCentered(HCStrings.GotItem, FT.ANY, GUIColors.XPCHANGE, item); // GSUtils.cpp:736
 	return 1; // MIC.GotItem
 }
 
@@ -1585,12 +1583,17 @@ export function attackCore(sender, target, flags, runtime) {
 	if (!(flags & AC.NO_SOUND) && !sender.CurrentActionTicks && !runtime.gameControl?.inDialog?.()) {
 		// if the target changed, scream and display the attack message
 		if (target.getGlobalID() !== sender.objects.LastTargetPersistent) {
-			runtime.displaymsg?.displayConstantStringAction(
-				HCStrings.ActionAttack,
-				GUIColors.WHITE,
-				sender,
-				target,
-			); // GSUtils.cpp:1606
+			// Port deviation (rule 25; ATTACKLOG-1): LastTargetPersistent is set only by who reaches the target, so a
+			// creature behind a fence filled the log with the same line. The original engine keeps whom it named last.
+			if (target.getGlobalID() !== sender.objects.LastTargetNamed) {
+				sender.objects.LastTargetNamed = target.getGlobalID();
+				runtime.displaymsg?.displayConstantStringAction(
+					HCStrings.ActionAttack,
+					GUIColors.WHITE,
+					sender,
+					target,
+				); // GSUtils.cpp:1606
+			}
 			attacker.playWarCry(5);
 		}
 	}
@@ -1632,7 +1635,11 @@ export function moveNearerTo(sender, target, distance, flags, runtime) {
 	if (hisarea && hisarea !== myarea) {
 		dest = myarea?.getTileMap()?.getTravelTo?.(hisarea.getScriptRef());
 		if (!dest) {
-			(runtime.log ?? defaultRuntimeLog)("warning", "MoveNearerTo failed to find an exit"); // :1653
+			// :1653, a warning there. A creature that follows the party over the world map has no door to take (QUIETLOG-1).
+			(runtime.log ?? defaultRuntimeLog)(
+				"message",
+				`MoveNearerTo failed to find an exit from ${myarea?.getScriptRef?.()} to ${hisarea.getScriptRef()} for ${mover.getScriptName?.()}`,
+			);
 			sender.releaseCurrentAction();
 			return;
 		}
@@ -1753,8 +1760,8 @@ export function ambientActivateCore(sender, action, flag, runtime) {
 			Log(LogLevel.ERROR, "GameScript", "AmbientActivate: no ambient manager");
 			return;
 		}
-		if (flag) ambientmgr?.activate(action.objects[1]?.objectName);
-		else ambientmgr?.deactivate(action.objects[1]?.objectName);
+		if (flag) ambientmgr.activateName(action.objects[1]?.objectName);
+		else ambientmgr.deactivateName(action.objects[1]?.objectName);
 		return;
 	}
 	const op = flag ? BitOp.OR : BitOp.NAND;
@@ -2496,18 +2503,20 @@ export function beginDialog(sender, action, flags, runtime) {
 		return;
 	}
 	if (!asActor(target)) {
-		// GSUtils.cpp:1161–1175 — the sender, its debug dump and the target object (DMA-2)
+		// GSUtils.cpp:1161–1175 — the sender, its debug dump and the target object (DMA-2). Somebody who
+		// waits for "a hero" to come into sight asks every second: no error (QUIETLOG-1).
+		const object = action.objects?.[1];
+		const level = object && !object.objectName ? LogLevel.MESSAGE : LogLevel.ERROR;
 		Log(
-			LogLevel.ERROR,
+			level,
 			"GameScript",
 			"Target for dialog couldn't be found (Sender: {}, Type: {}).",
 			sender.getScriptName(),
 			sender.Type,
 		);
-		asActor(sender)?.dump?.();
-		const object = action.objects?.[1];
+		if (level === LogLevel.ERROR) asActor(sender)?.dump?.();
 		Log(
-			LogLevel.ERROR,
+			level,
 			"GameScript",
 			"{}",
 			`Target object: ${object ? dumpObject(object, false) : "<NULL>\n"}`,

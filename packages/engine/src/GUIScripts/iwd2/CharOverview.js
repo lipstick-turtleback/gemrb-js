@@ -164,9 +164,9 @@ function appendOverviewDetails(svc, currentStep) {
 	if (tables?.Aligns) {
 		// :167 — FindValue answers the row index (the old `findValue` name never existed)
 		const alignRow = tables.Aligns.findTableValue?.("VALUE", alignValue) ?? -1;
-		// :168 `if AlignName:` — FindValue answers None on a miss and 0 for the first row, and both
-		// are false, so row 0 is skipped. Upstream's quirk, kept on purpose (CHU-37; r1935 precedent).
-		if (alignRow > 0) {
+		// :168. Port deviation (rule 25; FIRSTALIGN-1): to Python the first row is as false as none at all, so upstream
+		// never names the alignment of a lawful good hero.
+		if (alignRow >= 0) {
 			const row = tables.Aligns.getRowName(alignRow);
 			const ref = tableGetValue(tables.Aligns, row, "NAME_REF", GTV.INT); // :169
 			if (ref !== null && ref !== undefined && ref !== 0) {

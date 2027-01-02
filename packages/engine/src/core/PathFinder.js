@@ -401,7 +401,15 @@ export function findPath(
 	flags = PF.SIGHT,
 	{ randomFlip, getMilliseconds } = {},
 ) {
-	const { circleSize, selfBumpable = true } = actorContext;
+	const { circleSize: bodySize, selfBumpable = true } = actorContext;
+	const src = new Point(source.x, source.y);
+	const start = new SearchmapPoint(src);
+	// Port deviation (rule 25; NARROW-1): the designers stood some large creatures where they do not fit, as a harpy among
+	// the rocks of AR2100. Upstream finds no way out for them, ever. In the original engine a creature of size three needs
+	// only its own tile, so who stands too narrow is led as a small one.
+	const ground = bodySize > 2 ? getBlockedInRadiusTile(tileProps, start, bodySize) : PASSABLE;
+	const pinned = ground === IMPASSABLE || Boolean(ground & (SIDEWALL | DOOR_IMPASSABLE));
+	const circleSize = pinned ? 2 : bodySize;
 	logDebugPathfinder(
 		"FindPath",
 		"caller = {}, source = {}, destination = {}, dist = {}, actorCircleSize = {}",
@@ -414,7 +422,6 @@ export function findPath(
 	const actorsBlock = Boolean(flags & PF.ACTORS_ARE_BLOCKING);
 	const threshold = actorsBlock ? ACTOR_TOKEN : SOLID_ACTOR_TOKEN;
 	const selfToken = selfBumpable ? ACTOR_TOKEN : SOLID_ACTOR_TOKEN;
-	const src = new Point(source.x, source.y);
 	const dst = new Point(destination.x, destination.y);
 	const originalGoal = new SearchmapPoint(dst);
 	if (!(getBlockedInRadiusTile(tileProps, originalGoal, circleSize) & PASSABLE))
@@ -427,7 +434,6 @@ export function findPath(
 			randomFlip,
 		);
 
-	const start = new SearchmapPoint(src);
 	const goal = new SearchmapPoint(dst);
 	if (start.equals(goal)) return [];
 	// PathFinder.cpp:326–335 — the "can't fit in destination" log comes **before** the off-map
@@ -443,7 +449,7 @@ export function findPath(
 	if (!tileProps.size.pointInside(start)) return [];
 
 	const { w, h } = tileProps.size;
-	const footprint = computeActorFootprint(src, circleSize, w, h);
+	const footprint = computeActorFootprint(src, bodySize, w, h);
 	const indexOf = (tile) => tile.y * w + tile.x;
 	const actorBlockingData = new LineActorBlockingData(
 		traversability,

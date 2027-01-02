@@ -50,6 +50,7 @@ import { BlitFlags } from "@gemrb-js/formats/core/Sprite2D.js";
 import { STRING_FLAGS } from "@gemrb-js/formats/core/StringMgr.js";
 import { GA, IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
+import { gameProfile } from "../games/index.js";
 import { setupPaperdollColours } from "./CharAnimations.js";
 import { distance, feet2Pixels, personalLineDistance, ScriptableType } from "./Core.js";
 import { GUIColors } from "./DisplayMessage.js";
@@ -457,6 +458,38 @@ const MAX_RAYS = 360;
 
 /** Farther than the largest ground circle reaches (PersonalDistance, Core.cpp:45–56). */
 const LINE_REACH = 128;
+
+/**
+ * Port addition (rule 25; STRIKELIMIT-1): the creatures around that an area may strike, where the game's spells name a
+ * number. The original walks the list, takes everybody who still fits into what was rolled, and passes over the rest.
+ * Upstream's files for these projectiles have no number, so a Sleep took a whole army.
+ * @param {object[]} actors the creatures in reach, in order
+ * @param {import("@gemrb-js/game-profiles").StrikeLimit} limit
+ * @param {object|null} caster
+ * @param {(count: number, sides: number, add: number) => number} roll
+ */
+export function withinStrikeLimit(actors, limit, caster, roll) {
+	const { levels, creatures, hitPoints, most = Number.POSITIVE_INFINITY, general, not } = limit;
+	let left = hitPoints ?? 0;
+	if (levels) {
+		// what is not a creature casts as one of level 11
+		const arcane = caster?.getStat
+			? caster.getStat(IE.IE_LEVELMAGE) + caster.getStat(IE.IE_LEVELSORCERER)
+			: 11;
+		const count = levels[0] === "caster" ? arcane : levels[0];
+		left = count > 0 ? roll(count, levels[1], 0) : 0;
+	} else if (creatures) left = roll(creatures[0], creatures[1], 0);
+	return actors.filter((actor) => {
+		const kind = actor.getStat(IE.IE_GENERAL);
+		if ((general && !general.includes(kind)) || not?.includes(kind)) return false;
+		let size = 1;
+		if (levels) size = actor.getXPLevel(true);
+		else if (hitPoints) size = actor.getBase(IE.IE_HITPOINTS) | 0;
+		if (size > most || size > left || left <= 0) return false;
+		left -= size;
+		return true;
+	});
+}
 
 /** Projectile (Projectile.h:212). */
 export class Projectile {
@@ -884,9 +917,9 @@ export class Projectile {
 		this.Target = tar;
 		const target = this.area?.getActorByGlobalID?.(tar);
 		if (!target) {
-			// Port addition (rule 12): upstream expires silently (:854–857).
+			// Port addition (rule 12): upstream expires silently (:854–857). The target died or left while it flew.
 			log(
-				LogLevel.WARNING,
+				LogLevel.MESSAGE,
 				"Projectile",
 				`target ${tar} not found; expiring ${this.projectileName}`,
 			);
@@ -2348,8 +2381,13 @@ export class Projectile {
 				Math.max(this.Extension.ExplosionRadius, this.Extension.TriggerRadius) / 8,
 			);
 		}
-		const actors =
+		const near =
 			this.area?.getAllActorsInRadius?.(this.Pos, this.calculateTargetFlag(), radius) ?? [];
+		// Port addition (rule 25; STRIKELIMIT-1)
+		const limit = gameProfile(this.services).strikeLimits?.[this.type];
+		const actors = limit
+			? withinStrikeLimit(near, limit, owner, this.services.roll ?? coreRoll)
+			: near;
 		let first = true;
 		const time = projectileGameTime(this.services);
 		for (const actor of actors) {

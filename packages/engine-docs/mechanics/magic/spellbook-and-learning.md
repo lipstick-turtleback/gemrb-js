@@ -460,6 +460,13 @@ GUIMG 7 disarms only the displayed effect. A stale selection cannot expire a rep
 
 On a shared (sorcerer) book, the GUIMG 8 known-spell buttons have no click action, and `onMageMemorizeSpell` refuses a shared book whose selection changed before the refresh. GUIMG.py line 216 binds the memorize action anyway, and Spellbook.cpp lines 746–761 accept the insert because charging the shared pool needs it, so each press added a spent copy (18 grew to 21 while the label still read 6/6). The engine operation is unchanged. Right-click still opens the spell information. See gui-spellbook-window.test.js.
 
+## The book of Icewind Dale II (BOOKBACK-1, BOOKTOP-1, BOOKNAMES-1)
+
+Arrows lead through the books of a hero with several classes, and a list of eight rows shows one level. **Port deviations (rule 25)**,
+each as in the original: the left arrow reaches the first book, which upstream's test of `btn.Value` refused for its number 0. Another
+book, level or kind of spell begins at the top of its list. The name of a spell does what its picture does, with both buttons of the
+mouse. A hero without a book has dead arrows. [Tests](../../../engine/test/r2018-guispl-window.test.js)
+
 ## BG2:EE's book pages with a full book (round 120)
 
 **Port deviation (owner directive, rule 25; BOOKROOM-1):** the page has 24 known-spell buttons and twelve

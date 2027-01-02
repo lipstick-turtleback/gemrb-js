@@ -35,7 +35,7 @@ const windowStub = ({ h = 480, controls = {} } = {}) => {
 		window: null,
 		getControl: (id) => map.get(id) ?? null,
 		addSubview: (v) => map.set(v.controlId, v),
-		// Control.bindDictVariable (Control.js:245) re-reads the variable through the window.
+		// Control.bindDictVariable (Control.js:249) re-reads the variable through the window.
 		redrawControls: () => {},
 		created: () => [...map.values()],
 	};
@@ -239,7 +239,20 @@ test('SetupDamageInfo: IWD2\'s hp bar is SetBAM("GUIHITPT", band, 0), the band i
 	// AddSubview).
 	const win = windowStub({ controls });
 	for (const c of [...slots, ...bars]) c.window = win;
-	bindPortraitWindow(win, svc, 1);
+	const covers = [];
+	slots[0].setHorizontalOverlay = (clip, from) => covers.push([clip, from.r]);
+	const bound = bindPortraitWindow(win, svc, 1);
+	// RAISEDGREY-2: death covers the portrait in grey, and a raised hero takes the cover off again.
+	const stat = actor.getStat;
+	actor.getStat = (id) => (id === IE.IE_STATE_ID ? IE.STATE_DEAD : stat(id));
+	bound.refresh();
+	actor.getStat = stat;
+	bound.refresh();
+	assert.deepEqual(covers, [
+		[1, 0],
+		[0, 64],
+		[1, 0],
+	]);
 
 	// hp/max = 0.2 → band 4 (PortraitWindow.py:53–54); SetBAM passes it as the cycle and
 	// frame 0, through GemRB.GetSprite's silent BAM lookup (GUIClasses.py:343–344).

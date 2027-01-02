@@ -52,6 +52,7 @@ import {
 	placeOnPlank,
 	quickLoadPressed,
 	Region,
+	resolveGuiScriptModule,
 	restPress,
 	SClassID,
 	ScrollView,
@@ -70,7 +71,6 @@ import {
 	togglePriestWindow,
 	toggleRecordsWindow,
 	toggleSpellWindow,
-	updateInventoryWindow,
 	updateRecordsWindow,
 	ViewFlags,
 	viewAddAlias,
@@ -83,7 +83,7 @@ import {
 /**
  * The game's video mode (owner decision, 2026-12-23). GemRB takes it from GemRB.cfg Width/Height
  * (InterfaceConfig.h:81–82). 768 is the lowest height the EE windows are authored for. The HUD
- * stays GUIW10 at this width (getWindowPack in GUICommon.js).
+ * does not grow with the width (getWindowPack in GUICommon.js).
  */
 export const GAME_FRAME = Object.freeze({ w: 1366, h: 768 });
 
@@ -545,10 +545,13 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 	// Port addition (FA-46): the interim CHU pages are told when a drop changed them. The engine
 	// scripts carry no `svc.refresh` facade member — upstream has none — so the repaint is a
 	// module-level host seam (the same shape as setSelectionChangeHandler).
-	setInventoryRefreshHandler(() => {
+	// The page belongs to the script of the game: another game's repaints it with its own controls (PAGEOWN-1).
+	const repaintInventory = () => {
 		const win = getScriptingView("WIN_INV", 0);
-		if (win) updateInventoryWindow(win, windowServices);
-	});
+		if (win)
+			resolveGuiScriptModule(eng.gameType, "GUIINV").updateInventoryWindow(win, windowServices);
+	};
+	setInventoryRefreshHandler(repaintInventory);
 	const hostWindowServices = {
 		...createSaveWindowServices(eng, services.saves, services.saveOperation),
 		// No `returnToStart` here: the campaign exit is engine law (GUICommonWindows'
@@ -605,10 +608,7 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		// dualClass/prepareLevelUp come from the engine facade (CHU-66); canDualClass is
 		// GUICommon's module rule, read by GUIREC directly (GUIREC.py:101).
 		onLevelUp: services.onLevelUp ? (pc) => services.onLevelUp(pc) : undefined,
-		refresh: () => {
-			const win = getScriptingView("WIN_INV", 0);
-			if (win) updateInventoryWindow(win, windowServices);
-		},
+		refresh: repaintInventory,
 		useItem: (pc, slot) => eng.useItem(pc, slot, 0, 5),
 		setGlobal: (name, _area, value) => eng.game.locals.set(name, value),
 		// GUISAVE.py seams: the save slot list; writes/deletes use the transactional services above.
@@ -782,6 +782,16 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		};
 	}
 
+	/** Opens or closes a page: with the game's own script where it has one (PAGEOWN-1), which finds its button itself. */
+	const togglePage = (page, moduleName, functionName, button) =>
+		trackTop(
+			page,
+			hasOwnGuiScript(eng.gameType, moduleName)
+				? eng.guiScript.runKeymapFunction(moduleName, functionName)
+				: keymapHandlers[`${moduleName}.${functionName}`](button),
+		);
+	const ownSpellbook = hasOwnGuiScript(eng.gameType, "GUISPL"); // one book for all spells
+
 	return {
 		manager,
 		events,
@@ -790,30 +800,32 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 			manager.gameWin.setDisabled(Boolean(disabled) || hasTopWindow());
 		},
 		toggleSpellbook(btn = menuWin.getControl(5)) {
-			return trackTop("wizard", keymapHandlers["GUIMG.ToggleSpellWindow"](btn));
+			if (ownSpellbook) return togglePage("wizard", "GUISPL", "ToggleSpellBookWindow");
+			return togglePage("wizard", "GUIMG", "ToggleSpellWindow", btn);
 		},
 		togglePriestSpellbook(btn = menuWin.getControl(6)) {
-			return trackTop("priest", keymapHandlers["GUIPR.TogglePriestWindow"](btn));
+			if (ownSpellbook) return togglePage("wizard", "GUISPL", "ToggleSpellBookWindow");
+			return togglePage("priest", "GUIPR", "TogglePriestWindow", btn);
 		},
 		toggleJournal(btn = menuWin.getControl(2)) {
-			return trackTop("journal", keymapHandlers["GUIJRNL.ToggleJournalWindow"](btn));
+			return togglePage("journal", "GUIJRNL", "ToggleJournalWindow", btn);
 		},
 		// GUIMA.py menu control 1 — the authored map page.
 		toggleMap(btn = menuWin.getControl(1)) {
-			return trackTop("map", keymapHandlers["GUIMA.ToggleMapWindow"](btn));
+			return togglePage("map", "GUIMA", "ToggleMapWindow", btn);
 		},
 		// GUIOPT.py menu control 7 — the authored options page.
 		toggleOptions(btn = menuWin.getControl(7)) {
-			return keymapHandlers["GUIOPT.ToggleOptionsWindow"](btn);
+			return togglePage("options", "GUIOPT", "ToggleOptionsWindow", btn);
 		},
 		// bg2/GUIINV.py:124 — the authored inventory page (no menu button; the
 		// hotkey and portrait-button paths reach it with no pressed button).
 		toggleInventory(btn = null) {
-			return trackTop("inventory", keymapHandlers["GUIINV.ToggleInventoryWindow"](btn));
+			return togglePage("inventory", "GUIINV", "ToggleInventoryWindow", btn);
 		},
 		// GUIREC.py:218 menu control 4 (Stats) — the authored records page.
 		toggleRecords(btn = menuWin.getControl(4)) {
-			return trackTop("records", keymapHandlers["GUIREC.ToggleRecordsWindow"](btn));
+			return togglePage("records", "GUIREC", "ToggleRecordsWindow", btn);
 		},
 		/** GUISAVE.py:31–151 — the authored save screen on the HUD manager. The
 		 * screenshot seam reads the live video right before the screen opens
@@ -913,7 +925,9 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 				windowServices.refresh();
 			} else if (topPage === "records") {
 				const win = getTopWindow();
-				if (win) updateRecordsWindow(win, windowServices);
+				// A page with a script of its own listens to the selection itself
+				if (hasOwnGuiScript(eng.gameType, "GUIREC")) selectionChanged(windowServices);
+				else if (win) updateRecordsWindow(win, windowServices);
 			}
 			this.refresh();
 			return true;

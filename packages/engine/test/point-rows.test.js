@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Region } from "@gemrb-js/formats/core/Region.js";
+import { profileFor } from "@gemrb-js/game-profiles";
 import { Label } from "../src/core/GUI/Label.js";
 import { View } from "../src/core/GUI/View.js";
 import { alignPointRows } from "../src/GUIScripts/CommonWindow.js";
@@ -43,4 +44,33 @@ test("POINTROWS-1: rows are even, columns straight, headings over their columns"
 	assert.equal(frame(36).x + 24, 495, "the number is over the two buttons");
 	assert.equal(frame(38).x + frame(38).w, 297, "the heading ends where the names end");
 	assert.deepEqual([middle(36), middle(38)], [198, 198]);
+});
+
+test("POINTBAR-1, DUALBAR-1: names, buttons and the bar move by their own steps", () => {
+	const controls = new Map();
+	const add = (id, View_, x, y, w, h) =>
+		controls.set(id, new View_(new Region(x, y, w, h), null, ""));
+	for (const [row, y] of [193, 245].entries()) {
+		add(50 + row * 2, View, 395, y, 45, 42);
+		add(51 + row * 2, View, 437, y, 46, 42);
+		add(41 + row, Label, 40, y, 213, 53);
+		add(row, View, 345, y, 16, 17);
+	}
+	add(78, View, 495, 188, 16, 421);
+	const window = { windowId: 15, getControl: (id) => controls.get(id) ?? null };
+	const rows = [0, 1].map((row) => ({
+		plus: 50 + row * 2,
+		minus: 51 + row * 2,
+		name: 41 + row,
+		others: [row],
+	}));
+	const shift = profileFor("bg2ee").dualClassShift;
+	alignPointRows(window, rows, { scrollbar: 78, shift });
+	const { x, y, w, h } = controls.get(78).frame;
+	assert.ok(x + w <= 484, "the post between the panels begins at 484");
+	assert.deepEqual([y, h], [188, 421]);
+	const minus = controls.get(51).frame;
+	assert.ok(x - (minus.x + minus.w) >= 4, "the bar stands clear of the buttons");
+	assert.equal(controls.get(41).frame.x, 40 + shift.names);
+	assert.equal(controls.get(1).frame.x, 345 + shift.buttons, "the dots go with their buttons");
 });

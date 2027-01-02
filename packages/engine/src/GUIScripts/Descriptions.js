@@ -7,7 +7,7 @@
 // Here a text is read into parts first, by its signs and not by its words, so that it works in any language.
 
 import { TextSpan } from "../core/GUI/TextSystem/TextContainer.js";
-import { corrects } from "../games/index.js";
+import { corrects, gameProfile } from "../games/index.js";
 
 /** What a line is. `Row` is "label: value", `Detail` belongs to the line of a list above it. */
 export const Part = Object.freeze({
@@ -60,6 +60,9 @@ export function readDescription(text) {
 	for (const raw of String(text ?? "").split(/\r?\n/)) {
 		const above = lines.at(-1);
 		const line = readLine(raw, above);
+		// "BASTARD SWORD: The bastard sword is …" begins a text, whatever its length
+		if (!above && line.part === Part.Row && line.text.length > SHORT && line.text.endsWith("."))
+			line.part = Part.Text;
 		if (line.part === Part.Blank) {
 			if (above && above.part !== Part.Blank) lines.push(line);
 			continue;
@@ -127,7 +130,8 @@ const roomy = new WeakSet();
 
 /** Show what a page of the creation says about a race, a class or a skill: laid out the same way, clear of its frame. */
 export function showHint(area, text, svc) {
-	if (area?.textContainer && corrects(svc, "DESCTEXT-1") && !roomy.has(area)) {
+	const room = !gameProfile(svc).textRoom && corrects(svc, "DESCTEXT-1"); // else the box has its margin already
+	if (area?.textContainer && room && !roomy.has(area)) {
 		roomy.add(area);
 		const margins = area.getMargins();
 		area.setMargins(

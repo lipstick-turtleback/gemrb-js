@@ -84,12 +84,8 @@ test("r1592: ClickCore — no map / outside region → release; moving viewport 
 	const s3 = mkSender({});
 	const gc = {
 		down: 0,
-		up: 0,
-		onMouseDown() {
+		clickMap() {
 			this.down++;
-		},
-		onMouseUp() {
-			this.up++;
 		},
 	};
 	clickCore(s3, { Pos: { x: 100, y: 100 } }, 7, { timer, gameControl: gc });
@@ -104,7 +100,7 @@ test("r1592: ClickCore — no map / outside region → release; moving viewport 
 	assert.deepEqual(s3.calls.front, [{ tag: "ACT" }], "AddActionInFront(GetCurrentAction()) (:283)");
 	assert.deepEqual(s3.calls.wait, [1], "SetWait(1) (:284)");
 	assert.equal(s3.calls.released, 1);
-	assert.equal(gc.down + gc.up, 0, "no click while viewport moving (:282–286)");
+	assert.equal(gc.down, 0, "no click while viewport moving (:282–286)");
 
 	// viewport still → MouseDown + MouseUp + release
 	const timer2 = { setMoveViewPort() {}, doStep() {}, viewportIsMoving: () => false };
@@ -112,22 +108,12 @@ test("r1592: ClickCore — no map / outside region → release; moving viewport 
 	const me = { Pos: { x: 50, y: 60 } };
 	const gc2 = {
 		seen: [],
-		onMouseDown(m, b) {
-			this.seen.push(["down", m, b]);
-		},
-		onMouseUp(m, b) {
-			this.seen.push(["up", m, b]);
+		clickMap(m) {
+			this.seen.push(m);
 		},
 	};
 	clickCore(s4, me, 0, { timer: timer2, gameControl: gc2 });
-	assert.deepEqual(
-		gc2.seen,
-		[
-			["down", me, 0],
-			["up", me, 0],
-		],
-		"MouseDown(me,0) + MouseUp(me,0) (:288–289)",
-	);
+	assert.deepEqual(gc2.seen, [me], "one press and release at the place on the map (SCRIPTCLICK-1)");
 	assert.equal(s4.calls.released, 1);
 	assert.equal(s4.calls.front.length, 0);
 });

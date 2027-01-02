@@ -119,7 +119,7 @@ export class MoviePlayer {
 	stop() {
 		this.isPlaying = false;
 		// update in case of early skipping: a skipped movie must not leave the screen black.
-		// The manager's field is `fadeColor` (WindowManager.js:116, WindowManager.h's FadeColor
+		// The manager's field is `fadeColor` (WindowManager.js:118, WindowManager.h's FadeColor
 		// member); reading `services.windowManager` alone left this arm dead (found-issues
 		// MOVIE-3, r2091) because no site ever injected the manager — Interface.playMovie does now.
 		const wm = this.services.windowManager;

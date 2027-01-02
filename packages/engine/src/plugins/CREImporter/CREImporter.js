@@ -386,6 +386,15 @@ export function findSpellType(name, level, clsMask, kit, services) {
 // InitSpellbook call (:423–425) has the same "the importer installs the resolver" shape.
 setFindSpellTypeResolver(findSpellType);
 
+/** The quick weapon slots as a character file lists them. */
+const WEAPON_SLOTS_IN_FILE = [0, 1, 2, 3];
+/**
+ * Port deviation (rule 25; CHRSETS-1): Icewind Dale II writes its four weapon sets as pairs, main hand and off hand.
+ * Upstream reads its saved games so (GAMImporter.cpp:360–369), but the eight slots of a character file in a row, and
+ * each set but the first lands in the place of another.
+ */
+const WEAPON_SETS_IN_FILE = [0, 4, 1, 5, 2, 6, 3, 7];
+
 const BG_CHR_HEADER_SIZE = 0x64;
 /**
  * Port deviation: upstream declares 0x21c (CREImporter.cpp:533) but WriteChrHeader then writes
@@ -453,8 +462,10 @@ export function resolveSpellIndex(index, level, type, kit) {
 	const entry = splList[index];
 	const ret = entry?.findSpell(level, useType) ?? "";
 	if (!ret && entry) {
+		// Port deviation (QUIETLOG-4): upstream calls it an error. The creatures of the game are made so, and the spell
+		// is found below; one that is not found is told of by the caller.
 		Log(
-			LogLevel.ERROR,
+			LogLevel.DEBUG,
 			"CREImporter",
 			"Spell ({} of type {}) found at unexpected level ({})!",
 			index,
@@ -560,8 +571,10 @@ function readIwd2ChrTail(stats, header, encoding) {
 	}
 	for (let i = 0; i < 9; i++) stats.QSlots[i + 3] = header.readDword() & 0xff;
 	header.read(26);
-	stats.SoundFolder = new TextDecoder(encoding).decode(header.read(32)).split("\0", 1)[0];
+	// Port deviation (data over GemRB, CREImporter.cpp:685–690; VOICECHR-1): the files of Icewind Dale II have the name of
+	// the voice first ("HFM_") and its folder after it. Read the other way round, no ready-made hero had a voice.
 	stats.SoundSet = header.readResRef();
+	stats.SoundFolder = new TextDecoder(encoding).decode(header.read(32)).split("\0", 1)[0];
 	for (let i = 0; i < stats.ExtraSettings.length; i++) stats.ExtraSettings[i] = header.readDword();
 	header.read(64); // reserved
 }
@@ -899,8 +912,9 @@ export function importCreature(
 		const idx = slotIndices[i];
 		if (idx === undefined || idx === 0xffff) continue;
 		if (idx >= items.length) {
+			// A creature without any item loses none: two dead acolytes of IWD:EE have such a leftover (QUIETLOG-1).
 			services.log?.(
-				"ERROR",
+				items.length ? "ERROR" : "MESSAGE",
 				`CREImporter: Invalid item index (${idx}) in ${actor.getScriptName() || "creature"}!`,
 			); // CREImporter.cpp:1123–1126
 			continue;
@@ -938,10 +952,10 @@ export function importCreature(
 		if (actorName) actor.setName(actorName, 0);
 		const stats = actor.PCStats;
 		// SetupSlotCounts (:477–501): IWD2 has 8 weapon and 9 spell quick slots
-		const weapons = iwd2 ? 8 : 4;
+		const weapons = iwd2 ? WEAPON_SETS_IN_FILE : WEAPON_SLOTS_IN_FILE;
 		const spells = iwd2 ? 9 : 3;
-		for (let i = 0; i < weapons; i++) stats.QuickWeaponSlots[i] = header.readWord();
-		for (let i = 0; i < weapons; i++) stats.QuickWeaponHeaders[i] = header.readWord();
+		for (const i of weapons) stats.QuickWeaponSlots[i] = header.readWord();
+		for (const i of weapons) stats.QuickWeaponHeaders[i] = header.readWord();
 		for (let i = 0; i < spells; i++) stats.QuickSpells[i] = header.readResRef();
 		if (iwd2) {
 			for (let i = 0; i < spells; i++) stats.QuickSpellBookType[i] = header.readByte();
@@ -1494,10 +1508,10 @@ function writeIwd2ChrTail(stats, header, encoding) {
 	}
 	for (let i = 0; i < 9; i++) header.u32(stats.QSlots[i + 3]);
 	header.pad(26);
+	header.resRef(stats.SoundSet ?? ""); // before the folder, as the reader has it (VOICECHR-1)
 	// WriteStringLC (:605): the folder name is stored lowercase
 	const folder = tlkStringFromString((stats.SoundFolder ?? "").toLowerCase(), { encoding });
 	header.bytes(folder.subarray(0, 32)).pad(32 - Math.min(folder.length, 32));
-	header.resRef(stats.SoundSet ?? "");
 	for (const setting of stats.ExtraSettings) header.u32(setting);
 	header.pad(64); // reserved
 }
@@ -1512,14 +1526,14 @@ export function putCharacter(actor, services = {}, encoding = "windows-1252") {
 	if (!stats) throw new BinaryFormatError("Cannot write character without PC statistics");
 	const name = tlkStringFromString(actor.getShortName(), { encoding }).subarray(0, 32);
 	const headerSize = iwd2 ? IWD2_CHR_HEADER_SIZE : BG_CHR_HEADER_SIZE;
-	const weapons = iwd2 ? 8 : 4; // SetupSlotCounts (:477–501)
+	const weapons = iwd2 ? WEAPON_SETS_IN_FILE : WEAPON_SLOTS_IN_FILE; // SetupSlotCounts (:477–501)
 	const spells = iwd2 ? 9 : 3;
 	const header = new ByteWriter();
 	writeFixed(header, signature, 8);
 	header.bytes(name).pad(32 - name.length);
 	header.u32(headerSize).u32(cre.length);
-	for (let i = 0; i < weapons; i++) header.u16(stats.QuickWeaponSlots[i]);
-	for (let i = 0; i < weapons; i++) header.u16(stats.QuickWeaponHeaders[i]);
+	for (const i of weapons) header.u16(stats.QuickWeaponSlots[i]);
+	for (const i of weapons) header.u16(stats.QuickWeaponHeaders[i]);
 	for (let i = 0; i < spells; i++) header.resRef(stats.QuickSpells[i] ?? "");
 	if (iwd2) {
 		// innates (0xff) and songs (0xfe) are stored as book 0 here (:565–572)

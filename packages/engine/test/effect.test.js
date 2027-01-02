@@ -57,11 +57,11 @@ test("clone skips unknown2 and branches on IsVariable (Effect.cpp:26–88)", () 
 	assert.equal(c.unknown2, 0, "unknown2 skipped");
 	assert.equal(c.Resource, "SPWI113", "IsVariable 0 → resources copied");
 	assert.equal(c.Resource2, "VVC1");
-	assert.equal(c.VariableName, "", "variable branch not copied");
+	assert.equal(c.VariableName, "LOCAL_VAR", "the same bytes upstream (UNIONCOPY-1)");
 	e.IsVariable = 1;
 	const v = e.clone();
 	assert.equal(v.VariableName, "LOCAL_VAR", "IsVariable 1 → variable copied");
-	assert.equal(v.Resource, "", "resource branch not copied");
+	assert.equal(v.Resource, "SPWI113", "a contingency with a number keeps its spell (UNIONCOPY-1)");
 	// points are deep-copied
 	e.Pos = new Point(1, 2);
 	const p = e.clone();

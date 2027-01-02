@@ -14,7 +14,8 @@ footprint radius — the attacker's always, the target's only when it is an
 actor (`GSUtils.cpp:1671–1676`) — so a stock size-1 circle adds 3 px each
 and a size-5 circle adds 16 × 3 (`Selectable.cpp:18–25`). Attacking a new persistent target announces the
 attack and screams a war cry once; re-issuing on the same target is
-silent. One persistent Attack action serves manual orders and authored
+silent. Upstream counts a target as persistent only once it is reached, so a creature behind a fence announced the same attack with every try;
+the port remembers whom it named last, as the original engine does (rule 25; ATTACKLOG-1). One persistent Attack action serves manual orders and authored
 AI alike. Equipped weapon headers supply speed,
 reach, THAC0 bonus, and damage dice. Empty hands are a real item, not a
 hard-coded fallback: the fist slot holds `GameData::GetFist(cls, level)`
@@ -64,7 +65,7 @@ Monk unarmed APR is
 `GetMonkBonus(0, GetMonkLevel(), actor)` — monk class levels divided by
 the `clswpbon` `UNARMED_DIVISOR` for the class row plus the kit row
 (BG2:EE: `MONK` 3, every other row 0), capped at 6
-(`core/GameData.js:1600–1636`; `GameData.cpp:820–856`).
+(`core/GameData.js:1602–1638`; `GameData.cpp:820–856`).
 `plugins/CREImporter/CREImporter.cpp:1306–1309`,
 `core/Scriptable/Actor.cpp:2845–2860,6729–6752,6854–6889,7495–7526`.
 [APR and Haste details](../characters/stat-modifiers.md#reversetohit-and-the-thac0apr-import-round-45)
@@ -142,7 +143,7 @@ and the next tick from the same actor launches again.
 
 ### What GetCombatDetails hands the comparator
 
-A slot with no hitting header fails here and nothing is rolled. Otherwise the weapon bonus is `header THAC0Bonus + launcher THAC0Bonus`, negated when ReverseToHit; damage starts as `header DamageBonus + launcher DamageBonus`, gains the left/right dual-wield stat, `IE_DAMAGEBONUS`, the `wspecial` column-1 bonus for the proficiency stars and the ranger's favoured-enemy bonus; speed is `-IE_PHYSICALSPEED` plus `wspecial` column 2. The proficiency total is `GetNonProficiencyPenalty(stars)` plus `GetProficiencyBonus(...)`, negated under ReverseToHit, with the `clasthac` kit and class rows added **after** the inversion because those rows are stored negative. The attack value H itself is `GetToHit(wi.wflags, target)`, read after every bonus; only the PST critical-enhancement stat (`criticalBonus++`) follows it. `core/Scriptable/Actor.js:6978–7054`, `Actor.cpp:7025–7100`. [Reach, THAC0 assembly and death](../../test/combat/attack-resolution.reach.test.js) pins one literal slot: header +2 and launcher +1 write −3 under ReverseToHit, damage 5 + 2 + 0 + 3 + 2 + 4 = 16, speed −2 + 1 = −1, and proficiency 4 + 1 inverted to −5 with kit 1 + class 2 lands at −2. A successful comparison, a displayed hit and actual HP loss are three different observations. For input preparation see [THAC0 and APR](../characters/stat-modifiers.md#reversetohit-and-the-thac0apr-import-round-45) and [defense buckets](../characters/stat-modifiers.md#getdefense-decoded--invisibility-dexac-and-the-deflection-bucket-round-56).
+A slot with no hitting header fails here and nothing is rolled. Otherwise the weapon bonus is `header THAC0Bonus + launcher THAC0Bonus`, negated when ReverseToHit; damage starts as `header DamageBonus + launcher DamageBonus`, gains the left/right dual-wield stat, `IE_DAMAGEBONUS`, the `wspecial` column-1 bonus for the proficiency stars and the ranger's favoured-enemy bonus; speed is `-IE_PHYSICALSPEED` plus `wspecial` column 2. The proficiency total is `GetNonProficiencyPenalty(stars)` plus `GetProficiencyBonus(...)`, negated under ReverseToHit, with the `clasthac` kit and class rows added **after** the inversion because those rows are stored negative. The attack value H itself is `GetToHit(wi.wflags, target)`, read after every bonus; only the PST critical-enhancement stat (`criticalBonus++`) follows it. `core/Scriptable/Actor.js:7087–7163`, `Actor.cpp:7025–7100`. [Reach, THAC0 assembly and death](../../test/combat/attack-resolution.reach.test.js) pins one literal slot: header +2 and launcher +1 write −3 under ReverseToHit, damage 5 + 2 + 0 + 3 + 2 + 4 = 16, speed −2 + 1 = −1, and proficiency 4 + 1 inverted to −5 with kit 1 + class 2 lands at −2. A successful comparison, a displayed hit and actual HP loss are three different observations. For input preparation see [THAC0 and APR](../characters/stat-modifiers.md#reversetohit-and-the-thac0apr-import-round-45) and [defense buckets](../characters/stat-modifiers.md#getdefense-decoded--invisibility-dexac-and-the-deflection-bucket-round-56).
 
 ### Fighting with two weapons
 
@@ -207,7 +208,13 @@ Port deviation (rule 25; TIEHITS-1): with THAC0, a roll that exactly meets the n
 manual that ships with BG2:EE says so ("Mastering Melee and Magic", pp. 15–16): the armour class is
 subtracted from the THAC0, a roll "equal to or greater" succeeds, and its fighter with THAC0 18 hits armour
 class 5 on a 13. GemRB asks for more (`Actor.cpp:7613`), which made every ordinary attack 5 points of a
-hundred less likely to hit. Its own touch attack takes a tie as a hit (`Actor.cpp:11958`). The other direction, used by IWD2, keeps upstream's comparison.
+hundred less likely to hit. Its own touch attack takes a tie as a hit (`Actor.cpp:11958`).
+
+Port deviation (rule 25; TIEHITS-2, CRITCONFIRM-1): Icewind Dale II follows the third edition as its original engine does. A roll
+that meets the armor class hits, and a 20 always does. A roll in the critical range of the weapon only threatens: a second roll has to hit the
+same armor class, or the blow stays an ordinary hit. SPECF_CRITIMMUNITY protects its owner. Upstream promises this in a
+comment (`Actor.cpp:7568`), but asks only whether the second roll is in the range. So a blow that missed by far could be critical,
+and the flag took the critical hits away from the creature that has it.
 
 Port deviation (rule 25; BOWTARGET-1): a melee blow at someone holding a ranged weapon gets +4, as the
 game's own hint says (string 60850). Upstream looks for that weapon with the attacker's hand index
@@ -294,7 +301,7 @@ _columns_, read at row `Reputation / 10 − 1` clamped to 0…19
 (`GameData.cpp:672–686`), not rows (`:5699–5715`). `ReleaseCurrentAction` +
 `ClearPath(true)` + `SetModal(None)` (`:5717–5719`), `PM_KILLED`, the
 `EXTRACOUNT` decrement, the IWD2 plot-critical window and the trailing
-`ImmediateEvent()` (`core/Scriptable/Actor.js:5056–5202`; `Actor.cpp:5651–5791`).
+`ImmediateEvent()` (`core/Scriptable/Actor.js:5150–5296`; `Actor.cpp:5651–5791`).
 [Death side effects](../../test/combat/attack-resolution.die.test.js)
 pins that order against a recording killer: the five cure names and
 parameters, both internal flags, `GEN_DEAD`, the `DIE` stance, the
@@ -319,12 +326,18 @@ Healing, poisons, regeneration, and their timings are covered under
 [Combat test](../../../engine/test/r1340-combat-ee.test.js) ·
 [Weapon dice and bonuses](../items/equipment-effects.md#10-weapon-dice-and-bonuses--the-itm-extended-header)
 
+### A weapon that does no damage (HARMLESS-1)
+
+A weapon without dice and without a bonus of its own does none at all, whatever its bearer adds (IESDP, extended header of ITM V1).
+GemRB adds the bonuses all the same. The swords of the tutorial's teachers are such weapons. A launcher with a bonus still counts.
+
 ## Morale
 
 Morale runs from 0 to 20 and rests at 10. A creature whose morale is at or below its _morale break_ panics: it runs, stands or goes berserk, one in three
 each (`pcf_morale`, `Actor.cpp:829–864`). A morale break of 0 never fails. Every _morale recovery time_ (60 ticks for nearly all, 4 seconds) morale moves one
 point towards 10, and the panic ends when it is above the break again. Upstream does this only for player classes (`Actor.cpp:3070–3083`);
 here the others get back what they lost too (MORALEBACK-1), or a commoner would run for ever.
+A creature that goes berserk says so once, not at every check while it rages (RAGETEXT-1, port deviation).
 
 | Cause                                            | Morale |
 | ------------------------------------------------ | ------ |

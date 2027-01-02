@@ -207,7 +207,7 @@ test("GetHeight / GetLighting convert world pixels to searchmap cells (Map.cpp:2
 	assert.equal(m.getHeight(worldPoint), 7);
 	assert.deepEqual(m.getLighting(worldPoint), new Color(255, 255, 255, 255));
 	assert.equal(m.getLightLevel(worldPoint), 100, "white = 100");
-	m.services = { game: { getGlobalTint: () => ({ r: 55, g: 55, b: 55 }) } };
+	m.services = { game: { getStealthTint: () => ({ r: 55, g: 55, b: 55 }) } };
 	assert.equal(m.getLightLevel(worldPoint), 78, "tinted darker");
 });
 
