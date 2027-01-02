@@ -119,11 +119,29 @@ test("QUIETLOG-5: to hide somebody who is not here is a note, to show them a war
 	assert.deepEqual(logs, ["message", "warning"]);
 });
 
+test("QUIETLOG-10: to take away somebody who is not here is a note, to send them somewhere an error", () => {
+	for (const [name, level] of [
+		["DestroySelf()", "message"],
+		["MoveToPoint(P:Point*)", "error"],
+	]) {
+		const logs = [];
+		const runtime = new ScriptRuntime({
+			actions: { 1: () => {} },
+			getActionName: () => name,
+			matching: { getScriptableFromObject: () => null },
+			log: (told) => logs.push(told),
+		});
+		const spy = { objectName: "CUTSPY", objectFilters: [0], objectFields: [] };
+		runtime.executeAction(sender(), makeAction(1, [spy, null, null]));
+		assert.deepEqual(logs, [level], name);
+	}
+});
+
 test("a missing target is told once, and one who was here and is gone is a note (QUIETLOG-1)", () => {
 	const logs = [];
 	const runtime = new ScriptRuntime({
 		actions: { 1: () => {} },
-		getActionName: () => "DestroySelf()",
+		getActionName: () => "MoveToPoint(P:Point*)",
 		matching: { getScriptableFromObject: () => null },
 		log: (level, msg) => logs.push([level, /target Object: (\w+)/.exec(msg)?.[1]]),
 	});

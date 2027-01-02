@@ -638,10 +638,11 @@ export class ScriptRuntime {
 				}
 			} else {
 				const filter = overrider.objectFilters[0];
+				// Who is not there to be taken away is not missed (QUIETLOG-10): scripts do so before a scene, to be safe.
 				if (!(filter >= 21 && filter < 27))
 					this.#logMissing(
 						sender,
-						"error",
+						verb === "destroyself" ? "message" : "error",
 						overrider.objectName,
 						`ActionOverride failed: target ${dumpObject(overrider, false).trim()}, action ${this.getActionName(id)} (${id}), sender ${sender.scriptName || sender.Type}`,
 					);
