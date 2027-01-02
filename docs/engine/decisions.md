@@ -508,3 +508,10 @@ The port had GemRB's threads for this (`PathFinderScheduler.cpp:181–231`), and
 - **An order starts a tick later,** as in GemRB: the way is asked for at the end of one tick and taken in the next. Until then a walker keeps to its old way.
 - **Everything else finds ways at once, as before:** Node.js, the picture check, and a page whose threads do not start. The log says so then.
 - One order to walk used to stop the page for 60 ms in Trademeet. Now none of it is on the page (`tests/integration/ways-on-threads.test.js`).
+
+## 2027-01-02 — The browser unpacks ahead
+
+The plan asked for a worker that reads and unpacks. The browser has one: `DecompressionStream` works away from the page's thread, and
+`fetch` does as well. So `webCompression` only keeps what was unpacked ahead until the engine's own `inflateSync` asks for the same bytes, and nothing in
+the engine changed. The bytes are compared whole, not by a checksum, and each result is given away once, because a reader may write into it.
+Pictures of windows (`PVRZ`) are still unpacked on the page: 14 ms for the largest.

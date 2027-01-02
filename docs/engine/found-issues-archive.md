@@ -8,6 +8,12 @@ Findings fixed from 2026-12-22 on, newest first. The 850 older sections, back to
 `git show eb7337ec3:docs/engine/found-issues-archive.md`. An id in a comment that is not listed here is in that version.
 Do not use its ids again: new findings need new names.
 
+## 2027-01-02T10:59Z · Read ahead, and read again (threads and structure, step 3)
+
+| id           | sev | port location                          | oracle cite         | finding                                                                                                                                                                                                          | status                                       |
+| ------------ | --- | -------------------------------------- | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| COPYBLOCKS-1 | P3  | `platform-web/src/cache-filesystem.js` | none: a host matter | On a first visit, a game file that had just been copied into the browser counted as another file, so all that had been read ahead from the original was read again, on the page: one pause of 81 ms in Trademeet | fixed 2027-01-02, `cache-filesystem.test.js` |
+
 ## 2027-01-02T10:40Z · More than half of every frame spent on comparing a list (owner question about threads)
 
 | id          | sev | port location                                     | oracle cite           | finding                                                                                                                                                                                                                                      | status                                                                                  |

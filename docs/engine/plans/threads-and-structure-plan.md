@@ -7,12 +7,14 @@ An Apple computer; a slower one takes longer in the same proportions. `npm run p
 | --------------------------------- | ----- |
 | a check for speed                 | done  |
 | finding ways on a thread          | done  |
-| reading and unpacking on a thread | next  |
-| `bootEngine` by subject           | open  |
+| reading and unpacking on a thread | done  |
+| `bootEngine` by subject           | next  |
 | the action bar by subject         | open  |
 | one object for a running game     | open  |
 
 ## Where the time goes
+
+This was measured before the steps above.
 
 | A frame at 60 a second has 16.7 ms | Trademeet, 98 creatures | Saradush, a siege |
 | ---------------------------------- | ----------------------- | ----------------- |
@@ -34,11 +36,11 @@ The average frame has room to spare. What a player still notices are single long
 ## Threads, by what they give
 
 1. **Reading and unpacking ahead: yes, first.** `willNeed` already brings bytes in the background, but the page still unpacks them, and a read
-   on the page passes through text, a character a byte (`blob-sync.js`). A worker can read, unpack and hand over the finished bytes. The
-   engine keeps its synchronous reads: what has not come is read as before (AGENTS.md rule 11).
+   on the page passes through text, a character a byte (`blob-sync.js`). Done without a worker of our own: the browser
+   reads and unpacks in the background, and the engine finds the bytes ready. It keeps its synchronous reads: what has not come is read as before (AGENTS.md rule 11).
 2. **Finding ways: yes, small.** GemRB does it on threads, and the port has all of it: `PathFinderScheduler`, `PathFinderWorker`, and the
-   worker for the web with its tests. Only the page never starts it, so every way is found at once on the page. To check: orders that expect
-   their way in the same tick.
+   worker for the web with its tests. The page starts two of them now. Who needs a way in the same tick
+   still gets it at once (`Map.findPath`).
 3. **The whole engine in one worker: later, if at all.** Reads would be truly synchronous there, and the page would never hang. But sound,
    films, input and the finer pictures all meet the engine on the page today. It is a rebuild of the host, and a long frame stays long.
 4. **Rules, scripts, drawing: no.** About 1 ms for the scripts, and each expects the others' answers at once. Copying the state to

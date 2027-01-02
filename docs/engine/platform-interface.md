@@ -87,7 +87,9 @@ each time, up to 1 MiB (READBLOCK-1).
 An open file may offer `willNeed(offset, length)`, a hint as `POSIX_FADV_WILLNEED`: the engine will read this range soon. Both web
 readers then bring its blocks into the block cache with an asynchronous read, and a read that comes sooner reads for itself.
 The engine passes the hint from a resource name to the bytes of its archive (`ResourceManager.willNeed`, READAHEAD-1), never waits
-for it, and works the same on a host without it.
+for it, and works the same on a host without it. The browser's own copy of a file shares the blocks of the original (COPYBLOCKS-1).
+`webCompression.unpackAhead(stream)` unpacks a zlib stream on a thread of the browser's own (`DecompressionStream`); the next `inflateSync` of
+the same bytes takes the result. 32 MiB at most wait to be taken (UNPACKAHEAD-1).
 One-time import: `CachedFilesystem.importAll()` copies the whole install (except `movies/`,
 `music/`) into OPFS and writes a `__tree.json` manifest (paths, types, sizes, source mtimes);
 `ImportedFilesystem`

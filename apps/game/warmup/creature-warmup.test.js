@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { IE, SClassID, Stance, WeaponType } from "@gemrb-js/engine";
 import {
+	bringer,
 	FIRST_MOVES,
 	fightersNear,
 	filesOf,
@@ -267,4 +268,28 @@ test("files are asked for together, and a late or lost one does not hold up the 
 test("a movement names its file, so that it can be asked for", () => {
 	const [[name, , file]] = movesOf([{ anims: anims("A") }], () => {}, FIRST_MOVES);
 	assert.deepEqual(file, [name, SClassID.IE_BAM_CLASS_ID]);
+});
+
+test("UNPACKAHEAD-1: a packed picture is unpacked ahead once its bytes are here, and nothing else is", async () => {
+	const BAM = SClassID.IE_BAM_CLASS_ID;
+	const packed = Uint8Array.from(
+		[..."BAMCV1  "].map((c) => c.charCodeAt(0)).concat(9, 0, 0, 0, 7, 8),
+	);
+	const files = { PACKED: packed, PLAIN: Uint8Array.from([66, 65, 77, 32, 86]), SOUND: packed };
+	const log = [];
+	const coming = new Set(["PACKED"]);
+	const bring = bringer({
+		willNeed: (ref) =>
+			coming.delete(ref) ? Promise.resolve().then(() => void log.push("here")) : null,
+		loaded: (ref) => ref === "LOADED",
+		read: (ref) => files[ref] ?? null,
+		unpackAhead: async (stream) => void log.push([...stream]),
+	});
+	await bring("PACKED", BAM);
+	assert.deepEqual(log, ["here", [7, 8]]);
+	await bring("PACKED", BAM);
+	assert.deepEqual(log.at(-1), [7, 8], "also when the bytes were here before");
+	for (const ref of ["LOADED", "PLAIN", "MISSING"]) assert.equal(bring(ref, BAM), null);
+	assert.equal(bring("SOUND", SClassID.IE_WAV_CLASS_ID), null);
+	assert.equal(log.length, 3);
 });

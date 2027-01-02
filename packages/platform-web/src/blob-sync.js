@@ -42,6 +42,11 @@ export class BlobRandomAccessFile {
 		this.size = blob.size;
 	}
 
+	/** Its name in the block cache. */
+	get source() {
+		return blobSourceId(this.blob);
+	}
+
 	#check(offset, length) {
 		if (offset < 0 || length < 0 || offset + length > this.size) {
 			throw new RangeError(

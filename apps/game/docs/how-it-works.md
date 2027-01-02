@@ -113,6 +113,9 @@ enters an area, and only if enemies are near, the clock stands still while the s
 it wants next, the engine finds where they lie, and the platform brings those bytes into its memory, several at once
 ([files](../../../docs/engine/platform-interface.md#filesystem-synchronous--gemrbs-read-path)). It is a hint alone: whatever has not come is read at first use, as before.
 
+**Packed figures are unpacked in the background (UNPACKAHEAD-1).** Once the bytes of a `BAMC` file are here, a thread of the browser's own unpacks
+them, and only then is the piece of work taken up. In Trademeet two pauses of 98 and 88 ms are gone.
+
 Longest frame, and frames over 16 ms, in the first 6 seconds of play right after a save opens (one or two runs each; "again" is a second
 visit, when the browser has its own copy of the archives):
 
