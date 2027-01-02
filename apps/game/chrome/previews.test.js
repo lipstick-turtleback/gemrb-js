@@ -8,7 +8,11 @@ function fakeStrip(count) {
 	const element = (props = {}) => Object.assign(new EventTarget(), props);
 	const strip = element({ scrollLeft: 0, clientWidth: 600, children: [] });
 	for (let i = 0; i < count; i++) {
-		const item = { remove: () => strip.children.splice(strip.children.indexOf(item), 1) };
+		const item = {
+			dataset: { game: i < 2 ? "First" : "Second" },
+			querySelector: () => ({ src: `${i}.webp` }),
+			remove: () => strip.children.splice(strip.children.indexOf(item), 1),
+		};
 		strip.children.push(item);
 	}
 	strip.scrollTo = ({ left }) => {
@@ -21,6 +25,11 @@ function fakeStrip(count) {
 		"previews-count": element({ textContent: "" }),
 		"previews-back": element(),
 		"previews-next": element(),
+		"previews-games": {
+			scrollTo() {},
+			children: ["First", "Second"].map((textContent) => element({ textContent })),
+		},
+		mood: { children: [0, 1].map(() => ({ style: {}, dataset: {} })) },
 	};
 }
 
@@ -42,6 +51,18 @@ test("the buttons go round the pictures, and the count follows a swipe", (t) => 
 	page["previews-strip"].scrollTo({ left: 640 });
 	assert.equal(count(), "2 / 3");
 
+	const [first, second] = page["previews-games"].children;
+	const marked = () => [first.ariaPressed, second.ariaPressed];
+	const mood = () => page.mood.children.find(({ dataset }) => dataset.shown === "true");
+	assert.deepEqual(marked(), ["true", "false"]);
+	second.dispatchEvent(new Event("click"));
+	assert.equal(count(), "3 / 3", "a game's name goes to its first picture");
+	assert.deepEqual(marked(), ["false", "true"]);
+	assert.equal(mood().style.backgroundImage, 'url("2.webp")', "the picture in view sets the mood");
+	first.dispatchEvent(new Event("click"));
+	assert.equal(mood().style.backgroundImage, 'url("0.webp")');
+	page["previews-strip"].scrollTo({ left: 640 });
+
 	const fail = () => {
 		const [item] = page["previews-strip"].children;
 		const event = new Event("error");
@@ -55,6 +76,17 @@ test("the buttons go round the pictures, and the count follows a swipe", (t) => 
 	fail();
 	assert.equal(page.previews.hidden, true, "nothing to show");
 	assert.equal(pictureInView({ scrollLeft: 0, clientWidth: 0 }), 0, "a hidden strip");
+});
+
+test("each game with a name to press has pictures, side by side", () => {
+	const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+	const [, names] = html.match(/id="previews-games"[^>]*>([\s\S]*?)<\/fieldset>/);
+	const buttons = [...names.matchAll(/<button type="button">([^<]+)</g)].map((m) => m[1]);
+	const games = [...html.matchAll(/<li data-game="([^"]+)"/g)].map((m) => m[1]);
+	assert.deepEqual(
+		games.filter((game, i) => game !== games[i - 1]),
+		buttons,
+	);
 });
 
 test("the page and the browser's install dialog show the same pictures", () => {

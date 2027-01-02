@@ -452,3 +452,11 @@ has dropped them, so sounds in use take memory twice.
 - Icewind Dale II has prepared moments, `IWD2_RECIPES`. Its heroes follow other rules than the debug party, so they are the Lady's Lament, a party that
   the game has ready (`SPParty.py:116–124`). `captureSave` now chooses the folder of the saves, as the game's own window does (`GUISAVE.py:86`): a new
   campaign clears that choice, and the page then looked for the save in `mpsave` and found nothing.
+
+## 2027-01-02 · The web page looks like a launcher, and the installed app updates on request (owner request)
+
+- The welcome screen takes its colors from the picture in view, lets one choose a game by its name, and has one main button. The castle stays for the loading
+  screen and for failures: behind the pictures it was only mud.
+- Nothing plays by itself: a strip that moves would take the eye from the button, and it would need a way to stop it.
+- An update could start only after all windows were closed. Now a button starts it, if no other window is open, since the new worker deletes the files of the old version. The bar
+  may be the window's title bar, and a second start of the app goes to the window that is open.

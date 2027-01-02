@@ -109,7 +109,9 @@ chooser.start().catch(reportBootFailure);
 
 if (import.meta.GRB_SITE) {
 	offerInstall(window, byId("install-app"));
-	void prepareOffline(navigator, byId("offline-status"));
+	void prepareOffline(navigator, byId("offline-status"), byId("update-app"), () =>
+		location.reload(),
+	);
 }
 // apps/game/build/server.mjs says "change" after each build
 if (typeof __GRB_DEV__ !== "undefined" && __GRB_DEV__)

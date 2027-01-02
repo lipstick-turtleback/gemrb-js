@@ -18,7 +18,9 @@ Choose the directory where you can see `chitin.key` alongside the game data. If 
 
 The offline download contains the engine and launcher. Keep your game folder available for movies and music. A game served from an HTTP address still needs its server. The installed app shares saves with the same site in the same browser profile. [Export a backup](#keep-a-save) before clearing site data or removing the app.
 
-When **Update ready** appears, save your game and close every GemRB.js tab and window. The next launch uses the update. For a local installation, run `npm run preview` again to make a new build available.
+When **Update ready** appears on the welcome screen, press **Update now**. If another GemRB.js tab or window is open, save the game there and close it first.
+
+In Chrome and Edge the small arrow in the title bar of the installed app hides that bar, and the app’s own takes its place. For a local installation, run `npm run preview` again to make a new build available.
 
 ### The browser refuses the folder
 

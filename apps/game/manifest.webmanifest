@@ -7,6 +7,8 @@
 	"description": "Play Baldur’s Gate, Baldur’s Gate II and both Icewind Dales from your own game folders.",
 	"lang": "en",
 	"display": "standalone",
+	"display_override": ["window-controls-overlay", "standalone"],
+	"launch_handler": { "client_mode": "focus-existing" },
 	"background_color": "#0a141c",
 	"theme_color": "#0a141c",
 	"categories": ["games"],
@@ -17,25 +19,11 @@
 	],
 	"screenshots": [
 		{
-			"src": "./previews/firkraag-in-an-ice-storm.webp",
-			"sizes": "1200x675",
-			"type": "image/webp",
-			"form_factor": "wide",
-			"label": "Baldur’s Gate II: the red dragon Firkraag in an ice storm"
-		},
-		{
 			"src": "./previews/candlekeep.webp",
 			"sizes": "1200x675",
 			"type": "image/webp",
 			"form_factor": "wide",
 			"label": "Baldur’s Gate: the gardens of Candlekeep"
-		},
-		{
-			"src": "./previews/glacier.webp",
-			"sizes": "1200x675",
-			"type": "image/webp",
-			"form_factor": "wide",
-			"label": "Icewind Dale: a remorhaz in the caves of the glacier"
 		},
 		{
 			"src": "./previews/dragonspear-camp.webp",
@@ -45,11 +33,11 @@
 			"label": "Siege of Dragonspear: a camp under the castle"
 		},
 		{
-			"src": "./previews/white-dragons.webp",
+			"src": "./previews/firkraag-in-an-ice-storm.webp",
 			"sizes": "1200x675",
 			"type": "image/webp",
 			"form_factor": "wide",
-			"label": "Icewind Dale II: a cave of dragons"
+			"label": "Baldur’s Gate II: the red dragon Firkraag in an ice storm"
 		},
 		{
 			"src": "./previews/docks-at-night.webp",
@@ -59,11 +47,25 @@
 			"label": "Baldur’s Gate II: the Docks at night"
 		},
 		{
+			"src": "./previews/glacier.webp",
+			"sizes": "1200x675",
+			"type": "image/webp",
+			"form_factor": "wide",
+			"label": "Icewind Dale: a remorhaz in the caves of the glacier"
+		},
+		{
 			"src": "./previews/crystal-tower.webp",
 			"sizes": "1200x675",
 			"type": "image/webp",
 			"form_factor": "wide",
 			"label": "Icewind Dale: the crystal tower over Easthaven"
+		},
+		{
+			"src": "./previews/white-dragons.webp",
+			"sizes": "1200x675",
+			"type": "image/webp",
+			"form_factor": "wide",
+			"label": "Icewind Dale II: a cave of dragons"
 		},
 		{
 			"src": "./previews/rivers-of-fire.webp",

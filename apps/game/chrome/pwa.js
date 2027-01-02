@@ -6,9 +6,12 @@ function warning(message, error) {
 	mainLogger.event(LOG_LEVEL.WARNING, "Host", { error: String(error) }, "{}", message);
 }
 
+/** In a window of its own, with the bar of the page in place of the title bar or under it. */
+const INSTALLED = "(display-mode: standalone), (display-mode: window-controls-overlay)";
+
 /** Chromium issues one single-use prompt. Only a click can spend it. */
 export function offerInstall(page, button) {
-	if (page.matchMedia("(display-mode: standalone)").matches || !page.showDirectoryPicker) return;
+	if (page.matchMedia(INSTALLED).matches || !page.showDirectoryPicker) return;
 	let pending = null;
 	// Without a native prompt, the button opens the browser-menu instructions.
 	button.hidden = !button.popoverTargetElement;
@@ -38,7 +41,7 @@ export function offerInstall(page, button) {
 }
 
 /** Keep readiness separate from game status. Registering alone does not mean the files are saved. */
-export async function prepareOffline(browser, status) {
+export async function prepareOffline(browser, status, update, reload) {
 	const show = (text, title) => {
 		status.textContent = text;
 		status.title = title;
@@ -56,7 +59,8 @@ export async function prepareOffline(browser, status) {
 		const registration = await workers.register("./sw.js", { updateViaCache: "none" });
 		const refresh = () => {
 			if (registration.waiting && registration.active) {
-				show("Update ready", "Close all GemRB.js windows and tabs to finish updating.");
+				show("Update ready", "A new version of GemRB.js is saved and waits to start.");
+				update.hidden = false;
 			} else if (registration.active?.state === "activated") {
 				show(
 					"Ready offline",
@@ -64,6 +68,20 @@ export async function prepareOffline(browser, status) {
 				);
 			}
 		};
+		// The worker takes over only where no other window could be in the middle of a game (service-worker.js).
+		update.addEventListener("click", () => {
+			if (!registration.waiting) return warning("No update is waiting", "already started");
+			const { port1, port2 } = new MessageChannel();
+			port1.onmessage = ({ data }) => {
+				port1.close();
+				if (data.others > 0 || data.error) workers.removeEventListener("controllerchange", reload);
+				if (data.others > 0)
+					show("Close the other GemRB.js windows first", "A game may be running in one of them.");
+				else if (data.error) fail(data.error);
+			};
+			workers.addEventListener("controllerchange", reload, { once: true });
+			registration.waiting.postMessage("update", [port2]);
+		});
 		let watching = null;
 		const watch = () => {
 			const worker = registration.installing ?? registration.active;
