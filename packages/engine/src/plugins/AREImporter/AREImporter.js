@@ -610,6 +610,8 @@ export function importArea(record, deps = {}) {
 				const ref = ent.scripts?.[kind];
 				if (ref) actor.setScript(ref, slot);
 			}
+			if (ent.areaScript)
+				actor.setScript(ent.areaScript, 1 /* SCR_AREA, AREImporter.cpp:1081–1083 */);
 		}
 		actor.refreshEffects();
 	}
@@ -940,7 +942,9 @@ export function exportArea(map, services = {}) {
 		let creResRef = "";
 		if (ac.creVersion === CREVersion.V1_1)
 			creResRef = `*${ac.getScriptName().slice(1, 8)}`.toUpperCase();
-		const blank = { override: "", general: "", class: "", race: "", default: "" };
+		const script = (slot) => ac.getScript(slot, true, true) ?? "";
+		// only IWD2 writes them all (:2239–2247); the others keep them in the CRE part
+		const all = ac.creVersion === CREVersion.V2_2;
 		actors.push({
 			name: ignored.origScriptName ?? "",
 			pos: point(ac.Pos),
@@ -956,7 +960,15 @@ export function exportArea(map, services = {}) {
 			schedule: ac.appearance >>> 0,
 			talkCount: ac.TalkCount >>> 0,
 			dialog: "", // resolved and stored in the CRE part
-			scripts: { ...blank, specifics: ac.getScript(2 /* SCR_SPECIFICS */, true, true) },
+			scripts: {
+				override: all ? script(0) : "",
+				general: all ? script(6) : "",
+				class: all ? script(4) : "",
+				race: all ? script(5) : "",
+				default: all ? script(7) : "",
+				specifics: script(2),
+			},
+			areaScript: script(1), // written by V9.1 alone (:2263–2265)
 			creResRef,
 			altName: ignored.altName ?? "",
 			embedded: true,

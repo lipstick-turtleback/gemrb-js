@@ -267,6 +267,9 @@ type), `QSLOT50-5` (`modal.2da` loaded silent) and `MW50-5` (the colour fallback
 is how a host shows early-boot narration before `MsgSys` exists — the round-50 finding was that the
 comment called it an observation of the engine state, and it now says what it is.
 
+**Port deviation (owner directive; INVLOG-1).** With the inventory of IWD2 open, upstream hides the log behind an empty text area for
+refusals (`iwd2/MessageWindow.py:86–99`). The port keeps the log, and the refusals are written into it.
+
 The disproven premise worth keeping: the log does **not** cap at 100 lines while it fills — every
 append re-arms the 500 ms timer, so 400 messages 132 ms apart trim zero times and settle at exactly
 1 300 px afterwards, in both engines.

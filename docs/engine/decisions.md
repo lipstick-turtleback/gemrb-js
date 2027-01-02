@@ -342,3 +342,13 @@ asks for it. The profile of that game now chooses by the parameter. The classic 
 **Casts in the log (CASTTEXT-1).** Upstream gave the casts a switch of their own, which the settings of the old games do not know, and sets
 it when the page of message options is opened. For Icewind Dale II it is now set from the start, as its original tells of casts wherever it
 tells of attacks.
+
+## 2027-01-03 · The seventh script of the creatures of Icewind Dale II (AREASCRIPT-1)
+
+An area of Icewind Dale II gives each creature seven scripts. Six stand where all games have them. The seventh, which runs as the area
+script of the creature, stands behind the creature's file. The reader took it and nobody used it. Much hangs on it: hidden groups wait for
+their call there. All seven are now set when an area is opened and written when it is saved, as upstream does. A save made before this fix
+keeps creatures without these scripts in the areas already visited.
+
+**The log stays while the inventory is open (INVLOG-1).** Upstream covers the log of Icewind Dale II with an empty text area at the first
+change that happens with the inventory open. The port leaves the log and lets the refusals be written into it.

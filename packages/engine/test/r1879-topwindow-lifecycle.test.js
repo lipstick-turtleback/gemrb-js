@@ -232,35 +232,20 @@ test("CreateTopWinLoader: a replacing pausing window restores the pause before i
 	cleanup(mgr, svc);
 });
 
-test("TopWindowClosed: the IWD2 path swaps MsgSys back and never re-shows the hidden bars", () => {
+test("TopWindowClosed: the IWD2 path never re-shows the hidden bars", () => {
 	const mgr = makeManager();
 	const svc = makeSvc({ isIWD2: true });
 	const gameWin = named(mgr, "GAMEWIN");
 	gameWin.setDisabled(true);
 	const actWin = named(mgr, "ACTWIN");
 	const msgWin = named(mgr, "MSGWIN");
-	const invFeedback = named(mgr, "MsgSys", 1);
-	const bigMsg = named(mgr, "MsgSys", 0);
 	actWin.setVisible(false);
 	msgWin.setVisible(false);
-	bigMsg.setVisible(false);
-	// A Window is a ScrollView: its children live in contentView (ScrollView.cpp:94),
-	// so the membership check has to go through containsView.
-	msgWin.addSubview(invFeedback);
-	assert.equal(msgWin.containsView(invFeedback), true);
-
 	// Force the pause bookkeeping to "nothing captured" so this case measures the
 	// window switches only.
 	createTopWinLoader(svc, 43, "GUIW", () => null)();
 	topWindowClosed(null, svc);
 
-	assert.equal(msgWin.containsView(invFeedback), false, ":160 — RemoveSubview(InvFeedback)");
-	assert.equal(
-		getScriptingView("MsgSys", 1),
-		null,
-		":160 — delete=True drops the MsgSys 1 alias, so the next inventory rebuilds the overlay (CHU-47)",
-	);
-	assert.equal(bigMsg.isVisible(), true, ":161 — the full MsgSys comes back");
 	assert.equal(actWin.isVisible(), false, ":155 — IWD2/PST skip the ACTWIN/MSGWIN re-show");
 	assert.equal(msgWin.isVisible(), false, "the small message window stays hidden");
 	assert.equal(gameWin.isDisabled(), false, ":153 — GAMEWIN is usable again");

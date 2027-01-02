@@ -8,6 +8,15 @@ Findings fixed from 2026-12-22 on, newest first. The 850 older sections, back to
 `git show eb7337ec3:docs/engine/found-issues-archive.md`. An id in a comment that is not listed here is in that version.
 Do not use its ids again: new findings need new names.
 
+## 2027-01-03T00:30Z · The palisade of Targos and the crane
+
+Found by playing Icewind Dale II on: the palisade, Shawford Crale, Olap, and the crane that has to be mended.
+
+| id           | sev | port location                                                  | oracle cite                                     | finding                                                                                                                                                                                                                                                                                                                | status                                                     |
+| ------------ | --- | -------------------------------------------------------------- | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| AREASCRIPT-1 | P1  | `plugins/AREImporter/AREImporter.js` `importArea`, `putActors` | `plugins/AREImporter/AREImporter.cpp:1081–1090` | A creature of an IWD2 area has a seventh script behind its other data. It was read and never given to the creature, nor saved. The goblins of the palisade are told there to stay hidden until their attack; without it they attacked at once. Saving also dropped the other five scripts that IWD2 keeps in the area. | fixed 2027-01-03, `r1962-iwd2-are-branches.test.js`, live  |
+| INVLOG-1     | P3  | `GUIScripts/iwd2/MessageWindow.js` `updateControlStatus`       | `GUIScripts/iwd2/MessageWindow.py:86–99`        | The log went blank as soon as something happened while the inventory of IWD2 was open, such as gold put into the purse. Upstream hides it on purpose, for the refusals of the inventory.                                                                                                                               | fixed 2027-01-03, `r2007-iwd2-messagewindow.test.js`, live |
+
 ## 2027-01-02T23:59Z · The town of Targos, and a fight against a mage
 
 Found by playing Icewind Dale II through every house of the town, and by losing three times against Phaen of the Rags.

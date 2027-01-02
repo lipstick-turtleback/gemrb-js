@@ -6,7 +6,7 @@
 
 GemRB is where this port started and still the first place to look for a rule. Where the game's own data, art or
 texts show that GemRB is wrong or stops short, the port follows the game (AGENTS.md rule 25). This page lists
-**328 differences**: 262 corrections and 66 additions.
+**329 differences**: 263 corrections and 66 additions.
 
 Each one is marked in the source, has a closed row in the ledger and is held by a test. Differences without all three
 are left out, and so are those whose row was cleared with the older ledger. Some additions are the owner's wishes and
@@ -32,6 +32,7 @@ are no fault of GemRB. The texts are the ledger's: most describe what was wrong 
 | GROUNDLIST-1   | correction | The list of the ground jumped to its last row with every change, and its bar had no range.                                                                                                                                         | `r2016-iwd2-guiinv-window.test.js`      |
 | HELPFIRST-1    | correction | The page with the rules opened on an empty topic, and its list ended one row early. The button of the open page was not lit (TABLIT-1).                                                                                            | `r1985-iwd2-help.test.js`               |
 | IDS-HIGH-1     | correction | IDS values with bit 31 were clamped to 0x7fffffff. 13 dialogue checks on `CD_STATE_NOTVALID` and 3 on the wild mage kit compared with the wrong number.                                                                            | `r2222-kits.test.js`                    |
+| INVLOG-1       | correction | The log went blank as soon as something happened while the inventory of IWD2 was open, such as gold put into the purse. Upstream hides it on purpose, for the refusals of the inventory.                                           | `r2007-iwd2-messagewindow.test.js`      |
 | IWD2JOIN-1     | addition   | The first script of Icewind Dale II warned about an unknown action.                                                                                                                                                                | `actionlinks-sweep.test.js`             |
 | KEYPAGE-1      | correction | Assign Keys did nothing in IWD2. It opens the page of the original.                                                                                                                                                                | `r1971-iwd2-options.test.js`            |
 | LASTATTACKER-1 | correction | An attack by or on a party member did not record the attacker. 162 scripts act on `LastAttackerOf`, and a charm breaks through the same record.                                                                                    | `actor-refresh.test.js`                 |
