@@ -263,7 +263,7 @@ up to 3, then a `baseSize·8 × baseSize·6` box centred on the actor). Size zer
 suppresses the circle. Both the radii and the suppressed case are pinned by the
 executable tests, as is the blit path a supplied circle bitmap takes.
 The size comes from the avatar row through `Actor.setCircleSize`
-(`Scriptable/Actor.js:10106–10178`, `Actor.cpp:477–530`), and the engine's
+(`Scriptable/Actor.js:10107–10179`, `Actor.cpp:477–530`), and the engine's
 `Selectable.drawCircle` (`Scriptable/Selectable.js:109`) blits or strokes it at
 `Pos − viewport.origin` — the host takes no part.
 
@@ -271,8 +271,8 @@ The palette is GemRB's, not a viewer's: `Actor.setCircleSize` switches on the
 live EA and state — green for party/ally/charmed, red for enemy/`GOODBUTRED`,
 yellow for `EVILCUTOFF`/panic, magenta while unselectable, white for the dialog
 target or a talking actor, and **cyan** for the default case
-(`Actor.js:10106–10178` ≡ `Actor.cpp:477–530`). The gate is `shouldDrawCircle`
-(`Actor.js:10576–10623` ≡ `Actor.cpp:8521–8584`): `IE_NOCIRCLE`, dead actors,
+(`Actor.js:10107–10179` ≡ `Actor.cpp:477–530`). The gate is `shouldDrawCircle`
+(`Actor.js:10577–10624` ≡ `Actor.cpp:8521–8584`): `IE_NOCIRCLE`, dead actors,
 invisible enemies, cutscenes (except the speaker) and the ankheg/underground
 case all suppress it.
 

@@ -376,7 +376,7 @@ Pinned by `batch287-game-familiar-expiry.test.js`:
 ## 10. The service lists behind `svc()`
 
 Port addition. GemRB reaches everything through the global `core`. Here each scriptable gets a list of services, and
-`svc()` answers it with the defaults of `Scriptable`, `Movable` and `Actor` filled in (`core/ServiceCache.js`).
+`svc()` answers it with the defaults of `Scriptable`, `Movable` and `Actor` filled in (`core/ServiceCache.js`). The list is closed at the end of the boot (`settleServices`) and may hold no getter: one would make every call compare the whole list again.
 
 - The answer is kept for each scriptable and built again when anything in its list changes. A tick asks thousands
   of times, so the check has to be cheap: only the lowest layer compares the list, the other two compare the layer below.

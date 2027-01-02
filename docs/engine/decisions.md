@@ -483,3 +483,11 @@ apart for each, and three pictures of each game on the welcome screen.
   twice. Each picture lists the games that used it instead, and deleting one game's pictures spares those of the others.
 - **The saves are listed without an engine** from the manifest that `SaveFilesystem` writes. Deleting one takes the same lock
   as saving and changes the revision, so a window with the older list cannot write over it.
+
+## 2027-01-02 — What belongs on a thread, measured
+
+**Owner question:** is it worth moving more of the engine to threads, and what should be rebuilt for speed and upkeep?
+
+- **The measurement found a defect first (SVCSETTLE-1).** Two getters among the services of all actors took more than half of
+  every frame. With them gone, a frame in Trademeet (98 creatures) takes 6.7 ms instead of 24.2, and in Saradush 8.8 instead of 19.5.
+- **What to do next, with the numbers:** [threads and structure](plans/threads-and-structure-plan.md).

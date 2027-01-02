@@ -183,7 +183,7 @@ back to `BaseStats[IE_TOHIT /*7*/]` (`ie_stats.h:224`; `SetBase`
 in `GetTotal()` (`:202–205`, the sum itself at `:207–214`), and the hit check
 adds the total to the d20 roll: `roll + rollMod > defense` (`Actor.cpp:7613`)
 — **bonus form**, bigger is better. The port runs that same expression
-(`resolveNonCriticalAttack`, `Actor.js:1475–1488`; called at `Actor.js:8917`), which under
+(`resolveNonCriticalAttack`, `Actor.js:1475–1488`; called at `Actor.js:8918`), which under
 `ReverseToHit` reduces to the classic `d20 + AC > THAC0` form because every
 bonus in the total arrives **negated** — see "ReverseToHit and the
 THAC0/APR import" below.
@@ -512,7 +512,7 @@ fumble handling (`Actor.cpp:7552–7582,7617–7623`).
 
 ## MC_LARGE_CREATURE alternative damage dice (round 50)
 
-**Where.** `performAttack`'s dice block (`Actor.js:8801–8812`); the CRE importer
+**Where.** `performAttack`'s dice block (`Actor.js:8802–8813`); the CRE importer
 writes the flags dword into `BaseStats[IE_MC_FLAGS]` (slot 215, `ie_stats.h:514`)
 raw (`CREImporter.js:618`), mirroring `str->ReadDword(act->BaseStats[IE_MC_FLAGS])`
 (`plugins/CREImporter/CREImporter.cpp:829`). The weapon header carries the

@@ -8,6 +8,12 @@ Findings fixed from 2026-12-22 on, newest first. The 850 older sections, back to
 `git show eb7337ec3:docs/engine/found-issues-archive.md`. An id in a comment that is not listed here is in that version.
 Do not use its ids again: new findings need new names.
 
+## 2027-01-02T10:40Z · More than half of every frame spent on comparing a list (owner question about threads)
+
+| id          | sev | port location                                     | oracle cite           | finding                                                                                                                                                                                                                                      | status                                                                                  |
+| ----------- | --- | ------------------------------------------------- | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| SVCSETTLE-1 | P2  | `boot.js` `actorServices`, `core/ServiceCache.js` | none: a port addition | Two getters for the action bar (`25d28abb1`, 2026-12-28) kept the list of services from ever counting as complete, so each of its thousands of reads a tick compared all 230 values again: more than half of every frame with many creatures | fixed 2027-01-02, `r1632-untested-sources.test.js`; the boot now refuses a getter there |
+
 ## 2027-01-02T09:00Z · The signs in the stone of Icewind Dale II's panel (owner request)
 
 | id         | sev | port location                                                                                                   | oracle cite           | finding                                                                                                                                                                             | status                                                                                |

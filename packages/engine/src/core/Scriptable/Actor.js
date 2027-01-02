@@ -8293,16 +8293,17 @@ export class Actor extends Movable {
 		if (!this.PCStats) return;
 		if (this.PCStats.QSlots?.[0] !== 0xff && !forced) return;
 		const classcount = this.services.classcount ?? 0;
+		const tables = this.services.getActionButtonTables?.();
 		let source = null;
 		if (cls >= classcount) {
-			for (const otherButtons of this.services.otherGUIButtons ?? []) {
+			for (const otherButtons of tables?.otherGUIButtons ?? []) {
 				if (cls === otherButtons.clss) {
 					source = otherButtons.buttons;
 					break;
 				}
 			}
 		} else {
-			source = (this.services.guiBTDefaults ?? [])[cls] ?? null;
+			source = tables?.guiBTDefaults[cls] ?? null;
 		}
 		// `myrow = …` on the reference — the static itself takes the row
 		if (source) for (let i = 0; i < GUIBT_COUNT; i++) DefaultButtons[i] = source[i];

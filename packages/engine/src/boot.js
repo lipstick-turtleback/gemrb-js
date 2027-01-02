@@ -376,6 +376,7 @@ import { FIRST_FILE_STATE, ModalFeat, stateGlyph } from "./core/Scriptable/PCSta
 import { SCR, TRAP, TRIGGER, TriggerEntry } from "./core/Scriptable/Scriptable.js";
 import { ScriptEngine } from "./core/ScriptEngine.js";
 import { ScriptedAnimation } from "./core/ScriptedAnimation.js";
+import { settleServices } from "./core/ServiceCache.js";
 import { Spellbook } from "./core/Spellbook.js";
 import { StoreSession, storeFromRecord } from "./core/StoreSession.js";
 import { Table } from "./core/Table.js";
@@ -3425,7 +3426,7 @@ export async function bootEngine({
 		hasFeature: hf,
 		// core->config.UseAsLibrary (InterfaceConfig.js:177) is a bool every reader tests
 		// as a value: Inventory's SanitizeCharges early return (Interface.cpp:3264),
-		// readItem's IWD gold roll (:3248), Actor's party regrouping (Actor.js:11470),
+		// readItem's IWD gold roll (:3248), Actor's party regrouping (Actor.js:11471),
 		// Scriptable's "None" script slot (r2060, one-law sweep).
 		useAsLibrary: Boolean(config.UseAsLibrary),
 		// Actor.cpp:284 — projectileImmunity.resize(GetHighestProjectileNumber())
@@ -4275,15 +4276,10 @@ export async function bootEngine({
 	// iwd2/Start.py has set the three default buttons. Read here at once, the class rows kept the
 	// built-in ones, and IWD2's bar had no off-hand button (QSLOTLAZY-1).
 	let buttonRows = null;
-	for (const name of ["guiBTDefaults", "otherGUIButtons"])
-		Object.defineProperty(actorServices, name, {
-			configurable: true,
-			enumerable: true,
-			get: () => {
-				buttonRows ??= loadActionButtonTables(gameData, classTables.classcount);
-				return buttonRows[name];
-			},
-		});
+	actorServices.getActionButtonTables = () => {
+		buttonRows ??= loadActionButtonTables(gameData, classTables.classcount);
+		return buttonRows;
+	};
 	actorServices.modalStates = readModalStates(gameData);
 	actorServices.wmLevelMods = loadWMLevelMods(gameData);
 	actorServices.xpCap = classTables.xpCap; // AddExperience's xpcap.2da cap (Actor.cpp:1897–1939)
@@ -8688,7 +8684,7 @@ export async function bootEngine({
 
 	// Every actor reads this one list, thousands of times a tick (ServiceCache.js). It is complete
 	// here; a write after this line throws instead of reaching some actors late.
-	Object.freeze(actorServices);
+	settleServices(actorServices);
 
 	return {
 		scheduler,
