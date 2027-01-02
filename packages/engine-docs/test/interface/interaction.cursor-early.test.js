@@ -55,6 +55,7 @@ function ctx({
 		spellCount: 1,
 		targetTypes: 0,
 		services: { getSpecialSpell: () => 0, game: { onlyNPCsSelected: () => onlyNPCs } },
+		inDialog: () => false,
 		gameMousePos: () => new Point(10, 20),
 		currentArea: () => ({
 			getCursor: () => ground,

@@ -2891,7 +2891,8 @@ export class GameControl extends View {
 				else if (hp > Math.trunc(maxhp / 2)) strIdx = HCStrings.Injured2;
 				else if (hp > Math.trunc(maxhp / 3)) strIdx = HCStrings.Injured3;
 				const strref = displaymsg.getStringReference(strIdx);
-				tip += `\n${interfaceGetString(strref, 0) ?? ""}`;
+				// Port addition (TIPBREAK-1): "Barely injured" of IWD2 ends with an empty line
+				tip += `\n${(interfaceGetString(strref, 0) ?? "").trimEnd()}`;
 			}
 		}
 		return tip ?? "";
@@ -3081,6 +3082,12 @@ export class GameControl extends View {
 		const area = this.currentArea();
 		if (!area) {
 			this.lastCursor = IE_CURSOR.IE_CURSOR_BLOCKED;
+			return;
+		}
+		// Port deviation (rule 25; TALKHOVER-1): nothing on the map can be used during a talk, so nothing there lights up.
+		// Upstream still colours the doors, chests and ways out under the pointer.
+		if (this.inDialog()) {
+			this.lastCursor = IE_CURSOR.IE_CURSOR_NORMAL;
 			return;
 		}
 		const gameMousePos = this.gameMousePos();

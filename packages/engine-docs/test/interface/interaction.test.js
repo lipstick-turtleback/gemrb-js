@@ -49,6 +49,7 @@ function cursorCtx({
 		spellCount: 1,
 		targetTypes,
 		services: { getSpecialSpell: () => special },
+		inDialog: () => false,
 		gameMousePos: () => new Point(10, 20),
 		currentArea: () => ({
 			// Area::GetCursor (Map.cpp:921–930 hands the ground cursor); the door/region

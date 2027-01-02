@@ -102,6 +102,23 @@ test("an action whose target object selects nothing is a warning (Player2–6 ex
 	]);
 });
 
+test("QUIETLOG-5: to hide somebody who is not here is a note, to show them a warning", () => {
+	const logs = [];
+	const runtime = new ScriptRuntime({
+		actions: { 1: () => {} },
+		getActionName: () => "HideCreature(O:Object*,I:State*Boolean)",
+		matching: { getScriptableFromObject: () => null },
+		log: (level) => logs.push(level),
+	});
+	const order = (name, state) => {
+		const ghost = { objectName: name, objectFilters: [0], objectFields: [] };
+		return Object.assign(makeAction(1, [null, ghost, null]), { int0Parameter: state });
+	};
+	runtime.executeAction(sender(), order("DEAD_BODY_00", 1));
+	runtime.executeAction(sender(), order("SWIFT_THOMAS", 0));
+	assert.deepEqual(logs, ["message", "warning"]);
+});
+
 test("a missing target is told once, and one who was here and is gone is a note (QUIETLOG-1)", () => {
 	const logs = [];
 	const runtime = new ScriptRuntime({

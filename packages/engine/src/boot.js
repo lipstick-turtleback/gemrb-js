@@ -3138,6 +3138,7 @@ export async function bootEngine({
 
 	// --- projectile services (clock/spell/audio/raster seams; rule 5) ---
 	const projectileServices = {
+		gameType, // for what this game\'s areas may strike (STRIKELIMIT-1)
 		...fxServices,
 		time: timeStruct,
 		getMilliseconds,
@@ -3170,7 +3171,7 @@ export async function bootEngine({
 		// AddTrail's gamedata->GetVEFObject (Projectile.cpp:652)
 		getVEFObject: (ref, doublehint) => gameData.getVEFObject(ref, doublehint),
 		// (Projectile.cpp:1554's RandomFlip is the RNG global, imported directly by
-		// core/Projectile.js:2262 — it needs no seam here.)
+		// core/Projectile.js:2295 — it needs no seam here.)
 	};
 
 	// --- ProjectileServer (ProjectileServer.cpp ctor) over the cached IDS/PRO ---

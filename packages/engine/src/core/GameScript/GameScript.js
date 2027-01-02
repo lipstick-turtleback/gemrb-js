@@ -691,9 +691,11 @@ export class ScriptRuntime {
 				!namesAreaPart(sender, targetObject.objectName)
 			) {
 				// A name says that somebody is missed; "the nearest enemy" may just be dead by now (QUIETLOG-1).
+				// Nobody misses whom the order would have hidden anyway (QUIETLOG-5).
+				const hides = verb === "hidecreature" && action.int0Parameter;
 				this.#logMissing(
 					sender,
-					targetObject.objectName ? "warning" : "message",
+					targetObject.objectName && !hides ? "warning" : "message",
 					targetObject.objectName,
 					`${actionName}: target ${dumpObject(targetObject, false).trim()} not found (sender ${sender.getScriptName?.() || sender.Type})`,
 				);

@@ -3891,7 +3891,7 @@ export const actionLinksBatch = [
 			const actor = asActor(runtime.matching.getScriptableFromObject(sender, action));
 			if (!actor) {
 				(runtime.log ?? defaultRuntimeLog)(
-					"warning",
+					action.int0Parameter ? "debug" : "warning", // QUIETLOG-5: not here is as good as hidden
 					`Action ${action.actionID}: target object not found`,
 				);
 				return;

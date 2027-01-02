@@ -267,6 +267,21 @@ test("UpdateCursor: a door under the mouse becomes overMe and gives its cursor",
 	assert.equal(door.Highlight, false);
 });
 
+test("TALKHOVER-1: during a talk nothing on the map lights up under the pointer", () => {
+	const { gc, area } = setup();
+	const point = { Type: 2, getCursor: () => IE_CURSOR.IE_CURSOR_INFO, visibleTrap: () => false };
+	area.tileMap.getInfoPoint = () => point;
+	area.tileMap.getInfoPoints = () => [point];
+	move(gc, 55, 40);
+	assert.equal(gc.overMe, point);
+	gc.inDialog = () => true;
+	gc.updateCursor();
+	gc.outlineInfoPoints();
+	assert.equal(gc.overMe, null);
+	assert.ok(!point.Highlight);
+	assert.equal(gc.lastCursor, IE_CURSOR.IE_CURSOR_NORMAL);
+});
+
 test("a clickable trigger highlights on hover and a detected trap takes precedence", () => {
 	const { gc, area } = setup();
 	const point = {

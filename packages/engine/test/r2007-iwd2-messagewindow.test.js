@@ -217,8 +217,16 @@ test("UpdateControlStatus (:67–84, :113–122): a dialogue swaps the two text 
 	dlg.getControl = (id) => (id === 0x10000009 ? gold : getControl.call(dlg, id));
 	svc.game.partyGold = 462;
 	svc.game.controlStatus = GS.DIALOG | GS.MEDIUMDIALOG;
-	svc.gameGetFirstSelectedPC = () => null;
+	svc.gameGetFirstSelectedPC = () => 1;
+	const faces = [];
+	svc.GetPlayerPortrait = (pc) => faces.push(pc) && null;
+	svc.dictionary.set("DLG_SPEAKER", 2);
 	Iwd2.updateControlStatus();
+	assert.deepEqual(
+		faces,
+		[2],
+		"the face of the hero who talks, not of the first selected (TALKFACE-1)",
+	);
 	assert.equal(gold.text, "462", "the party's gold beside the talk (TALKGOLD-1)");
 
 	assert.equal(dlg.isVisible(), true, ":81 largeMW.SetVisible(True)");

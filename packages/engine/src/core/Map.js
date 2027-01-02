@@ -817,7 +817,7 @@ export class AreaMap extends Scriptable {
 	 * unsigned int with C++ truncating division: Math.trunc + >>> 0, not Math.floor. */
 	getLightLevel(p) {
 		const c = this.getLighting(p);
-		const tint = this.services.game?.getGlobalTint();
+		const tint = this.services.game?.getStealthTint();
 		if (tint) {
 			return (
 				Math.trunc(((c.r - tint.r) * 114 + (c.g - tint.g) * 587 + (c.b - tint.b) * 299) / 2550) >>>

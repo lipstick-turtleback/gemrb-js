@@ -3,7 +3,7 @@
 // completion" — the two interruption limbs and the repeated-rest accounting. Oracle:
 // Game::RestPartyInternal's hoursLeft block (Game.cpp:1897–1910), the recovery loop
 // (Game.cpp:1915–1944), and RestParty's repeat loop and display (Game.cpp:1966–1993).
-// Port: core/Game.js:830–876 (private pass) and :948–983 (wrapper).
+// Port: core/Game.js:853–899 (private pass) and :948–983 (wrapper).
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Game, RestChecks } from "@gemrb-js/engine/core/Game.js";

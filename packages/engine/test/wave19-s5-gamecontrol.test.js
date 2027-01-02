@@ -28,6 +28,7 @@ function cursorCtx(specialSpell, { blocked = 1, targetTypes = 0 } = {}) {
 		targetMode: TargetMode.Cast,
 		targetTypes,
 		spellName: "SPWI106", // Knock
+		inDialog: () => false,
 		services: { getSpecialSpell: () => specialSpell },
 		currentArea: () => ({
 			getCursor: () => IE_CURSOR.IE_CURSOR_NORMAL,

@@ -18,6 +18,17 @@ export const iwd2 = Object.freeze({
 		"SLEEPWAKE-1",
 		"CASTTEXT-1",
 	]),
+	// STRIKELIMIT-1: what the spells say about the number of creatures, by the number of the projectile.
+	strikeLimits: {
+		41: { levels: [2, 4], most: 4 }, // Sleep
+		189: { creatures: [1, 4], general: [1] }, // Hold Person: humanoids
+		248: { creatures: [1, 4], general: [2] }, // Hold Animal
+		262: { creatures: [1, 4], not: [4] }, // Hold Monster: all but the undead
+		266: { levels: ["caster", 4], most: 9 }, // Circle of Death
+		277: { hitPoints: 200, most: 100 }, // Power Word: Kill
+		356: { creatures: [1, 4], general: [4] }, // Halt Undead
+		364: { hitPoints: 150 }, // Symbol of Death
+	},
 	defaultActions: [14, 16, 28], // Defend, the first weapon and what the other hand holds
 	textRoom: [6, 4, 2, 4],
 	textMargins: { GUIJRNL: { "2:5": [6, 0] } }, // the name of the chapter, in one line over its entries

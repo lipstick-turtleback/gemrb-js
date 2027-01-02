@@ -134,7 +134,7 @@ test("r1694: getPC(onlyAlive) skips the dead (Game.cpp:222–242, as of upstream
 	assert.equal(game.getPC(9), null, "out of range");
 });
 
-// ---------- 2b. Game.getGlobalTint reads core->Time (Game.cpp:2289–2296) ----------
+// ---------- 2b. Game.getStealthTint reads core->Time (Game.cpp:2289–2296) ----------
 
 test("r1694 W11-WORLD-P0-1: the day/night tint resolves the hour through core->Time", () => {
 	const make = (hour) => {
@@ -148,10 +148,10 @@ test("r1694 W11-WORLD-P0-1: the day/night tint resolves the hour through core->T
 	// the Game services bag never carried a getHour, so this used to be hour 0 for every
 	// call: NIGHT tint at noon and DUSK unreachable.
 	const rgba = (tint) => [tint.r, tint.g, tint.b, tint.a];
-	assert.equal(make(12).getGlobalTint(), null, "noon carries no tint");
-	assert.deepEqual(rgba(make(23).getGlobalTint()), [0x80, 0x80, 0xe0, 0x40], "night is bluish");
-	assert.deepEqual(rgba(make(21).getGlobalTint()), [0xe0, 0x80, 0x80, 0x40], "dusk is reddish");
-	assert.deepEqual(rgba(make(3).getGlobalTint()), [0xe0, 0x80, 0x80, 0x40], "03:00 is still dusk");
+	assert.equal(make(12).getStealthTint(), null, "noon carries no tint");
+	assert.deepEqual(rgba(make(23).getStealthTint()), [0x80, 0x80, 0xe0, 0x40], "night is bluish");
+	assert.deepEqual(rgba(make(21).getStealthTint()), [0xe0, 0x80, 0x80, 0x40], "dusk is reddish");
+	assert.deepEqual(rgba(make(3).getStealthTint()), [0xe0, 0x80, 0x80, 0x40], "03:00 is still dusk");
 });
 
 // ---------- 3. GameControl controller buttons (GameControl.cpp:2524–2537) ----------

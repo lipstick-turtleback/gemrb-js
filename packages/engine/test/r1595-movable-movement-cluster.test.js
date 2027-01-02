@@ -424,6 +424,31 @@ test("r1595 DoStep: bump when both bumpable, backoff otherwise (:480–503)", ()
 	assert.deepEqual(mv2._calls.stance, [IE_ANI.READY], "backoff parks in READY");
 });
 
+test("SCENEWEDGE-1: in a cut scene nobody waits for a creature that stands still and cannot be pushed", () => {
+	const step = (scene, blockerMoves) => {
+		const keg = {
+			blocksSearchMap: () => true,
+			validTarget: () => false,
+			hasMovementInProgress: () => blockerMoves,
+		};
+		const area = mkArea({ getStepTime: () => 16, getActorAt: () => keg });
+		area.services = { ...area.services, gameControl: { inCutscene: () => scene } };
+		const mv = mk({ movementState: MovementState.Moving });
+		mv.area = area;
+		mv.Pos = new Point(100, 100);
+		mv.SMPos = new SearchmapPoint(mv.Pos);
+		mv.circleSize = 1;
+		mv.path = [node(110, 100, 0), node(200, 100, 0)];
+		mv.blocksSearchMap = () => true;
+		mv.validTarget = () => false;
+		mv.doStep(1, 100, { Ticks: 100 });
+		return mv.Pos.x;
+	};
+	assert.equal(step(false, false), 100, "in the game it waits");
+	assert.equal(step(true, false), 110, "in a scene it goes on");
+	assert.equal(step(true, true), 100, "who walks by is let past");
+});
+
 test("r1595 DoStep: wall abandon releases the current action (:505–527)", () => {
 	const area = mkArea({
 		getStepTime: () => 16,

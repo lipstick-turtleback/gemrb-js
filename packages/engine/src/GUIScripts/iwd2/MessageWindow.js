@@ -255,7 +255,11 @@ export function updateControlStatus() {
 
 	if (inDialog) {
 		// :124–136 — the dialogue branch pins the speaker's portrait on the large window.
-		const pc = svc.gameGetFirstSelectedPC?.() ?? null;
+		// Port deviation (rule 25; TALKFACE-1): upstream shows the first hero that is selected, also when another one talks.
+		const pc =
+			svc.getVar?.("DLG_SPEAKER") ||
+			svc.getVar?.("DLG_TARGET") ||
+			(svc.gameGetFirstSelectedPC?.() ?? null);
 		const portrait = pc
 			? (svc.GetPlayerPortrait?.(pc, 1)?.Sprite ??
 				(svc.gs ? (getPlayerPortrait(svc.gs, pc, 1)?.Sprite ?? null) : null))

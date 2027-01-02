@@ -350,7 +350,7 @@ The ARE writer places embedded CREs before the actor stubs and fills
 their absolute offsets and lengths (`AREImporter.cpp:2199–2215`).
 Each area local uses an 84-byte record with a 40-byte tail after its
 value (`AREImporter.cpp:1577–1584/2319–2328`). Re-entry goes through
-`Game.getMap(ref, change)` (`core/Game.js:502–539`): a cached saved ARE is
+`Game.getMap(ref, change)` (`core/Game.js:525–562`): a cached saved ARE is
 parsed back into a live `Map`, its locals and door/container state restored,
 and any changed resource still resolved through the game installation — the
 AR0602 round trip in `packages/engine/test/are-write-real.test.js:83–91` pins a

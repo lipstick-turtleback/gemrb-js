@@ -751,3 +751,18 @@ GetStartOffset(caster)`, replan (:874–889).
   (:1341–1348); BURNING_DOWN → UpdateChildren, empty → EXPIRED (:1350–1355).
 
 Pinned in `packages/engine/test/projectile-verify.test.js`.
+
+## How many creatures an area may strike in Icewind Dale II
+
+Eight spells name a number. The original has it in its code: it walks the creatures in reach, takes everybody who still fits into what
+was rolled, and passes over the rest. GemRB's files for these projectiles have no number, so its Sleep takes everybody within 256
+pixels. **Port addition (STRIKELIMIT-1):** `strikeLimits` in the profile of the game, used by `SecondaryTarget` (`Projectile.cpp:1193–1303`).
+
+| Spell                                 | Strikes at most                                                        |
+| ------------------------------------- | ---------------------------------------------------------------------- |
+| Sleep                                 | 2d4 levels; nobody above level 4                                       |
+| Circle of Death                       | 1d4 levels for each level of wizard and sorcerer; nobody above level 9 |
+| Hold Person, Hold Animal, Halt Undead | 1d4 humanoids, animals, undead                                         |
+| Hold Monster                          | 1d4 creatures that are not undead                                      |
+| Power Word: Kill                      | 200 hit points; nobody with more than 100                              |
+| Symbol of Death                       | 150 hit points                                                         |

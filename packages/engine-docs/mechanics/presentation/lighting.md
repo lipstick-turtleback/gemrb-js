@@ -144,7 +144,7 @@ The tints are file-scope constants (`Game.cpp:2277–2279`):
    _When_ the swap fires on a clock jump is [clocks.md](../runtime/clocks.md)'s law.
 3. Otherwise no tint.
 
-The phase table, hours 0–23 (`:2207–2213`), in the order the code tests them:
+The phase table of upstream, hours 0–23 (`Game.cpp:2292–2297`), in the order the code tests them:
 
 | Hours        | Phase     | Tint        |
 | ------------ | --------- | ----------- |
@@ -152,11 +152,25 @@ The phase table, hours 0–23 (`:2207–2213`), in the order the code tests them
 | 2, 3, 21, 22 | dusk/dawn | `DuskTint`  |
 | 4 … 20       | day       | **none**    |
 
+**What the port draws** (port deviation, rule 25; DAYLIGHT-1). Upstream's table has full day at four in the morning, and two hours
+of a hard red that fall and go in one frame; snow shows it worst. The original engine fades, and upstream took the colors of its
+rain from there, with the right hours (`Game.cpp:2431–2437`). `Game.getGlobalTint` has the same hours and the original's lights:
+
+| Hours    | Light                                                 |
+| -------- | ----------------------------------------------------- |
+| 6 to 7   | from night to `180 200 255` at half past, then to day |
+| 7 to 21  | day, no tint                                          |
+| 21 to 22 | from day to `255 200 200` at half past, then to night |
+| 22 to 6  | night, upstream's `128 128 224`                       |
+
+The night of the original is `100 100 200`, a darker blue in which figures are hard to see; upstream's stays. The light changes at most 64 times in such an hour, because a new light shades the palettes of all visible pictures anew. Upstream's table
+stays as `Game.getStealthTint`, for the stealth law alone: that subtracts the tint and was made for those numbers.
+
 `Game::IsDay` (`Game.cpp:2325–2333`) answers a _different_ question and must not be confused
 with the tint: it returns true for hours **6…20 inclusive** (dawn is not day), and it is what
 drives the day/night tileset swap (`Game.cpp:704,1502`), the song change (`:1456`) and the
 rest-dream pick (`:1713`). So 4 and 5 o'clock
-are "day" for the tint and "not day" for `IsDay`; that gap is upstream's, not a port artefact.
+are "day" for the stealth tint and "not day" for `IsDay`; that gap is upstream's, not a port artefact.
 The hour itself comes from `core->Time.GetHour(GameTime)` — the clock arithmetic and its census
 are [clocks.md](../runtime/clocks.md).
 
@@ -206,7 +220,7 @@ when `update` is true does it: fade a growing storm out if neither rain nor snow
 `WB_HASWEATHER` is unset — roll the area's weather and start it (`StartRainOrSnow(true, …)`,
 `:2311+`). `StartRainOrSnow` — which returns early when `conditional` and rain or snow is already
 falling (`:2313–2316`) — sets `WeatherBits = w | WB_HASWEATHER` and starts the matching audio
-(`DS_RAIN`/`DS_SNOW`/lightning, port `Game.js:1610–1654`).
+(`DS_RAIN`/`DS_SNOW`/lightning, port `Game.js:1641–1685`).
 
 **A dead branch, recorded.** `GetGlobalTint`'s weather case (`Game.js:1466–1469`) returns `nullptr`
 for rain and falls through to the same `nullptr`; BG1/BG2 rain simply has no tint. There is no
@@ -233,9 +247,9 @@ lightning in 39, snow in 8, fog in 8. The extremes and the instructive cases:
 `packages/engine/src/core/Map.js` — `getLighting` (`:809–814`), `getLightLevel` (`:818–828`),
 `getWeather` (`:3106–3116`), `hasWeather` (`:3160–3170`);
 `packages/engine/src/core/Game.js` — the three tint constants (`:87–89`), the weather bits
-(`:61–63,92–93`), `isDay` (`:844–847`), `getGlobalTint` (`:1486–1512`), `applyGlobalTint`
-(`:1746–1759`), `startRainOrSnow` (`:1611–1654`), `drawWeather`
-(`:1989–2004`);
+(`:61–63,100–101`), `isDay` (`:867–870`), `getGlobalTint` (`:1514–1543`), `applyGlobalTint`
+(`:1777–1790`), `startRainOrSnow` (`:1642–1685`), `drawWeather`
+(`:2020–2035`);
 `packages/engine/src/core/TileOverlay.js:58–61` for the tile-pass tint;
 `packages/engine/src/plugins/AREImporter/AREFormat.js:225–231` for the word offsets.
 

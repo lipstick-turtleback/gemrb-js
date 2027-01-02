@@ -11960,8 +11960,11 @@ export function pcf_animid(actor, _oldValue, newValue) {
 }
 
 /** pcf_state (Actor.cpp:1105–1119) — stone/ice palettes, else infravision + unlock. */
-export function pcf_state(actor, _oldValue, State) {
+export function pcf_state(actor, oldValue, State) {
 	if (actor.InParty) actor.svc().setEventFlag?.(EventFlags.PORTRAIT);
+	// Port deviation (rule 25; PANICRING-1): panic and rage colour the circle (Actor.cpp:484), but upstream
+	// colours it anew only for morale, sides and talks, so the ring of a fear spell came late or never went.
+	if ((oldValue ^ State) & (IE.STATE_PANIC | IE.STATE_BERSERK)) actor.setCircleSize();
 	if (State & IE.STATE_PETRIFIED) {
 		actor.setLockedPalette(fullstone);
 		return;

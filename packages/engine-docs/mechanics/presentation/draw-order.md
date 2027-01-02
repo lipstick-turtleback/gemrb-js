@@ -276,6 +276,10 @@ target or a talking actor, and **cyan** for the default case
 invisible enemies, cutscenes (except the speaker) and the ankheg/underground
 case all suppress it.
 
+Port deviation (rule 25; PANICRING-1): upstream colours the circle anew for morale, sides and talks, but not when
+an effect starts or ends panic or rage, so after a fear spell a hero could keep a yellow ring for the rest of the
+game. `pcf_state` does it when one of the two bits changes.
+
 ### Overhead speech
 
 GemRB draws actor speech after the world, one pass over actors

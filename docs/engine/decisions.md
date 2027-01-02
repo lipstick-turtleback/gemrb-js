@@ -358,3 +358,19 @@ feats ask for what their own text says instead of what upstream's table says (FE
 saving throws gain the difference between the new level and the old one; upstream subtracts the row before the old one, so the gains
 were counted twice (SAVEROW-1). A hero raised before this fix keeps what was given too much. Skill points are
 counted for each level on its own (SKILLPTS-1).
+
+**Spells that name a number (STRIKELIMIT-1).** Sleep, Circle of Death, the four Hold and Halt spells, Power Word: Kill and Symbol of Death
+of Icewind Dale II strike no more than their text says. The numbers stand in the profile of the game, by projectile, because one rule
+serves all eight and GemRB's files have no room for three of the kinds.
+
+**The yellow circle goes with the fear (PANICRING-1).** `pcf_state` colours the circle anew when panic or rage begins or ends. Upstream
+never does it for an effect, and a hero kept the ring through a whole chapter.
+
+**A talk shows who talks (TALKFACE-1, TALKHOVER-1).** The talk window of Icewind Dale II has the face of the hero who speaks, and nothing
+on the map lights up under the pointer while a talk is open, in all games.
+
+**The light fades (DAYLIGHT-1).** Dawn and dusk take an hour each and go through a cool blue and a soft rose, as in the original engine,
+in all games. The values are facts of the original, read in `_refs_/iwd2r`; no code comes from there. Stealth keeps upstream's table.
+
+**No cut scene waits for ever (SCENEWEDGE-1).** In a cut scene an actor walks past a creature that stands still and cannot be pushed, as
+upstream lets it pass walls. Outside of scenes nothing changes.

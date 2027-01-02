@@ -73,7 +73,11 @@ makes exactly one query (`Movable.cpp:395–403,427–431`, REF096-1).
 If a blocker is near the only node, the mover can abandon the path
 once it is within the requested range. Otherwise it bumps an eligible actor
 or backs off. A wall abort requires all four pixels around the prospective
-position to be SIDEWALL. Cutscenes bypass this wall check. A completed
+position to be SIDEWALL. Cutscenes bypass this wall check. Port deviation
+(rule 25; SCENEWEDGE-1): in a cutscene a creature that stands still and cannot
+be bumped does not stop the mover either, because the scene would wait for
+ever. In the Shaengarne of Icewind Dale II, Torak has to leave a gap between
+two powder kegs. A completed
 ordinary route clears WALK or RUN to AWAKE
 (`Map.cpp:660–671`, `Movable.cpp:324–559,934–960`).
 
@@ -441,7 +445,7 @@ arc of `radius = 36 / 2` — "36 diameter is copied from make_formation.py" — 
 `maxStep = 4` times before leaving the rest to the pathfinder (`:137–229`, constants at
 `:145,172`); a slot past `FORMATIONSIZE` extends the last table point into a line
 (`:155–167`). The port keeps the split: `getFormation` (`GameControl.js:223`) owns the law and
-`boot.js` injects the loaded table (`engine/src/boot.js:4372–4373`), and `setFormation` accepts only 0–4,
+`boot.js` injects the loaded table (`engine/src/boot.js:4373–4374`), and `setFormation` accepts only 0–4,
 seeding `[0, 1, 2, 3, 4]` for a game with no saved presets (`:9189–9195`). The three properties
 above — ten pairs, the `j*2` column pair, the row clamp and the all-zero fallback — are pinned
 by `movement-and-pathfinding.formation.test.js` with a synthetic table whose cells are

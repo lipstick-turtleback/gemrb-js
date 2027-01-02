@@ -10,6 +10,9 @@ menu) is [archived](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337e
 
 ## 1. Hover determines the cursor (`GameControl.cpp:1356–1497`)
 
+Port deviation (rule 25; TALKHOVER-1): during a talk the map takes no clicks, so nothing on it is looked up or lit, and the
+cursor is the plain hand. Upstream goes on colouring doors, chests and ways out under the pointer.
+
 For the hovered target (actors beat containers/doors — GemRB hovers the closest actor first):
 
 - `allegiance >= EA::EVILCUTOFF (200) || allegiance == 28 (EA_GOODBUTRED)` → hostile →
