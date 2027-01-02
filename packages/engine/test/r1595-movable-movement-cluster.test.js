@@ -237,7 +237,7 @@ const mkArea = (over = {}) => {
 	const area = {
 		services: { gameControl: { inCutSceneMode: () => false, inCutscene: () => false } },
 		game: null,
-		tileProps: { paintSearchMap: () => {} },
+		tileProps: { size: { w: 200, h: 200 }, paintSearchMap: () => {} },
 		getStepTime: () => 16,
 		getBlocked: () => 0,
 		getActorAt: () => null,
@@ -362,6 +362,8 @@ test("r1595 DoStep: zero-delta abandon (stepTime 0) → ClearPath + pathAbandone
 
 test("r1595 DoStep: near-goal abandon on the last node within range (:440–478)", () => {
 	const blocker = {
+		Pos: new Point(112, 100),
+		circleSize: 2,
 		blocksSearchMap: () => true,
 		validTarget: () => true,
 		bumpAway: () => {},
@@ -389,6 +391,8 @@ test("r1595 DoStep: near-goal abandon on the last node within range (:440–478)
 test("r1595 DoStep: bump when both bumpable, backoff otherwise (:480–503)", () => {
 	const bumped = [];
 	const blocker = {
+		Pos: new Point(112, 100),
+		circleSize: 2,
 		blocksSearchMap: () => true,
 		validTarget: (f) => f === GA.ONLY_BUMPABLE,
 		bumpAway: (from, dx, dy) => bumped.push([dx, dy]),
@@ -427,6 +431,8 @@ test("r1595 DoStep: bump when both bumpable, backoff otherwise (:480–503)", ()
 test("SCENEWEDGE-1: in a cut scene nobody waits for a creature that stands still and cannot be pushed", () => {
 	const step = (scene, blockerMoves) => {
 		const keg = {
+			Pos: new Point(112, 100),
+			circleSize: 2,
 			blocksSearchMap: () => true,
 			validTarget: () => false,
 			hasMovementInProgress: () => blockerMoves,
@@ -447,6 +453,46 @@ test("SCENEWEDGE-1: in a cut scene nobody waits for a creature that stands still
 	assert.equal(step(false, false), 100, "in the game it waits");
 	assert.equal(step(true, false), 110, "in a scene it goes on");
 	assert.equal(step(true, true), 100, "who walks by is let past");
+});
+
+test("WEDGE-1: a step that the route leaves free is not refused by the rounder shape of the creature beside it", () => {
+	// Kylie of the save and the kegs of Shaengarne: her route east brushed the circle of the keg above her.
+	const step = ({ from, to, moves = false }) => {
+		const keg = {
+			Pos: new Point(997, 1024),
+			circleSize: 2,
+			blocksSearchMap: () => true,
+			validTarget: () => false,
+			hasMovementInProgress: () => moves,
+		};
+		const area = mkArea({ getStepTime: () => 16, getActorAt: () => keg });
+		const mv = mk({ movementState: MovementState.Moving });
+		mv.area = area;
+		mv.Pos = new Point(...from);
+		mv.SMPos = new SearchmapPoint(mv.Pos);
+		mv.circleSize = 2;
+		mv.path = [node(...to, 0), node(1300, 1036, 0)];
+		mv.blocksSearchMap = () => true;
+		mv.validTarget = () => false;
+		mv.doStep(1, 100, { Ticks: 100 });
+		return [mv.Pos.x, mv.Pos.y];
+	};
+	assert.deepEqual(step({ from: [990, 1037], to: [1000, 1036] }), [1000, 1036], "past the keg");
+	assert.deepEqual(
+		step({ from: [990, 1037], to: [1000, 1036], moves: true }),
+		[990, 1037],
+		"not past who walks",
+	);
+	assert.deepEqual(
+		step({ from: [990, 1030], to: [984, 1036] }),
+		[984, 1036],
+		"out of its tiles again",
+	);
+	assert.deepEqual(
+		step({ from: [975, 1050], to: [992, 1027] }),
+		[975, 1050],
+		"never into its own tiles",
+	);
 });
 
 test("r1595 DoStep: wall abandon releases the current action (:505–527)", () => {

@@ -142,7 +142,7 @@ and the next tick from the same actor launches again.
 
 ### What GetCombatDetails hands the comparator
 
-A slot with no hitting header fails here and nothing is rolled. Otherwise the weapon bonus is `header THAC0Bonus + launcher THAC0Bonus`, negated when ReverseToHit; damage starts as `header DamageBonus + launcher DamageBonus`, gains the left/right dual-wield stat, `IE_DAMAGEBONUS`, the `wspecial` column-1 bonus for the proficiency stars and the ranger's favoured-enemy bonus; speed is `-IE_PHYSICALSPEED` plus `wspecial` column 2. The proficiency total is `GetNonProficiencyPenalty(stars)` plus `GetProficiencyBonus(...)`, negated under ReverseToHit, with the `clasthac` kit and class rows added **after** the inversion because those rows are stored negative. The attack value H itself is `GetToHit(wi.wflags, target)`, read after every bonus; only the PST critical-enhancement stat (`criticalBonus++`) follows it. `core/Scriptable/Actor.js:7063–7139`, `Actor.cpp:7025–7100`. [Reach, THAC0 assembly and death](../../test/combat/attack-resolution.reach.test.js) pins one literal slot: header +2 and launcher +1 write −3 under ReverseToHit, damage 5 + 2 + 0 + 3 + 2 + 4 = 16, speed −2 + 1 = −1, and proficiency 4 + 1 inverted to −5 with kit 1 + class 2 lands at −2. A successful comparison, a displayed hit and actual HP loss are three different observations. For input preparation see [THAC0 and APR](../characters/stat-modifiers.md#reversetohit-and-the-thac0apr-import-round-45) and [defense buckets](../characters/stat-modifiers.md#getdefense-decoded--invisibility-dexac-and-the-deflection-bucket-round-56).
+A slot with no hitting header fails here and nothing is rolled. Otherwise the weapon bonus is `header THAC0Bonus + launcher THAC0Bonus`, negated when ReverseToHit; damage starts as `header DamageBonus + launcher DamageBonus`, gains the left/right dual-wield stat, `IE_DAMAGEBONUS`, the `wspecial` column-1 bonus for the proficiency stars and the ranger's favoured-enemy bonus; speed is `-IE_PHYSICALSPEED` plus `wspecial` column 2. The proficiency total is `GetNonProficiencyPenalty(stars)` plus `GetProficiencyBonus(...)`, negated under ReverseToHit, with the `clasthac` kit and class rows added **after** the inversion because those rows are stored negative. The attack value H itself is `GetToHit(wi.wflags, target)`, read after every bonus; only the PST critical-enhancement stat (`criticalBonus++`) follows it. `core/Scriptable/Actor.js:7067–7143`, `Actor.cpp:7025–7100`. [Reach, THAC0 assembly and death](../../test/combat/attack-resolution.reach.test.js) pins one literal slot: header +2 and launcher +1 write −3 under ReverseToHit, damage 5 + 2 + 0 + 3 + 2 + 4 = 16, speed −2 + 1 = −1, and proficiency 4 + 1 inverted to −5 with kit 1 + class 2 lands at −2. A successful comparison, a displayed hit and actual HP loss are three different observations. For input preparation see [THAC0 and APR](../characters/stat-modifiers.md#reversetohit-and-the-thac0apr-import-round-45) and [defense buckets](../characters/stat-modifiers.md#getdefense-decoded--invisibility-dexac-and-the-deflection-bucket-round-56).
 
 ### Fighting with two weapons
 
@@ -207,7 +207,13 @@ Port deviation (rule 25; TIEHITS-1): with THAC0, a roll that exactly meets the n
 manual that ships with BG2:EE says so ("Mastering Melee and Magic", pp. 15–16): the armour class is
 subtracted from the THAC0, a roll "equal to or greater" succeeds, and its fighter with THAC0 18 hits armour
 class 5 on a 13. GemRB asks for more (`Actor.cpp:7613`), which made every ordinary attack 5 points of a
-hundred less likely to hit. Its own touch attack takes a tie as a hit (`Actor.cpp:11958`). The other direction, used by IWD2, keeps upstream's comparison.
+hundred less likely to hit. Its own touch attack takes a tie as a hit (`Actor.cpp:11958`).
+
+Port deviation (rule 25; TIEHITS-2, CRITCONFIRM-1): Icewind Dale II follows the third edition as its original engine does. A roll
+that meets the armor class hits, and a 20 always does. A roll in the critical range of the weapon only threatens: a second roll has to hit the
+same armor class, or the blow stays an ordinary hit. SPECF_CRITIMMUNITY protects its owner. Upstream promises this in a
+comment (`Actor.cpp:7568`), but asks only whether the second roll is in the range. So a blow that missed by far could be critical,
+and the flag took the critical hits away from the creature that has it.
 
 Port deviation (rule 25; BOWTARGET-1): a melee blow at someone holding a ranged weapon gets +4, as the
 game's own hint says (string 60850). Upstream looks for that weapon with the attacker's hand index
@@ -294,7 +300,7 @@ _columns_, read at row `Reputation / 10 − 1` clamped to 0…19
 (`GameData.cpp:672–686`), not rows (`:5699–5715`). `ReleaseCurrentAction` +
 `ClearPath(true)` + `SetModal(None)` (`:5717–5719`), `PM_KILLED`, the
 `EXTRACOUNT` decrement, the IWD2 plot-critical window and the trailing
-`ImmediateEvent()` (`core/Scriptable/Actor.js:5126–5272`; `Actor.cpp:5651–5791`).
+`ImmediateEvent()` (`core/Scriptable/Actor.js:5130–5276`; `Actor.cpp:5651–5791`).
 [Death side effects](../../test/combat/attack-resolution.die.test.js)
 pins that order against a recording killer: the five cure names and
 parameters, both internal flags, `GEN_DEAD`, the `DIE` stance, the

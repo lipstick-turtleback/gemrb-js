@@ -4,7 +4,7 @@
 // Oracle: Actor.cpp:5028–5041 — the whole definition is inside `#if 0`, so it is never built
 // and nothing calls it (that is the only `dumpMaxValues` in the oracle). The port keeps it as
 // a diagnostic, which means the only law worth pinning is the one it reads: `maximumValues`,
-// the `MAXIMUM_VALUES` array the constructor installs (Actor.js:1023, clamped in `getStat`).
+// the `MAXIMUM_VALUES` array the constructor installs (Actor.js:1024, clamped in `getStat`).
 // `maximum_values` is the dead block's spelling and exists nowhere in the port.
 // SPDX-License-Identifier: GPL-2.0-or-later
 

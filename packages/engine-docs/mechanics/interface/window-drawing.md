@@ -345,7 +345,7 @@ Per portrait, the port draws, in order: the small portrait (`CopyPortrait(1)`),
 (`PortraitWindow.py:25–84`, `Button.cpp:159–172,669–677`; grey 64,64,64 when dead; the pulse shows
 its first colour from the first frame, where it used to flash black at each wound, PORTRAIT-FLASH-1;
 new colours are taken at once, where upstream takes them only when the clip falls, so a hero raised from the dead
-stayed grey, RAISEDGREY-1),
+stayed grey, RAISEDGREY-1; Icewind Dale II has no blood band, so there the grey is taken off on its own, RAISEDGREY-2),
 the status-flag label (control `199 + pcID`, STATES2 glyphs 154/155/255 padded with
 238 on BG2/EE), and — on the EE family, a port addition — the `hp/maxhp` label
 (control `99 + pcID`) in the severity-band colour. GemRB itself creates that label for

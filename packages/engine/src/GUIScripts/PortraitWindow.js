@@ -410,6 +410,8 @@ function setupDamageInfo(button, svc, actor, hp, maxHP, dead, isIWD2) {
 			button.setHorizontalOverlay(clip, new Color(0x70, 0, 0, 0xff), new Color(0xf7, 0, 0, 0xff));
 		}
 	} else {
+		// Port deviation (rule 25; RAISEDGREY-2): no blood replaces the grey here, so upstream's raised hero keeps it.
+		if (hp >= 1 && !dead) button.setHorizontalOverlay(1, new Color(), new Color());
 		// :66–71 the IWD2 hp bar: GUIHITPT frame `band` (SetBAM = SetPicture of
 		// GetSprite, GUIClasses.py:343–344) clipped to `ratio`
 		const hpBar = button.window?.getControl(button.value - 1 + 50);

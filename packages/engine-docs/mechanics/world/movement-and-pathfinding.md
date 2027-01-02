@@ -77,7 +77,11 @@ position to be SIDEWALL. Cutscenes bypass this wall check. Port deviation
 (rule 25; SCENEWEDGE-1): in a cutscene a creature that stands still and cannot
 be bumped does not stop the mover either, because the scene would wait for
 ever. In the Shaengarne of Icewind Dale II, Torak has to leave a gap between
-two powder kegs. A completed
+two powder kegs. Port deviation (rule 25; WEDGE-1): a blocker that stands still
+and cannot be bumped stops the mover only in the tiles that the route finder
+counts as taken (`computeActorFootprint`), and never on the way out of them.
+Upstream asks for a pixel in an ellipse around the centre of another tile
+(`Selectable.cpp:64–84`), so it refuses the steps of its own route. A completed
 ordinary route clears WALK or RUN to AWAKE
 (`Map.cpp:660–671`, `Movable.cpp:324–559,934–960`).
 
@@ -445,7 +449,7 @@ arc of `radius = 36 / 2` — "36 diameter is copied from make_formation.py" — 
 `maxStep = 4` times before leaving the rest to the pathfinder (`:137–229`, constants at
 `:145,172`); a slot past `FORMATIONSIZE` extends the last table point into a line
 (`:155–167`). The port keeps the split: `getFormation` (`GameControl.js:223`) owns the law and
-`boot.js` injects the loaded table (`engine/src/boot.js:4379–4380`), and `setFormation` accepts only 0–4,
+`boot.js` injects the loaded table (`engine/src/boot.js:4380–4381`), and `setFormation` accepts only 0–4,
 seeding `[0, 1, 2, 3, 4]` for a game with no saved presets (`:9189–9195`). The three properties
 above — ten pairs, the `j*2` column pair, the row clamp and the all-zero fallback — are pinned
 by `movement-and-pathfinding.formation.test.js` with a synthetic table whose cells are

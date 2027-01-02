@@ -177,6 +177,16 @@ function storeTitleText(svc, getString, storeName) {
 }
 
 /**
+ * "Cure Light Wounds - 10 GP" in a label too narrow for it: the price goes to the second line as a whole.
+ * Port addition: upstream breaks the line at any space, also between the number and its coins.
+ */
+export function keepPriceWhole(label, text) {
+	const wide = (words) => label.font?.stringSizeWidth?.(words, 0) > label.frame.w;
+	const [, name, price] = /^(.*\S) (\d+ \S+(?: \(\d+\))?)$/.exec(text) ?? [];
+	return name && wide(text) && !wide(name) ? `${name}\n${price}` : text;
+}
+
+/**
  * SetupItems' label text (GUISTORE.py:1712–1728). Three tiers, and the order matters:
  * the inventory/steal pair first (PST excluded), then IWD1/IWD2's shared 24890, then
  * BG2/EE's 28337, and only for the games no tier claims the steal arm shows the item
@@ -1081,7 +1091,8 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 					(!side || getRighthandStore()) && entry.InfiniteSupply !== -1
 						? ` (${entry.AmountInStock})`
 						: "";
-				label.setText(setupItemsLabel(svc, getString, { inventory, steal: false, name }) + count);
+				const caption = setupItemsLabel(svc, getString, { inventory, steal: false, name }) + count;
+				label.setText(keepPriceWhole(label, caption));
 				button.setTooltip(name);
 				button.setAction(ControlAction.Click, () => {
 					if (row.allowed) {
@@ -1519,7 +1530,7 @@ export function bindStoreIdentifyWindow(win, footer, svc) {
 					svc.SetToken?.("ITEMCOST", "0");
 					row.button.enableBorder(0, false);
 				}
-				row.label.setText(getString(storeStrrefs(svc).itemnamecost));
+				row.label.setText(keepPriceWhole(row.label, getString(storeStrrefs(svc).itemnamecost)));
 			} else {
 				row.button.setState(ButtonState.DISABLED);
 				row.button.setFlags(ButtonFlags.NO_IMAGE, BitOp.OR);
@@ -1772,7 +1783,7 @@ export function bindStoreHealWindow(win, footer, svc) {
 				const curePrice = String(realCurePrice(cure, pc, svc));
 				svc.SetToken?.("ITEMNAME", getString(spell?.SpellName ?? -1));
 				svc.SetToken?.("ITEMCOST", curePrice);
-				row.label.setText(getString(storeStrrefs(svc).itemnamecost));
+				row.label.setText(keepPriceWhole(row.label, getString(storeStrrefs(svc).itemnamecost)));
 				if (top + i === index) {
 					// GUISTORE.py:784–786 — `TextArea.SetText (Cure['Description'])`, i.e.
 					// GetStoreCure's speldesc lookup (GUIScript.cpp:7858), not the SPL's desc.

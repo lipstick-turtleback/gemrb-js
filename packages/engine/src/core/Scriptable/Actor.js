@@ -56,6 +56,7 @@ import { EndsWithFilter } from "@gemrb-js/formats/core/System/FileFilters.js";
 import { DirectoryIterator, PathDelimiterW, pathJoin } from "@gemrb-js/formats/core/System/VFS.js";
 import { GA, IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
+import { corrects } from "../../games/index.js";
 import { DAMAGE } from "../../includes/damages.js";
 import { Feat } from "../../includes/ie_feats.js";
 import { OpcodeParams, PI } from "../../includes/opcode_params.js";
@@ -1457,8 +1458,8 @@ export const isHarmlessWeapon = (header, wi) =>
  *
  * Port deviation (rule 25; TIEHITS-1): with THAC0 a roll that exactly meets the number needed hits.
  * The BG2:EE manual says "equal to or greater" and works an example (Mastering Melee and Magic,
- * pp. 15–16); Actor.cpp:7613 asks for more, which cost every attack one chance in twenty. The other
- * direction (IWD2) keeps upstream's strict comparison.
+ * pp. 15–16); Actor.cpp:7613 asks for more, which cost every attack one chance in twenty. Icewind Dale II
+ * does the same in the other direction, and its 20 always hits (`tieHits`, TIEHITS-2).
  *
  * @param {object} a
  * @param {number} a.roll the d20 (or the attacker's own attack-roll dice)
@@ -1467,6 +1468,7 @@ export const isHarmlessWeapon = (header, wi) =>
  * @param {number} a.toHit the attacker's effective THAC0
  * @param {boolean} a.reverseToHit Actor's ReverseToHit (PST-style roll-under)
  * @param {boolean} a.immobile the target is immobile or asleep — always hit
+ * @param {boolean} [a.tieHits] a roll that meets the armor class hits, and so does each 20
  * @returns {boolean}
  */
 export function resolveNonCriticalAttack({
@@ -1476,10 +1478,12 @@ export function resolveNonCriticalAttack({
 	toHit,
 	reverseToHit,
 	immobile,
+	tieHits = false,
 }) {
 	if (immobile) return true;
 	if (roll === 1) return false;
-	return reverseToHit ? roll + rollMod >= toHit : roll + rollMod > defense;
+	if (reverseToHit) return roll + rollMod >= toHit;
+	return tieHits ? roll === 20 || roll + rollMod >= defense : roll + rollMod > defense;
 }
 
 /** `core->Time.attack_round_size` for any actor-shaped object — the orbit of seven call sites that
@@ -8822,10 +8826,14 @@ export class Actor extends Movable {
 		let roll = this.luckyRoll(1, attackRollDiceSides, 0, LR.CRITICAL);
 		const criticalHitBonus = this.getStat(IE.IE_CRITICALHITBONUS) | 0; // Actor.cpp:7571,7574
 		let criticalroll = roll + criticalHitBonus + criticalBonus;
+		let threat = false;
+		let confirmRoll = 0;
 		if (this.third) {
 			// IWD2 rolls separately against the weapon's adjusted threat range (Actor.cpp:7572–7582).
 			const threatRangeMin = wi.critrange - criticalHitBonus;
+			threat = roll >= threatRangeMin;
 			criticalroll = this.luckyRoll(1, attackRollDiceSides, 0, LR.CRITICAL);
+			confirmRoll = criticalroll;
 			if (criticalroll < threatRangeMin || this.getStat(IE.IE_SPECFLAGS) & IE.SPECF_CRITIMMUNITY)
 				criticalroll = 1;
 			else criticalroll = attackRollDiceSides;
@@ -8867,6 +8875,17 @@ export class Actor extends Movable {
 		let success = critical;
 		const defense = target.getDefense(damagetype, wi.wflags, this);
 		const rollMod = this.ReverseToHit ? defense : toHit;
+		const tieHits = corrects(this.services, "TIEHITS-2");
+		// Port deviation (rule 25; CRITCONFIRM-1): a roll in the range of the weapon only threatens, and the second roll has
+		// to hit the armor too. Upstream says so above its own code (Actor.cpp:7568) and then lets the range alone decide,
+		// so that a blow which missed by far was critical. Whom no critical hit can harm is the target, not the attacker.
+		if (this.third && corrects(this.services, "CRITCONFIRM-1")) {
+			critical =
+				threat &&
+				!(target.getStat(IE.IE_SPECFLAGS) & IE.SPECF_CRITIMMUNITY) &&
+				resolveNonCriticalAttack({ roll: confirmRoll, rollMod, defense, toHit, tieHits });
+			success = critical;
+		}
 		// Actor.cpp:7601–7615, extracted so the comparison is pinnable on its own (R20-TEST-01).
 		if (!critical) {
 			success = resolveNonCriticalAttack({
@@ -8875,6 +8894,7 @@ export class Actor extends Movable {
 				defense,
 				toHit,
 				reverseToHit: this.ReverseToHit,
+				tieHits,
 				// autohit immobile enemies (true for atleast stun, sleep, timestop)
 				immobile: target.immobile() || Boolean(target.getStat(IE.IE_STATE_ID) & IE.STATE_SLEEP),
 			});

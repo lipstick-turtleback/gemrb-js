@@ -51,6 +51,7 @@ import {
 } from "../PathFinderRequest.js";
 import { PATH_MAP_FLAGS } from "./../Searchmap.js";
 import { memoSvc } from "../ServiceCache.js";
+import { computeActorFootprint } from "../TraversabilityCache.js";
 import { IF } from "./Scriptable.js";
 import { Selectable } from "./Selectable.js";
 
@@ -449,6 +450,17 @@ export class Movable extends Selectable {
 		} else this.onPathCalculated([], request);
 	}
 
+	/** Did the route finder leave this pixel free of a creature that stands still? (WEDGE-1) */
+	#routePasses(blocker, x, y, area) {
+		if (!area.tileProps) return false;
+		const next = new Point(x, y);
+		const { w, h } = area.tileProps.size;
+		const ground = computeActorFootprint(blocker.Pos, blocker.circleSize, w, h);
+		if (!ground.covers(new SearchmapPoint(next))) return true;
+		// who already stands too close may step back
+		return squaredDistance(next, blocker.Pos) > squaredDistance(this.Pos, blocker.Pos);
+	}
+
 	cancelPathRequest() {
 		if (this.pathRequestId) {
 			this.pathRequestMap?.getPathFinderScheduler().cancelPath(this.pathRequestId);
@@ -730,7 +742,10 @@ export class Movable extends Selectable {
 			blocker.validTarget(GA.ONLY_BUMPABLE, null, game);
 		// Port deviation (rule 25; SCENEWEDGE-1): a cut scene waits for its actors, so one that stands wedged between two
 		// that never move hangs the game: Torak of Shaengarne between his kegs. Walls do not hold them either (:505).
-		const through = inScene && blocker && !blocker.hasMovementInProgress?.() && !canPush();
+		const fixed = blocker && !blocker.hasMovementInProgress?.() && !canPush();
+		// Port deviation (rule 25; WEDGE-1): the route leads around whoever stands still by whole tiles, this probe asks for
+		// a pixel in an ellipse around another centre. A route that brushed a keg was refused at each step, for ever.
+		const through = fixed && (inScene || this.#routePasses(blocker, x, y, area));
 		if (blocks && !through && blocker?.blocksSearchMap()) {
 			// Movable.cpp:432–464 — distance to the destination and personal distance
 			// to the step are separate checks. Path.Size() counts already-reached nodes.

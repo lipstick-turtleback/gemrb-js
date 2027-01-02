@@ -29,7 +29,11 @@ import {
 } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { Table } from "../src/core/Table.js";
-import { bindStoreHealWindow, bindStoreSession } from "../src/GUIScripts/GUISTORE.js";
+import {
+	bindStoreHealWindow,
+	bindStoreSession,
+	keepPriceWhole,
+} from "../src/GUIScripts/GUISTORE.js";
 import {
 	Button,
 	ButtonState,
@@ -382,4 +386,13 @@ test("r1918: the purchase sound chain is storespl → (PST) speldesc → the spe
 	selectRow(win, 2);
 	win.getControl(5).performAction(ControlAction.Click);
 	assert.deepEqual(run.played, ["HEALPST"], "the PST speldesc SOUND_EFFECT arm");
+});
+
+test("a price is not torn from its coins at the end of a line", () => {
+	const label = { frame: { w: 160 }, font: { stringSizeWidth: (text) => text.length * 8 } };
+	assert.equal(keepPriceWhole(label, "Cure Light Wounds - 10 GP"), "Cure Light Wounds -\n10 GP");
+	assert.equal(keepPriceWhole(label, "Cure Wounds - 120 GP (5)"), "Cure Wounds -\n120 GP (5)");
+	assert.equal(keepPriceWhole(label, "Aid - 60 GP"), "Aid - 60 GP", "it fits");
+	const long = "Mirabel's Gown of the Northern Court - 9 GP";
+	assert.equal(keepPriceWhole(label, long), long, "a name of two lines breaks by itself");
 });

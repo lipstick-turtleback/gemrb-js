@@ -282,11 +282,11 @@ Sections 8–21 began as round notes written against the retired simulation. The
   `Destination`, cancelling the pending search and, from a WALK/RUN stance,
   resetting to AWAKE (`Movable.cpp:934–960`) — turns the head to face the point
   and returns; `InMove()` stays false. The limb is
-  `core/Scriptable/Movable.js:365–373` and it runs **before** any search is
+  `core/Scriptable/Movable.js:366–374` and it runs **before** any search is
   filed, which is what makes the opcode behave: `FindPath` answers an empty
   path for a same-pixel or same-tile request (`PathFinder.cpp:320,327`;
   `PathFinder.js:432`), and an empty path is _no movement_, not a stop with a
-  head-turn (`Movable.js:515,525`). Pins: `r1449-walkto-guards.test.js:78` (the
+  head-turn (`Movable.js:527,537`). Pins: `r1449-walkto-guards.test.js:78` (the
   limb) and `find-path.test.js:234` (the empty route). The mover-side law has
   its home in [movement and pathfinding](../world/movement-and-pathfinding.md);
   this page only records why a `MoveToPoint` depends on it. The structural

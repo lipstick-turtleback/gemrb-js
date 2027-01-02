@@ -384,3 +384,13 @@ its program, so the profile holds the names of its files, and a blow sounds by w
 
 **Archers keep their bows (EQUIPWEAPON-1).** `EquipWeapon()` of Icewind Dale II gives a weapon only to bare hands, a ranged one first. Upstream
 takes the strongest one each time. This is a fact of the original, read in `_refs_/iwd2r`; the other games keep upstream's rule.
+
+**A route that was found can be walked (WEDGE-1).** The route finder leads around a creature by whole tiles, and the step asks whether a pixel lies
+in an ellipse around another centre. Two heroes stood beside the powder kegs of Shaengarne for ever, and upstream has the same gap. Now the
+step takes the tiles of the route finder for whoever stands still and cannot be pushed, and lets a hero who is too close step away.
+
+**Blows of the third edition (CRITCONFIRM-1, TIEHITS-2).** In Icewind Dale II a roll that meets the armor class hits, a 20 always hits, and a critical hit
+needs a second roll that hits too. The original engine does it so (read in `_refs_/iwd2r`), and upstream's own comment describes it.
+
+**Small things of the same round.** A fallen hero of Icewind Dale II, whose hit points the game stops at 1, has no grey portrait once raised (RAISEDGREY-2). A price stays together with its
+coins in the lists of a shop (PRICEWRAP-1). The speed of fatigue was compared with the original engine and is the same: one point for every four hours without rest.

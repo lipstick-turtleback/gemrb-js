@@ -6,7 +6,7 @@
 
 GemRB is where this port started and still the first place to look for a rule. Where the game's own data, art or
 texts show that GemRB is wrong or stops short, the port follows the game (AGENTS.md rule 25). This page lists
-**346 differences**: 276 corrections and 70 additions.
+**349 differences**: 279 corrections and 70 additions.
 
 Each one is marked in the source, has a closed row in the ledger and is held by a test. Differences without all three
 are left out, and so are those whose row was cleared with the older ledger. Some additions are the owner's wishes and
@@ -23,6 +23,7 @@ are no fault of GemRB. The texts are the ledger's: most describe what was wrong 
 | BOOKNAMES-1    | correction | The names of the spells could not be clicked. In the original they do what the pictures do.                                                                                                                                        | `r2018-guispl-window.test.js`            |
 | BOOKTOP-1      | correction | Another level or book opened its list where the one before had been scrolled to.                                                                                                                                                   | `r2018-guispl-window.test.js`            |
 | BP-RAISE-2     | correction | A raise cleared the actions of the creature that runs the cutscene. With a fallen hero the ending of the Black Pits never finished.                                                                                                | `fxopcodes.test.js`                      |
+| CRITCONFIRM-1  | correction | In Icewind Dale II the range of the weapon alone made a hit critical, even one that missed the armor, and who is immune to critical hits could only not deal them                                                                  | `r1332-verify.test.js`                   |
 | CUTSKIP-1      | addition   | 31 cutscenes of BG2:EE allow Escape to skip them. The action and the trigger only logged.                                                                                                                                          | `cutscene-skip.test.js`                  |
 | DLGVIEW-1      | correction | The camera went to the speaker before the message window grew to its dialog size, so the box touched or covered the speaker.                                                                                                       | `dialog-handler.test.js`                 |
 | DOLLCOLOR-1    | correction | The page of colours showed a flat picture in the wrong colours and broke when a colour was picked. GemRB's table of portraits has the headings of skin and hair the wrong way round.                                               | `r2000-iwd2-appearance.test.js`          |
@@ -53,6 +54,7 @@ are no fault of GemRB. The texts are the ledger's: most describe what was wrong 
 | PRIESTPREP-1   | correction | New clerics and druids of IWD2 could not choose their prayers; a healing prayer put in for them took the only place. A high ability gave no more spells.                                                                           | `r1993-iwd2-spells.test.js`              |
 | QUITBOX-1      | addition   | Questions stood in small letters in the corner of a box of five lines. At first only the quit question of the menu was corrected, by a label of its own; now all windows of this shape are, and the label is gone                  | `question-box.test.js`                   |
 | RAGETEXT-1     | correction | "Morale Failure: Berserk" filled the log, a line at every check, while a creature raged.                                                                                                                                           | `batch215-morale.test.js`                |
+| RAISEDGREY-2   | correction | A hero of Icewind Dale II who was raised from the dead kept the grey portrait until the next load                                                                                                                                  | `r1876-portrait-branches.test.js`        |
 | SAVEROW-1      | correction | Every level of IWD2 gave too much to the saving throws: what the hero had gained at the level before was added once more. A fighter of level 2 had Fortitude +5 instead of +3. Upstream's fault.                                   | `r2234-chu-pass6.test.js`                |
 | SCENEWEDGE-1   | correction | The cut scene with Torak at the log jam of Shaengarne never ended: he stands between two powder kegs, and nobody there may push the other                                                                                          | `r1595-movable-movement-cluster.test.js` |
 | SHAPEBOOK-1    | correction | The wild shapes that a druid of Icewind Dale II takes as feats were lost with every saved game: they stood among the innate abilities, whose list does not name them                                                               | `r1972-idlu-feat-innates.test.js`        |
@@ -68,6 +70,7 @@ are no fault of GemRB. The texts are the ledger's: most describe what was wrong 
 | TURNCOUNT-1    | correction | A new cleric could turn undead five times with a Charisma of 8, not two times.                                                                                                                                                     | `iwd2-creation.test.js`                  |
 | TUTORIAL-1     | addition   | The buttons Tutorial and Credits of the title page of BG1:EE were dead, its text was of another game, and IWD:EE offered a tutorial whose area does not exist.                                                                     | `r2234-chu-pass6.test.js`                |
 | WEAPAI-1       | correction | Summoned creatures and party members on the EE script attacked the nearest enemy even when no weapon can hurt it. The two triggers that tell were TODOs.                                                                           | `r2336-weapon-triggers.test.js`          |
+| WEDGE-1        | correction | A hero beside a barrel or anyone who cannot be pushed could stay there for ever: the route finder and the step test know two shapes of the same creature, so each step of a good route was refused                                 | `r1595-movable-movement-cluster.test.js` |
 
 ## Sound, music and movies
 
