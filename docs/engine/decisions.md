@@ -404,3 +404,8 @@ engine. And the message window names the target of an attacker once, not at ever
 
 **The weapon sets of a character file (CHRSETS-1).** `CHR V2.2` lists the four weapon sets in pairs, and the port now reads and writes them so. Upstream takes the eight words in a row. The
 archer of the ready-made party showed it: her bow was in the second set of the inventory and in the third of the action bar.
+
+## 2027-01-02 · The panel of Icewind Dale II without its ends (HUDENDS-1)
+
+Owner request. The game ships its panel twice: `GUIW08` is 800 pixels wide, and `GUIW10` is the same with an ornament of 112 pixels at each end, for a
+screen of 1024. On a wider screen the ornaments only hide the world, so the port takes `GUIW08` at every size. No picture is cut: the narrow windows are the game's own, with finished edges.

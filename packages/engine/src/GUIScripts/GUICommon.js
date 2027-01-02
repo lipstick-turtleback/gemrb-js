@@ -71,7 +71,7 @@ export const asksToConfirm = (svc) =>
  * size, the game family and the packs the install ships. `windowPack(svc)` below is the law as the
  * scripts call it; this form exists so the branch table can be driven directly by a test.
  * @param {{width: number, height: number, isPST?: boolean, isBG1?: boolean, isAnyEE?: boolean,
- *   hasWideScreenMod?: boolean, hasChu: (ref: string) => boolean}} args
+ *   hasWideScreenMod?: boolean, withoutEnds?: boolean, hasChu: (ref: string) => boolean}} args
  * @returns {string} the pack resref
  */
 /**
@@ -94,6 +94,7 @@ export function getWindowPack({
 	isBG1 = false,
 	isAnyEE = false,
 	hasWideScreenMod = false,
+	withoutEnds = false,
 	hasChu,
 }) {
 	const defaultPack = isPST ? "GUIWORLD" : "GUIW"; // GUICommon.py:25–28
@@ -121,7 +122,10 @@ export function getWindowPack({
 		// answers GUIWORLD for PST:EE and is unchanged for every BG:EE/BG2:EE install.
 		return defaultPack;
 	}
-	if (height >= 768 && hasChu("GUIW10")) return "GUIW10"; // GUICommon.py:62–63
+	// Port deviation (owner request, rule 25; HUDENDS-1): GUIW10 of Icewind Dale II is GUIW08 with an ornament of
+	// 112 pixels at each end, which only filled the width of a screen of 1024.
+	const narrow = withoutEnds && hasChu("GUIW08");
+	if (height >= 768 && !narrow && hasChu("GUIW10")) return "GUIW10"; // GUICommon.py:62–63
 	if (height >= 600 && hasChu("GUIW08")) return "GUIW08"; // GUICommon.py:64–65
 	// fallback to the smallest resolution (GUICommon.py:68)
 	return defaultPack;
@@ -152,6 +156,7 @@ export function windowPack(svc) {
 		isBG1: isBG1(svc),
 		isAnyEE: isAnyEE(svc),
 		hasWideScreenMod: hasWideScreenMod(svc),
+		withoutEnds: corrects(svc, "HUDENDS-1"),
 		hasChu: (ref) => Boolean(svc?.hasResource?.(ref, SClassID.IE_CHU_CLASS_ID, 1)),
 	});
 }

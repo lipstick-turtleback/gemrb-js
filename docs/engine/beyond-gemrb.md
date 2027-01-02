@@ -6,7 +6,7 @@
 
 GemRB is where this port started and still the first place to look for a rule. Where the game's own data, art or
 texts show that GemRB is wrong or stops short, the port follows the game (AGENTS.md rule 25). This page lists
-**353 differences**: 283 corrections and 70 additions.
+**354 differences**: 284 corrections and 70 additions.
 
 Each one is marked in the source, has a closed row in the ledger and is held by a test. Differences without all three
 are left out, and so are those whose row was cleared with the older ledger. Some additions are the owner's wishes and
@@ -37,6 +37,7 @@ are no fault of GemRB. The texts are the ledger's: most describe what was wrong 
 | GROUNDLIST-1   | correction | The list of the ground jumped to its last row with every change, and its bar had no range.                                                                                                                                         | `r2016-iwd2-guiinv-window.test.js`       |
 | HELPFIRST-1    | correction | The page with the rules opened on an empty topic, and its list ended one row early. The button of the open page was not lit (TABLIT-1).                                                                                            | `r1985-iwd2-help.test.js`                |
 | HITSOUND-1     | correction | Flames made no sound in any game (upstream plays `FIRE`, which none ships), frost, acid and lightning had the wrong one or none, and blows in Icewind Dale II did not tell plate from flesh                                        | `r1334-actor-statics.test.js`            |
+| HUDENDS-1      | correction | The panel at the foot of Icewind Dale II had an ornament of 112 pixels at each end, which only filled the width of a screen of 1024. Upstream does the same                                                                        | `r2118-round28-pins.test.js`             |
 | IDS-HIGH-1     | correction | IDS values with bit 31 were clamped to 0x7fffffff. 13 dialogue checks on `CD_STATE_NOTVALID` and 3 on the wild mage kit compared with the wrong number.                                                                            | `r2222-kits.test.js`                     |
 | INVLOG-1       | correction | The log went blank as soon as something happened while the inventory of IWD2 was open, such as gold put into the purse. Upstream hides it on purpose, for the refusals of the inventory.                                           | `r2007-iwd2-messagewindow.test.js`       |
 | IWD2JOIN-1     | addition   | The first script of Icewind Dale II warned about an unknown action.                                                                                                                                                                | `actionlinks-sweep.test.js`              |

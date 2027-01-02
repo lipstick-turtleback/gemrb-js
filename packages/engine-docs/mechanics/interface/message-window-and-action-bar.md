@@ -96,6 +96,11 @@ wide, while the original game's is only a little wider than the action bar
 were never finished by BG2:EE: the log stands away from its buttons, there are two clocks, and the Reform Party and
 death windows have buttons at x = 968 to 1238 in a window 1024 wide, out of the player's reach.
 
+**Port deviation (owner request, rule 25; HUDENDS-1).** Icewind Dale II takes `GUIW08` also from 768 pixels height on, where upstream takes
+`GUIW10` (`GUICommon.py:62–63`). Its `GUIW10` holds the same windows, the log, the portraits, the dialogue, the containers and the death window, with an
+ornament of 112 pixels at each end: 1024 pixels in place of 800, and every control 112 further right, within two pixels. An install
+without `GUIW08` keeps `GUIW10`, and so does one with the widescreen mod, which changes that file.
+
 ## A disabled action button (ACTDIS-1)
 
 **Port deviation (rule 25).** Upstream shows the "disabled" frame of `guibtact.2da` under a brown shade

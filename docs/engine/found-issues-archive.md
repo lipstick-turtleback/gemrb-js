@@ -8,6 +8,12 @@ Findings fixed from 2026-12-22 on, newest first. The 850 older sections, back to
 `git show eb7337ec3:docs/engine/found-issues-archive.md`. An id in a comment that is not listed here is in that version.
 Do not use its ids again: new findings need new names.
 
+## 2027-01-02T08:00Z · The ends of the panel of Icewind Dale II (owner request)
+
+| id        | sev | port location                             | oracle cite        | finding                                                                                                                                                     | status                                                                                                |
+| --------- | --- | ----------------------------------------- | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| HUDENDS-1 | P4  | `GUIScripts/GUICommon.js` `getWindowPack` | GUICommon.py:62–63 | The panel at the foot of Icewind Dale II had an ornament of 112 pixels at each end, which only filled the width of a screen of 1024. Upstream does the same | fixed 2027-01-02, `r2118-round28-pins.test.js`, and pictures of play, a dialogue and the death window |
+
 ## 2027-01-03T00:30Z · The palisade of Targos and the crane
 
 Found by playing Icewind Dale II on: the palisade, Shawford Crale, Olap, and the crane that has to be mended.

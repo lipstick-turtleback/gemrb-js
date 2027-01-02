@@ -83,7 +83,7 @@ import {
 /**
  * The game's video mode (owner decision, 2026-12-23). GemRB takes it from GemRB.cfg Width/Height
  * (InterfaceConfig.h:81–82). 768 is the lowest height the EE windows are authored for. The HUD
- * stays GUIW10 at this width (getWindowPack in GUICommon.js).
+ * does not grow with the width (getWindowPack in GUICommon.js).
  */
 export const GAME_FRAME = Object.freeze({ w: 1366, h: 768 });
 
