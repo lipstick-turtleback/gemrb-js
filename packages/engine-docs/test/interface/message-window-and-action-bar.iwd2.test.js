@@ -4,7 +4,7 @@
 // sets `ActionBarControlOffset = 6` on IWD2 ("portrait and action window were merged") and
 // `:42`, `:62`, `:75–99`, `:181`, `:248`, `:292`, `:417` read every action-bar control as
 // `i + ActionBarControlOffset`; the clock (`:124`) and the EE loot button (`:1323`) keep their
-// own ids. The port applies the same offset at `ActionsWindow.js:267–268`, so an IWD2 bar asks
+// own ids. The port applies the same offset at `actions/common.js:200–201`, so an IWD2 bar asks
 // for slots 6–17 and every other game for 0–11 (ledger row ABAR-IWD2-1, fixed in wave 13).
 // The 62/63 assertions are the fixed ids upstream reads without the offset.
 
@@ -14,7 +14,7 @@ import { bindActionsWindow } from "@gemrb-js/engine/GUIScripts/ActionsWindow.js"
 
 /** A CHU window just real enough for `bindActionsWindow`: it records every control id it is
  * asked for and answers with a no-op control whose snapshot fields a refresh reads
- * (`ActionsWindow.js:2074–2088`). A pack without a dial or a loot button answers `null` for
+ * (`ActionsWindow.js:684–698`). A pack without a dial or a loot button answers `null` for
  * those two ids, which is what BG2:EE ships (the `GUIW*` packs carry 60/61/62 or 63). */
 function bindAndRecord(gameType) {
 	const ids = [];

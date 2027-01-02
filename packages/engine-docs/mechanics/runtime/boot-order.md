@@ -140,7 +140,7 @@ open by design and one is gated:
 A load into a running game replaces it, as `LoadGame` does in GemRB, all or none (`Interface.cpp:2512–2625`). The engine's
 `loadSavedGame` (`boot.js:5335`) keeps the one `Game` object and empties it only after every file of the save has been read (RELOAD-1).
 A failure is logged as `Unable to load game.` and thrown on, so that the flag pump drops the queued follow-up actions
-(`Interface.js:4133–4134`). The page restarts its session for a load instead.
+(`Interface.js:4128–4129`). The page restarts its session for a load instead.
 
 The one genuine platform constraint is unchanged ([older boot plan](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/plans/boot-plan.md)
 § "The central wiring problem"): file reads are async, so area resources must be
@@ -310,7 +310,7 @@ the callback moving with the instance).
 - `Interface::QuitGame` (`Interface.cpp:2481–2501`) stops the cutscene, hard-ends the music, stops the
   ambients, then `game.reset()` + `worldmap.reset()`, `SetNextScript("Start")` only when
   `BackToMain`, and `GSUpdate(true)`. The port's `quitGame` seam list was complete except the Game
-  reset: `gameReset` was declared, read at `Interface.js:1515`, and **never supplied by any caller**
+  reset: `gameReset` was declared, read at `Interface.js:1455`, and **never supplied by any caller**
   (`grep -rn gameReset packages/engine/src` = 3 hits, all inside `Interface.js`). A quit therefore left
   the dead session's Game alive — roster, area graph and `protagonistMode` (a `No` from a game over
   disables the next session's `EveryoneDead`) — where upstream has no Game object at all. The flag pump

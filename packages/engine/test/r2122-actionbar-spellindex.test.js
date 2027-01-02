@@ -104,10 +104,9 @@ test("NonHostile is the oracle's two-part test, not a constant", () => {
 });
 
 test("the action bar keeps no second spell-list law", () => {
-	const source = readFileSync(
-		new URL("../src/GUIScripts/ActionsWindow.js", import.meta.url),
-		"utf8",
-	);
+	const source = ["ActionsWindow", "actions/spells"]
+		.map((name) => readFileSync(new URL(`../src/GUIScripts/${name}.js`, import.meta.url), "utf8"))
+		.join("\n");
 	assert.doesNotMatch(
 		source,
 		/function getUsableMemorizedSpells\(/u,
@@ -120,7 +119,7 @@ test("the action bar keeps no second spell-list law", () => {
 	);
 	assert.match(
 		source,
-		/import \{[^}]*getUsableMemorizedSpells[^}]*\} from "\.\/Spellbook\.js";/u,
+		/import \{[^}]*getUsableMemorizedSpells[^}]*\} from "(?:\.\.?\/)+(?:core\/)?Spellbook\.js";/u,
 		"the canonical list is imported (possibly merged with the module's other imports)",
 	);
 	assert.match(source, /getUsableMemorizedSpells\(gs, pc, t\)\.map\(toActionBarSpell\)/u);

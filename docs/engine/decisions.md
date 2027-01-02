@@ -525,3 +525,13 @@ Pictures of windows (`PVRZ`) are still unpacked on the page: 14 ms for the large
 - **A part that changes a variable gets a setter beside the getter** (`createLoading`: the running save). Two were missed at first, and 101 tests said so.
 - **Everything exported from `boot.js` still is.** Tests that pin the text of the boot read all parts together (`packages/engine/test/boot-source.js`).
 - There is no upstream file to mirror here: in GemRB this is the constructor of `Interface` and its globals.
+
+## 2027-01-02 — The action bar by subject, and the members of `Interface` in one object
+
+- **`bindActionsWindow`** had 1,893 lines and has 762. Its subjects are modules in `GUIScripts/actions/`, moved word for word like the parts of the boot.
+  Upstream's `ActionsWindow.py` stays one file to compare with: each function keeps its name and its cite.
+- **`core/Interface.js` kept 58 members of upstream's `Interface` as variables of the module,** and `destroyInterface` reset each by hand. Four were forgotten: the
+  feedback level, the scroll speed of the mouse, the highest ability and the owner of the console's hotkey. They are fields of `core` now, and a new boot gets
+  new ones, as a new `Interface` does in C++ (Interface.h).
+- **The hotkey is taken off the host's `EventMgr` first.** That one may serve the next game too, and the old callback would have held the old game in memory.
+- **`check-structure.mjs`** counts the variables at the top of modules (444) and the lines of the longest functions. Both may only fall.

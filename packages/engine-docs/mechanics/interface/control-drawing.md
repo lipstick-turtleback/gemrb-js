@@ -360,7 +360,7 @@ video seam (a 100×80 frame, a 60×40 MOS at (30,40), two PCs and two notes).
 | `core->HasFeature(GREY_DISABLED_CONTROLS)` | `window.manager.services.hasFeature` (Button.cpp:113)                                                                                                                    |
 | `GetGame()->GetGameTime()` draw clock      | `window.manager.services.getMilliseconds` (Button DidDraw)                                                                                                               |
 | `gamedata->GetTextFont()` label fallback   | engine-injected `services.getButtonFont` (boot wires `Interface.getButtonFont`, `boot/gui-script-services.js:912`) via `CHUImporter.GetButton` (CHUImporter.cpp:250,278) |
-| `core->GetGUIFPS()` cycle advance          | `Interface.update`'s game-state step → `globalColorCycle.advanceTime` (`Interface.js:5020` ≡ Interface.cpp:1062)                                                         |
+| `core->GetGUIFPS()` cycle advance          | `Interface.update`'s game-state step → `globalColorCycle.advanceTime` (`Interface.js:5006` ≡ Interface.cpp:1062)                                                         |
 
 ## Window anchors — `Window::SetPosition` (Window.cpp:262–282)
 
@@ -450,7 +450,7 @@ UNPRESSED; the buddy label carries the same tooltip and help Click action.
 Defaults are `Always Dither=0`, `Gore=0`, `Infravision=0`, `Weather=1`, and
 `Heal Party on Rest=0` (`packages/engine/src/data/unhardcoded/shared.js`). The
 same dictionary is what `Interface.saveConfig` writes back
-(`Interface.js:1871` ≡ `Interface.cpp:2389–2430`); the host only supplies the
+(`Interface.js:1807` ≡ `Interface.cpp:2389–2430`); the host only supplies the
 filesystem.
 
 Button 51 is authored for BG2/EE with strref 816 ("Assign Keys") and a real

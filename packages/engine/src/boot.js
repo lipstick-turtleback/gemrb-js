@@ -5122,7 +5122,7 @@ export async function bootEngine({
 			ambientManager: getAmbientManager(),
 			musicLoop: getMusicLoop(),
 			audioDriver: interfaceGetAudioDrv(), // :2491–2495 (canonical AudioDriver store; no-op proxy today)
-			// :2496 `game.reset()` — the seam exists in Interface.js:1499 but no caller supplied it,
+			// :2496 `game.reset()` — the seam exists in Interface.js:1439 but no caller supplied it,
 			// so quitting to the main menu kept the dead session's Game alive: the roster,
 			// `protagonistMode` (a No from a game over disables the next session's
 			// EveryoneDead check, Game.cpp:1547–1577) and the area graph. Upstream has no Game

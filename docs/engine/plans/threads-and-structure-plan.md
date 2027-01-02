@@ -9,8 +9,8 @@ An Apple computer; a slower one takes longer in the same proportions. `npm run p
 | finding ways on a thread          | done  |
 | reading and unpacking on a thread | done  |
 | `bootEngine` by subject           | begun |
-| the action bar by subject         | next  |
-| one object for a running game     | open  |
+| the action bar by subject         | done  |
+| one object for a running game     | begun |
 
 ## Where the time goes
 
@@ -57,10 +57,11 @@ Already on threads: enlarging pictures, finding shadows, mixing sound.
    weeks, more than any other file. Begun: 23 modules in `engine/src/boot/`, each with one function that gets what it
    needs by name. `bootEngine` has 5,008 lines left; the largest blocks are the object it returns, the `Game`, the view of the area and the script engine.
 3. **One object for a running game.** About 500 variables at the top of modules and 141 functions that set such things stand in for GemRB's
-   globals. That is why a page can hold one game only, and why tests have to reset things. Move them into one context, a subsystem at a
-   time, with a ratchet that only falls, as `check:ie-numbers` has.
-4. **The action bar.** `bindActionsWindow` is one function of 1,893 lines. Upstream's `ActionsWindow.py` has the same subjects as separate
-   functions, so taking it apart also brings it nearer to GemRB.
+   globals. That is why a page can hold one game only, and why tests have to reset things. Begun with the largest group: the 58 members of GemRB's
+   `Interface` are one object now (`newMembers` of `core/Interface.js`), and a new boot gets a new one. 444 variables are left, most of them the state
+   of one window script each. `check-structure.mjs` lets neither them nor the longest functions grow.
+4. **The action bar.** Done: `bindActionsWindow` had 1,893 lines and has 762. Weapons, spells, items, songs and shapes, modal feats, the rows to
+   choose from and the looks of a button are modules in `GUIScripts/actions/`.
 
 Not worth it: splitting `Actor.js` (12,302 lines). It is long because upstream's `Actor.cpp` is, and the same order makes the two
 comparable (AGENTS.md rule 1).

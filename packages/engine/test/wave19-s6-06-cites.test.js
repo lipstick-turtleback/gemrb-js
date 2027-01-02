@@ -26,11 +26,11 @@ const read = (rel) => readFileSync(join(SRC, rel), "utf8");
 /** [file, the re-anchored text that must be there, the stale text that must not be]. */
 const SITES = [
 	[
-		"GUIScripts/ActionsWindow.js",
+		"GUIScripts/actions/weapons.js",
 		"/** SelectWeaponSet (ActionsWindow.py:299–301). */",
 		"ActionsWindow.py:300–302",
 	],
-	["GUIScripts/ActionsWindow.js", "// :301 (reset = False)", "// :302 (reset = False)"],
+	["GUIScripts/actions/weapons.js", "// :301 (reset = False)", "// :302 (reset = False)"],
 	["GUIScripts/DualClass.js", "by `ClassName` (`:464`)", "by `ClassName` (`:461`)"],
 	[
 		"GUIScripts/DualClass.js",
