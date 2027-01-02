@@ -44,6 +44,7 @@ import { STRING_FLAGS } from "@gemrb-js/formats/core/StringMgr.js";
 import { WMP_ENTRY, WMPDirection } from "@gemrb-js/formats/core/WorldMap.js";
 import { GA, IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
+import { corrects } from "../../games/index.js";
 import { DS } from "../../includes/defsounds.js";
 import { HCStrings } from "../../includes/strrefs.js";
 import { AREA_TYPE } from "./../../plugins/AREImporter/AREFormat.js";
@@ -3027,9 +3028,17 @@ export const actionLinksBatch = [
 	// EquipWeapon (Actions.cpp:6765–6772) — regardless of range; verified (2026-11-20 sweep):
 	[
 		"equipweapon",
-		(sender) => {
-			const actor = asActor(sender);
-			if (actor) actor.inventory.equipBestWeapon(EQUIP.MELEE | EQUIP.RANGED);
+		(sender, action, runtime) => {
+			const inventory = asActor(sender)?.inventory;
+			if (!inventory) return;
+			// Port deviation (owner directive, EQUIPWEAPON-1): in Icewind Dale II a weapon in the hand stays there, and
+			// bare hands take a ranged one before any other. Upstream has the archers of every camp draw their swords.
+			if (corrects(runtime, "EQUIPWEAPON-1")) {
+				if (!inventory.fistsEquipped() || inventory.equipBestWeapon(EQUIP.RANGED)) return;
+				inventory.equipBestWeapon(EQUIP.MELEE);
+				return;
+			}
+			inventory.equipBestWeapon(EQUIP.MELEE | EQUIP.RANGED);
 		},
 		0,
 	],

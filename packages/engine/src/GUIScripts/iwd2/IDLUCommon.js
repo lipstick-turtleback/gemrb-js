@@ -48,6 +48,9 @@ const FIXED_FEAT_SPELLS = Object.freeze([
 	["SPIN279", Feat.RapidShot],
 ]);
 
+/** LISTSHAP.2DA has these three: a saved creature names a shape by its row there. */
+const SHAPE_SPELLS = new Set(["SPIN111", "SPIN245", "SPIN246"]);
+
 /** `FEAT{:02x}` — the payload spell's resref (IDLUCommon.py:208, :219). */
 function featSpellName(i) {
 	return `FEAT${i.toString(16).padStart(2, "0").toUpperCase()}`;
@@ -65,8 +68,11 @@ export function makeSpellCount(svc, pc, spell, count) {
 		Log(LogLevel.ERROR, "iwd2/IDLUCommon", "MakeSpellCount: no actor for {}", pc);
 		return;
 	}
+	// Port deviation (rule 25; SHAPEBOOK-1): upstream puts the shapes of feats in the innate book too, which no row of
+	// LISTINNT names, so every save lost them. The original engine keeps them with the other shapes.
+	const book = SHAPE_SPELLS.has(spell) ? IE_IWD2_SPELL_SHAPE : IE_IWD2_SPELL_INNATE;
 	// only used for innates, which are all level 1 (:164)
-	learnSpellCopies(actor, spell, IE_IWD2_SPELL_INNATE, 0, count - have, LS_MEMO); // :164
+	learnSpellCopies(actor, spell, book, 0, count - have, LS_MEMO); // :164
 }
 
 /**

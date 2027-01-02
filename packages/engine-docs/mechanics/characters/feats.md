@@ -65,6 +65,9 @@ feats, 0–74, plus `count = 96`. The order is alphabetical except that
 `WildshapeShambler=74`. The full enum is ported verbatim (`includes/ie_feats.js`);
 the mechanics that consume individual feats are listed below.
 
+Port deviation (rule 25; SHAPEBOOK-1): the three wild shapes that feats give (boar, panther, shambling mound) are learned in the book of shapes, as in
+the original game. Upstream learns them as innate abilities, which `LISTINNT.2DA` does not list, so a saved game lost them.
+
 The same file carries the **Python spelling** the IWD2 GUI scripts import, `FEAT`
 (`GUIScripts/ie_feats.py`, 75 `FEAT_*` rows from `FEAT_AEGIS_OF_RIME = 0`). Both
 tables were measured against the oracle: 75 names each, no extra or missing member,
@@ -81,7 +84,7 @@ irregular pair and `count = 96`.
 - **BlindFight:** the Dexterity AC bonus is negated under `STATE_BLIND` unless the
   actor has BlindFight (`GetDexterityAC`, `Actor.cpp:2389`) — **third-edition
   path only**: the `!third` early return at `:2370–2372` skips the gate, so on BG2
-  the feat is inert here (port `getDexterityAC`, `Actor.js:2479–2481` returns
+  the feat is inert here (port `getDexterityAC`, `Actor.js:2537–2539` returns
   before `:2334`). The feat also gates the concealment reroll in the attack roll
   (`:7528`) and the blindness opcode (`FXOpcodes.cpp:3105`).
 - **SnakeBlood / ResistPoison:** +2 / +4 to the IWD2 Fortitude save

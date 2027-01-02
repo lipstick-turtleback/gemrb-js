@@ -441,3 +441,14 @@ all 24 channels were taken and other sounds were refused (WALKSOUND-1).
 returns the handle, or null when nothing was played. The ambient comment also needs the string block
 of its text (`Actor.cpp:3945`). The booted engine did not supply that lookup, so no townsperson ever
 commented. Both are pinned on the booted engine by `r2197-area-and-actor-services.test.js`.
+
+## The sound of a hit
+
+`Actor::PlayHitSound` (`Actor.cpp:4828–4942`) picks the sound by the type of the damage: `HIT_0n` with a letter for the armor, and
+`FIRE` for flames. Port deviation (rule 25; HITSOUND-1): no game ships `FIRE`, and the games say themselves what a hit sounds like.
+
+- The Enhanced Editions have the column SOUND of `dmgtypes.2da` (IESDP, `dmgtypes.2da`). `HIT_01` to `HIT_04` go on to the letter of the
+  armor as upstream does; any other name is played as it stands; `*`, or a sound that the game lacks, is silence.
+- Icewind Dale II has the list in its program, so its profile names the files. A blow is `H_`, the weapon (`BL` blunt, `PC` piercing, `SL`
+  slashing, `ML` missile), what it meets, and the number of a recording, never the same twice in a row. It meets the armor by its picture
+  (cloth, leather, chain, plate), else a skeleton (`BN`), else a small, medium or large body (`MS`, `MM`, `ML`) by the size of the circle.

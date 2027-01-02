@@ -351,6 +351,7 @@ import {
 	Actor,
 	applyAvatarTables,
 	applyDamageTable,
+	applyHitSounds,
 	applyMaximumValues,
 	babClassMap,
 	CFGCache,
@@ -3404,7 +3405,7 @@ export async function bootEngine({
 		hasFeature: hf,
 		// core->config.UseAsLibrary (InterfaceConfig.js:177) is a bool every reader tests
 		// as a value: Inventory's SanitizeCharges early return (Interface.cpp:3264),
-		// readItem's IWD gold roll (:3248), Actor's party regrouping (Actor.js:11342),
+		// readItem's IWD gold roll (:3248), Actor's party regrouping (Actor.js:11405),
 		// Scriptable's "None" script slot (r2060, one-law sweep).
 		useAsLibrary: Boolean(config.UseAsLibrary),
 		// Actor.cpp:284 — projectileImmunity.resize(GetHighestProjectileNumber())
@@ -4168,6 +4169,11 @@ export async function bootEngine({
 	// damage.2da MAIN/SPARKS/GRADIENT/BLEND → the damage animation statics (Actor.cpp:1788–1806), and the
 	// table of the Enhanced Edition (DMGTYPES-1)
 	applyDamageTable(gameData.loadTable("damage"), gameData.loadTable("dmgtypes", true));
+	applyHitSounds(
+		gameData.loadTable("dmgtypes", true),
+		gameProfile({ gameType }).hitSounds,
+		(sound) => MUSIC_SOUND_EXTS.some((ext) => gameData.exists(sound, extToType(ext), true)),
+	);
 	// InitActorTables clamp mutation (Actor.cpp:1775–1784): ability max from the
 	// MaximumAbility config, AC cap 20 (ReverseToHit) / 199 (iwd2)
 	applyMaximumValues({
@@ -5415,6 +5421,7 @@ export async function bootEngine({
 			log: (level, msg, owner = "GameScript") =>
 				logTo(logger, parseLogLevel(level, LOG_LEVEL.MESSAGE), owner, msg),
 			runtimeOptions: {
+				gameType, // for the corrections of this game
 				tokenDictionary, // core->GetTokenDictionary(): one map for scripts, dialog and engine
 				getMilliseconds,
 				timeStruct,

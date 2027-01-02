@@ -498,16 +498,11 @@ prototypes reference `boolean`, `spell`, `slots`, `scroll`, `scrlev`,
 `time`, `weather`, `gtimes`, `soundoff`, …; `boolean.ids` exists
 (`0 FALSE 1 TRUE`).
 
-**The EQUIP family is inert without inventories.** `EquipMostDamagingMelee`
-(ids 149) and `EquipRanged` (174) wrap `Inventory::EquipBestWeapon`
-(`Actions.cpp:6746–6762` → `Inventory.cpp:1798–1837`). Our placed CREs carry
-no item-slot inventory: the melee scan (`:1814–1831`) finds nothing,
-bestSlot stays `SLOT_FIST` (`:1800`), and `EquipItem(SLOT_FIST)` (`:1836`)
-changes nothing for an unarmed actor; the ranged arm bails at
-`CanEquipRanged` (`:1766–1793`) before any equip. Handlers therefore return
-`"done"` with a DEBUG trace — a documented deviation pending NPC inventories
-
-- `Item::GetDamagePotential`.
+**The EQUIP family.** `EquipMostDamagingMelee` (ids 149) and `EquipRanged` (174) wrap `Inventory::EquipBestWeapon`
+(`Actions.cpp:6746–6762` → `Inventory.cpp:1798–1837`). `EquipWeapon` takes the strongest weapon of both kinds
+(`Actions.cpp:6765–6772`). **Port deviation (EQUIPWEAPON-1):** in Icewind Dale II (ids 299) it does nothing for a creature that
+holds a weapon. Bare hands take a ranged weapon, or else the best melee one. So an archer whose script begins each
+round with `EquipWeapon()` keeps the bow.
 
 **Warning naming.** Binary records only carry numeric ids, so the
 no-handler warning names the record from the linked ACTION.ids table:
@@ -713,7 +708,7 @@ under `IsLocked()`** (`:2591–2594`, dispatch + XP law in §13 round-69 /
 `RemoveTraps` (`:2472–2551`) **landed round 74** — the trapped-detected-door
 verb runs the real BCS opcode; disarm is `Highlightable.tryDisarm`
 (`core/Scriptable/Highlightable.js:367`, reached from the door verb at
-`ActionLinks.js:8171`; a fail springs
+`ActionLinks.js:8180`; a fail springs
 the trap), ST_PROXIMITY unported (`mechanics/world/doors.md` §12). Correction (also
 `decisions.md` 2026-11-10): the round-70
 docs called an auto-close `Door::Trigger` timer backlog — **`Door` has no
@@ -1093,8 +1088,8 @@ A browser session (AR0602 new game + early combat) logged ten
 exposed three more the browser cutscene had not reached (`MultiPlayerSync`
 183, `ForceSpellPoint` 114, `ScreenShake` 254 — all fired by the CSJON#1096
 opening cutscene). Every id from that census has a handler in the port's action table
-(`multiplayersync` at `ActionLinks.js:7996`, `forcespellpoint` at `ActionLinks.js:5419`,
-and `screenshake` at `ActionLinks.js:2037` for the three the browser had not reached). The AR0602
+(`multiplayersync` at `ActionLinks.js:8005`, `forcespellpoint` at `ActionLinks.js:5428`,
+and `screenshake` at `ActionLinks.js:2038` for the three the browser had not reached). The AR0602
 boot test reaches Imoen's `IMOEN10` dialog (`boot-scripts.test.js:440`) but filters only
 `ResourceManager` warnings (`:865`), so nothing polices missing action handlers on that route
 today. The laws, in citation order:

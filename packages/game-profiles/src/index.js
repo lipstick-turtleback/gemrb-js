@@ -64,6 +64,7 @@ import { pstee } from "./pstee.js";
  * @property {Readonly<Record<string, number>>} [surgeTexts] BG2:EE's number of each wild surge message → the game's own
  * @property {readonly string[]} [creatures] rows of avatars.2da for creatures that only this game has (IWDCREATURE-1)
  * @property {ReadonlyArray<readonly number[]>} [creatureStances] animation, pose without art, the pose drawn instead
+ * @property {HitSounds} [hitSounds] what a hit sounds like in a game without dmgtypes.2da (HITSOUND-1)
  * @property {Readonly<Record<number, StrikeLimit>>} [strikeLimits] number of a projectile → whom its area strikes at most (STRIKELIMIT-1)
  * @property {readonly number[]} [defaultActions] the first three buttons of the action bar, where a hero's own follow (SAVEBAR-1)
  * @property {Record<string,number[]>} [modalMessages] beginning and end of each modal action
@@ -102,6 +103,15 @@ import { pstee } from "./pstee.js";
  * @property {number} [most] nobody with more levels or hit points than this
  * @property {readonly number[]} [general] only creatures of these kinds, of GENERAL.IDS
  * @property {readonly number[]} [not] none of these kinds
+ */
+
+/**
+ * @typedef {object} HitSounds
+ * @property {Record<string, string>} sounds word of a type of damage → its sound, `*` for none
+ * @property {Record<number, {name: string, takes: Record<string, number>}>} weapons type of damage → what H_ names it, and its recordings
+ * @property {Record<string, string>} armors first letter of the picture of an armor → what H_ names it
+ * @property {readonly string[]} bodies what H_ names a body without armor, by the size of its circle from 1
+ * @property {readonly number[]} bones animations that rattle
  */
 
 /** @typedef {[id: number, x: number|null, y: number|null, w?: number|null, h?: number|null]} Place null keeps the file's */

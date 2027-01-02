@@ -713,6 +713,64 @@ export function applyDamageTable(tm, types = null) {
 	}
 }
 
+/** The types of damage by the name dmgtypes.2da has for them. */
+const DAMAGE_WORDS = {
+	FIRE: DAMAGE.DAMAGE_FIRE,
+	PIERCING: DAMAGE.DAMAGE_PIERCING,
+	SLASHING: DAMAGE.DAMAGE_SLASHING,
+	CRUSHING: DAMAGE.DAMAGE_CRUSHING,
+	MISSILE: DAMAGE.DAMAGE_MISSILE,
+	ELECTRICITY: DAMAGE.DAMAGE_ELECTRICITY,
+	COLD: DAMAGE.DAMAGE_COLD,
+	MAGIC: DAMAGE.DAMAGE_MAGIC,
+	ACID: DAMAGE.DAMAGE_ACID,
+	POISON: DAMAGE.DAMAGE_POISON,
+	MAGICFIRE: DAMAGE.DAMAGE_MAGICFIRE,
+	MAGICCOLD: DAMAGE.DAMAGE_MAGICCOLD,
+	STUNNING: DAMAGE.DAMAGE_STUNNING,
+};
+/** The sounds of blows that upstream builds from the armor: HIT_01A … HIT_04D. */
+const BLOW_SOUND = /^HIT_0[1-4]$/i;
+/** type of damage → its sound, "" for none; @type {Map<number, string>} */
+const hitSounds = new Map();
+/** @type {import("@gemrb-js/game-profiles").HitSounds|null} */
+let blowSounds = null;
+
+/**
+ * Port deviation (rule 25; HITSOUND-1): what a hit sounds like, from the SOUND column of the game's dmgtypes.2da, or from
+ * the profile of a game without it. Upstream has a list of its own, where flames play "FIRE", which no game ships. What
+ * the game names and does not have (`exists`) is silence, as it was in the original.
+ */
+export function applyHitSounds(types, shipped = null, exists = () => true) {
+	hitSounds.clear();
+	blowSounds = shipped;
+	for (const [word, type] of Object.entries(DAMAGE_WORDS)) {
+		const sound = shipped ? shipped.sounds[word] : types?.queryField(word, "SOUND");
+		if (sound === undefined || BLOW_SOUND.test(sound)) continue;
+		hitSounds.set(type, isStar(sound) || !exists(sound) ? "" : sound);
+	}
+}
+
+/** The name of a blow in IWD2: what it was dealt with, what it met, and one of several takes, never the same twice. */
+function blowSound(actor, damagetype) {
+	const weapon = blowSounds.weapons[damagetype];
+	if (!weapon) return "";
+	const inventory = actor.inventory;
+	const worn = inventory?.getSlotItem?.(Inventory.getArmorSlot());
+	const item = worn && actor.services.gameData?.getItem?.(worn.ItemResRef, true);
+	const code = item?.AnimationType ?? "";
+	if (item) actor.services.gameData.freeItem?.(item, worn.ItemResRef, false);
+	const size = actor.circleSize ?? 1;
+	let met = code[1] === "A" ? blowSounds.armors[code[0]] : undefined;
+	if (!met && blowSounds.bones.includes(actor.BaseStats[IE.IE_ANIMATION_ID])) met = "BN";
+	met ??= blowSounds.bodies[Math.min(Math.max(size, 1), blowSounds.bodies.length) - 1];
+	const takes = weapon.takes[met];
+	let take = RAND(1, takes);
+	if (actor.lastBlow === `${weapon.name}${met}${take}`) take = (take % takes) + 1;
+	actor.lastBlow = `${weapon.name}${met}${take}`;
+	return `H_${weapon.name}_${met}${take}`;
+}
+
 // armor_types / dmg_types (Actor.cpp:4823–4824): IWD2 hit-sound name fragments.
 const armorTypes = ["BN", "CH", "CL", "LR", "ML", "MM", "MS", "PT"];
 const dmgTypes = ["PC", "SL", "BL", "ML", "RK"];
@@ -9104,6 +9162,11 @@ export class Actor extends Movable {
 
 	/** PlayHitSound (Actor.cpp:4828–4941) — verified, unit-tested (r1579-actor-hitswing-sounds.test.js). */
 	playHitSound(resdata, damagetype, suffix) {
+		const own = hitSounds.get(damagetype) ?? (blowSounds ? blowSound(this, damagetype) : undefined);
+		if (own !== undefined) {
+			if (own) this.services.playSound?.(own, this.Pos, AudioPreset.SPATIAL, SFXChannel.HITS);
+			return;
+		}
 		let type;
 		let levels = true;
 		// SOUND column in ee dmgtypes.2da

@@ -22,9 +22,9 @@ see-invisible, and that opcode's whole body is `STAT_SET(IE_SEEINVISIBLE,
 fx->Parameter2)` returning `FX_APPLIED` (`FXOpcodes.cpp:5744–5749`, registered as
 `InvisibleDetection` at `:571`; ported as `fxSeeInvisible`, `handlers.js:3376–3379`,
 registered `:6199`). It grants a _checking_ bonus only: `IsInvisibleTo` asks the
-checker for `IE_SEEINVISIBLE` (`Actor.cpp:11577`, port `Actor.js:8373`), never for
+checker for `IE_SEEINVISIBLE` (`Actor.cpp:11577`, port `Actor.js:8431`), never for
 `IE_DETECTILLUSIONS` — which occurs exactly once in `Actor.cpp`, the skill-column
-refresh at `:3149` (port `Actor.js:9526`). The stat's only behavioural reader is the
+refresh at `:3149` (port `Actor.js:9589`). The stat's only behavioural reader is the
 `FindTraps` illusion sweep: `diSkill = target->GetStat(IE_DETECTILLUSIONS)`
 (`FXOpcodes.cpp:4884–4885`, only under `Parameter2 == 1` and without
 `GFFlags::RULES_3ED`) feeds the neighbour loop where

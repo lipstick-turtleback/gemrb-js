@@ -242,4 +242,5 @@ so the numbers move with the code; the closure is the contract, not the count.
 The logging boundary copies plain diagnostic fields and summarizes live objects before forwarding or retaining an event. It limits traversal depth, field count and text size, marks cycles, and skips accessors. Use explicit actor IDs, names and resource references for searchable diagnostics. The per-logger once-key cache evicts old keys when full. When testing engine graphs, compare identities in a scalar expression so Node's assertion formatter does not inspect the whole graph on failure.
 
 An order to somebody who is not there is told once for each script, and again only at the debug level. It is a note when a creature of that
-name was in the area and is gone or dead (`AreaMap.hadActor`), and a warning or error when nobody ever had the name (QUIETLOG-1).
+name was in the area and is gone or dead (`AreaMap.hadActor`), and a warning or error when nobody ever had the name (QUIETLOG-1). The cut scenes follow the same rule (QUIETLOG-6). Areas of
+V9.1 (Icewind Dale II) hold a set of creatures for each strength of the party, and their scripts name all of them, so nobody is missed there.

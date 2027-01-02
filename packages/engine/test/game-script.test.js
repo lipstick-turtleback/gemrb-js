@@ -743,6 +743,13 @@ test("missing cutscene runners include selector filters in diagnostics", () => {
 	action.objects[1].objectName = "Everard";
 	script.evaluateAllBlocks();
 	assert.equal(logs[1][0], "error", "somebody with a name is missed");
+	sender.area = { hadActor: (name) => name === "Everard" };
+	script.evaluateAllBlocks();
+	assert.equal(
+		logs[2][0],
+		"message",
+		"QUIETLOG-6: who was here, or is here for a stronger party, is not missed",
+	);
 	// GemRB logs the bare failure and dumps the object only in CUTSCENE debug mode
 	// (GameScript.cpp:1978–1981); the engine adds cutscene/sender context.
 	assert.match(logs[0][1], /Failed to find CutSceneID target in cutscene "newgame"/);

@@ -1351,6 +1351,8 @@ export class AreaMap extends Scriptable {
 
 	/** Port addition (QUIETLOG-1): was somebody of this scripting name here, and is gone or lies dead? */
 	hadActor(name) {
+		// the areas of V9.1 have a set of creatures for each strength of the party, and their scripts name them all
+		if (this.AreaDifficulty) return true;
 		for (const gone of this.goneNames) if (scriptNameEquals(gone, name)) return true;
 		return this.actors.some((actor) => scriptNameEquals(actor.getScriptName?.(), name));
 	}

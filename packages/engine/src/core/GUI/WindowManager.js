@@ -702,6 +702,11 @@ export class WindowManager {
 					}
 				}
 				this.tooltip.reset = false;
+			} else if (currentText.length) {
+				// Port deviation (rule 25; TIPLIVE-1): upstream keeps the first text until the mouse moves, so a dead orc
+				// was still "Uninjured". Who walks away or dies takes the hint along; no sound plays for it.
+				const now = this.hoverWin.tooltipText();
+				if (now !== currentText) tt.setText(now);
 			}
 			if (tt.getText().length === 0) {
 				// nothing to draw

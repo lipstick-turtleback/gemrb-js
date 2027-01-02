@@ -374,3 +374,13 @@ in all games. The values are facts of the original, read in `_refs_/iwd2r`; no c
 
 **No cut scene waits for ever (SCENEWEDGE-1).** In a cut scene an actor walks past a creature that stands still and cannot be pushed, as
 upstream lets it pass walls. Outside of scenes nothing changes.
+
+**Wild shapes of feats survive a save (SHAPEBOOK-1).** They are learned in the book of shapes, where the original keeps them.
+
+**A hint tells what is true now (TIPLIVE-1).** The text on screen follows the creature or control under a resting pointer.
+
+**Each game says how a hit sounds (HITSOUND-1).** The Enhanced Editions have it in the SOUND column of `dmgtypes.2da`. Icewind Dale II has it in
+its program, so the profile holds the names of its files, and a blow sounds by what it meets: cloth, leather, chain, plate, bone, or a body by its size.
+
+**Archers keep their bows (EQUIPWEAPON-1).** `EquipWeapon()` of Icewind Dale II gives a weapon only to bare hands, a ranged one first. Upstream
+takes the strongest one each time. This is a fact of the original, read in `_refs_/iwd2r`; the other games keep upstream's rule.

@@ -30,7 +30,7 @@ test("CRE inventory separates invalid indices from missing loot, cycles and no-d
 	const actor = importCreature(cre, { gameData, log: (_level, text) => errors.push(text) });
 	for (let slot = 1; slot <= 5; slot++) assert.equal(actor.inventory.getSlotItem(slot), null);
 	assert.deepEqual(errors, [
-		"Nonexistent random item (bad table entry) detected: RNDMAG03",
+		"Item RNDMAG03 is not in the game: left out",
 		"Loop detected while generating random item: RNDLOOP",
 		"CREImporter: Invalid item index (9) in testcre!",
 	]);

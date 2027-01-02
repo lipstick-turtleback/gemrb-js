@@ -385,7 +385,7 @@ export function importArea(record, deps = {}) {
 	// constructor instead of a mount call here, because they arrive on the loaded record:
 	// spawnpoints (Map.js:390), the explored bitmap (Map.js:409–416) and the ambients
 	// (`services.ambients`, set at :262 above); wallgroups come from the WED through
-	// Map.setWallGeometry (Map.js:2025). Tiles stay where upstream mounts them (:1607, after the
+	// Map.setWallGeometry (Map.js:2027). Tiles stay where upstream mounts them (:1607, after the
 	// traps), not first: the order is the law even where the lists are disjoint.
 	// AREImporter.cpp:1490–1496 — an IWD2 area with an empty Script field gets its own resource
 	// name as the script name ("this works only in the iwd branch of the games"), unless the area

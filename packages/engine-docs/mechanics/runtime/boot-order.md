@@ -135,7 +135,7 @@ open by design and one is gated:
 | D3  | `?save=` loaded the GAM from host code before any frame ran                                                    | **fixed r2287** — the recipe names a slot, the engine queues it and `HandleFlags` reads it in `QF_LOADGAME` (`pumpLoadGame`, `boot.js:8843`)   |
 | D4  | Two loops: `runMenus`'s pre-game loop, then the host's game frame loop; area load happens between them         | **open** — `packages/host/src/menus.js:63,69` then `packages/host/src/frame-loop.js`                                                           |
 | D5  | Headless tests and soak probes must call `clearNextScript()` or the first `updateGameLoop` runs `Start.OnLoad` | **open by design** — `boot.js:8654` (`clearNextScript`, "hosts use armDevStart")                                                               |
-| D6  | A game type whose `Start` is not ported falls back to bg2's `Start`, which refuses → the pre-game loop waits   | **open, gated** — `hasStartFlow()` (`ScriptModules.js`, exposed to the host at `boot.js:8666`) lets the host refuse by name instead of waiting |
+| D6  | A game type whose `Start` is not ported falls back to bg2's `Start`, which refuses → the pre-game loop waits   | **open, gated** — `hasStartFlow()` (`ScriptModules.js`, exposed to the host at `boot.js:8744`) lets the host refuse by name instead of waiting |
 
 A load into a running game replaces it, as `LoadGame` does in GemRB, all or none (`Interface.cpp:2512–2625`). The engine's
 `loadSavedGame` (`boot.js:8770`) keeps the one `Game` object and empties it only after every file of the save has been read (RELOAD-1).

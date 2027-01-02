@@ -88,6 +88,12 @@ test("r1972 MakeSpellCount only tops the innate up, never down (IDLUCommon.py:16
 	assert.equal(svc.pc.learned[0].types, 1 << 8, "the innate book (IE_IWD2_SPELL_INNATE)");
 });
 
+test("SHAPEBOOK-1: the shapes of feats go to the book of shapes, which a saved game keeps", () => {
+	const svc = spySvc({});
+	makeSpellCount(svc, 1, "SPIN245", 1);
+	assert.equal(svc.pc.learned[0].types, 1 << 10, "the shape book (IE_IWD2_SPELL_SHAPE)");
+});
+
 test("r1972 SetSpell grants the payload for a feat and removes it otherwise (IDLUCommon.py:154–158)", () => {
 	const has = spySvc({ feats: [Feat.PowerAttack] });
 	setSpell(has, 1, "SPIN275", Feat.PowerAttack);

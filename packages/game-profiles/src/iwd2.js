@@ -17,7 +17,30 @@ export const iwd2 = Object.freeze({
 		"QUITBOX-1",
 		"SLEEPWAKE-1",
 		"CASTTEXT-1",
+		"EQUIPWEAPON-1",
 	]),
+	// HITSOUND-1: the sounds of the game's files. A blow meets the armor, by the first letter of its picture, or else the body,
+	// by the size of its circle; `takes` counts the recordings of each.
+	hitSounds: {
+		sounds: {
+			...{ FIRE: "MISC_01C", COLD: "EFF_M46", ELECTRICITY: "MISC_02C", ACID: "EFF_M47" },
+			...{ MAGIC: "HIT_07", STUNNING: "HIT_03A", POISON: "*" },
+		},
+		weapons: {
+			0: { name: "BL", takes: { BN: 3, CH: 4, CL: 3, LR: 3, ML: 4, MM: 3, MS: 3, PT: 3 } },
+			16: { name: "PC", takes: { BN: 3, CH: 4, CL: 4, LR: 3, ML: 4, MM: 4, MS: 5, PT: 5 } },
+			256: { name: "SL", takes: { BN: 3, CH: 3, CL: 3, LR: 3, ML: 3, MM: 3, MS: 4, PT: 4 } },
+			...Object.fromEntries(
+				[128, 512, 1024].map((missile) => [
+					missile,
+					{ name: "ML", takes: { BN: 4, CH: 5, CL: 4, LR: 4, ML: 5, MM: 4, MS: 4, PT: 5 } },
+				]),
+			),
+		},
+		armors: { 1: "CL", 2: "LR", 3: "CH", 4: "PT" },
+		bodies: ["MS", "MM", "MM", "ML"],
+		bones: [0x6403, 0xe62c, 0xf019],
+	},
 	// STRIKELIMIT-1: what the spells say about the number of creatures, by the number of the projectile.
 	strikeLimits: {
 		41: { levels: [2, 4], most: 4 }, // Sleep

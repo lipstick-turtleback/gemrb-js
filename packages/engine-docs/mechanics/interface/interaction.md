@@ -329,8 +329,9 @@ a real BG2:EE boot with `Tooltips` 50 therefore waits **1250 ms**. And the const
 gate the first hint: the text is sticky, because `DrawTooltip` re-arms `TooltipTime` only while a press
 is held and the hint only changes when `TooltipTime` does — measured `t=1380` painting `T1` while `T2`
 was already hovered, a press at `t=1390` refreshing to `T2`, nothing-hovered keeping it at `t=1400`,
-and a press at `t=1410` clearing it. Upstream behaves the same, so the stickiness is the law, not a
-bug (and it is what makes an F1–F16 `Button::TooltipText` readable at all).
+and a press at `t=1410` clearing it. Upstream behaves the same. Port deviation (rule 25; TIPLIVE-1): a hint that is
+on screen takes the new text of what the pointer rests on, without a sound, so the health of a creature is the one of now and the
+hint goes when the creature dies or walks away.
 
 The size the clamp consumes is measured, not guessed: `Tooltip::SetText` (`Tooltip.cpp:89–100`)
 hands the font `metrics.size = background->MaxTextSize()` — `(background.w − 2·margin,

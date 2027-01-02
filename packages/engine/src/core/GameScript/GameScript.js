@@ -814,7 +814,9 @@ export class GameScript {
 				const obj = firstAction.objects[1];
 				// "Player5" is nobody in a smaller party; a name says that somebody is missed (QUIETLOG-1).
 				this.runtime.log(
-					obj?.objectName ? "error" : "message",
+					obj?.objectName && !sender.getCurrentArea?.()?.hadActor?.(obj.objectName)
+						? "error"
+						: "message",
 					`Failed to find CutSceneID target in cutscene "${this.name}" (sender "${sender.getScriptName?.()}"): ${obj ? dumpObject(obj, false).trim() : "no object"}`,
 				);
 				if (inDebugMode(DebugMode.CUTSCENE) && obj) dumpObject(obj);
