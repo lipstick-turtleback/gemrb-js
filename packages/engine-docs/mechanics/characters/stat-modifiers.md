@@ -219,7 +219,7 @@ _is_ `BaseStats[IE_TOHIT /*7*/]`, which `SetBase` writes
 `RefreshTotal` (`:262–274`), the six bonus setters (`:294–314`),
 `HandleFxBonus` (`:369–378`) — and the CRE importer seeds it with the
 record's signed THAC0 byte (`ToHit.SetBase(parsed.thac0)`,
-`CREImporter.js:668`). `Actor.getToHit` (`Actor.js:2569–2648`) ends with the
+`CREImporter.js:670`). `Actor.getToHit` (`Actor.js:2569–2648`) ends with the
 generic fold, negated under `ReverseToHit` exactly as `Actor::GetToHit`
 (`Actor.cpp:7110`, fold at `Actor.cpp:7178–7180`). Neither the oracle nor the port has
 a `HandleGenericBonus`: the generic line goes through the ordinary
@@ -401,7 +401,7 @@ sees real creature numbers. **The whole saves+resists+luck block is read
 the `| 0` read law, deviation 1), where a `SetBase` runtime write would
 pass through `ClampStat` (`Actor.cpp:2566`; its signed bypass `:2520`
 keeps negatives from being maximized either way). Seeding therefore uses
-the import-time raw write (`CREImporter.js:1077–1088`, a `signedByte` per stat, no `ClampStat`), which also mirrors
+the import-time raw write (`CREImporter.js:1079–1090`, a `signedByte` per stat, no `ClampStat`), which also mirrors
 upstream's `Modified` sync (normally done by the first `resetStats` pass,
 `Actor.cpp:2900+` — we seed both arrays so combat before the first tick
 already sees the values). Ground truth on the BG2 demo disc (AR0601):
@@ -514,7 +514,7 @@ fumble handling (`Actor.cpp:7552–7582,7617–7623`).
 
 **Where.** `performAttack`'s dice block (`Actor.js:8708–8719`); the CRE importer
 writes the flags dword into `BaseStats[IE_MC_FLAGS]` (slot 215, `ie_stats.h:514`)
-raw (`CREImporter.js:604`), mirroring `str->ReadDword(act->BaseStats[IE_MC_FLAGS])`
+raw (`CREImporter.js:606`), mirroring `str->ReadDword(act->BaseStats[IE_MC_FLAGS])`
 (`plugins/CREImporter/CREImporter.cpp:829`). The weapon header carries the
 alt triplet (`altDiceSides`/`altDiceThrown`/`altDamageBonus`, Item.h, read
 in `ITMImporter.cpp`) through the ext header (`ITMImporter.js:33,38`).

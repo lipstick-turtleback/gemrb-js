@@ -951,9 +951,7 @@ export class TextContainer extends ContentContainer {
 			if (cursorRegion && printFont) {
 				const begin = cursorRegion.beginCharIdx;
 				this.cursorPoint = new Point(cursorRegion.region.x, cursorRegion.region.y);
-				this.cursorPoint.x += printFont.stringSizeWidth(
-					ts.text.slice(begin, this.cursorPos - begin),
-				);
+				this.cursorPoint.x += printFont.stringSizeWidth(ts.text.slice(begin, this.cursorPos));
 			}
 			const sprite = this.textCursorSprite(); // :769
 			if (!sprite) {

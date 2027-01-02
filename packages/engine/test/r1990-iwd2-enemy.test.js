@@ -287,7 +287,7 @@ test("Enemy.py:50–123 — the level-up window: GUIREC:16, no Back, Done disabl
 	// :110–114 — the help text and the scroll dictionary
 	assert.equal(window.getControl(8).text, "Hated race help");
 	assert.equal(svc.varMap.get("TopIndex"), 0);
-	assert.deepEqual(window.getControl(1).varAssoc, ["TopIndex", 3]);
+	assert.deepEqual(window.getControl(1).varAssoc, ["TopIndex", 0]);
 	assert.equal(typeof window.getControl(1).actions.get(ControlAction.ValueChange), "function");
 	// :120 — modally, with the reserved grey shadow
 	assert.equal(svc.modal, 1);

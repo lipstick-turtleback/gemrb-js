@@ -15,6 +15,7 @@ import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { ButtonFlags, ButtonState } from "../../core/GUI/Button.js";
 import { ControlAction } from "../../core/GUI/Control.js";
 import { GTV, tableGetValue } from "../../plugins/GUIScript/GUIScript.js";
+import { showChoice } from "../CharGenCommon.js";
 import { getCommonTables } from "../CommonTables.js";
 import { deleteControl } from "../GUIClasses.js";
 import { getClassRowName } from "../GUICommon.js";
@@ -75,6 +76,7 @@ export function resetEnemyState() {
 export function displayRaces(svc) {
 	topIndex = svc.GetVar("TopIndex") ?? 0; // :28
 	const window = raceWindow;
+	const chosen = svc.GetVar("HatedRace") ?? 0;
 	for (let i = 0; i < 11; i++) {
 		const button = window?.getControl(i + 22) ?? null; // :30
 		const val = tableGetValue(racialEnemyTable, i + topIndex, 0); // :31 — a strref
@@ -94,6 +96,7 @@ export function displayRaces(svc) {
 			svc.Control_SetVarAssoc?.(button, "HatedRace", raceIds); // :44
 		}
 	}
+	showChoice(window, "HatedRace", chosen); // also after the list was scrolled
 }
 
 /** OnLoad (Enemy.py:47–48) — the chargen hook. */
@@ -205,7 +208,9 @@ export function openEnemyWindow(svc, chargen = 0) {
 	topIndex = 0; // :109
 	svc.SetVar("TopIndex", 0); // :110
 	const scrollBar = window.getControl(1);
-	svc.Control_SetVarAssoc?.(scrollBar, "TopIndex", raceCount); // :112
+	// Port deviation (rule 25; BARRANGE-1): :112 binds the bar at `RaceCount` without a range, so it opened the list at its
+	// end and scrolled on over empty rows.
+	svc.Control_SetVarAssoc?.(scrollBar, "TopIndex", 0, 0, raceCount);
 	scrollBar?.setAction?.(ControlAction.ValueChange, () => displayRaces(svc)); // :113
 
 	if (!chargen)

@@ -170,11 +170,11 @@ test("r1971 the five page buttons are labelled and wired (Options.py:29–45)", 
 		assert.equal(page.getControl(id).text, `str${ref}`, `control ${id} label`);
 		assert.equal(typeof page.getControl(id).actions.get(ControlAction.Click), "function");
 	}
-	// the keyboard page is upstream's TODO (:44–45, GUIOPT.py:528–531); the port's needs BG2:EE's
-	// picture (ASSIGNKEYS-1), so here the click says why nothing opens
+	// the keyboard page is upstream's TODO (:44–45, GUIOPT.py:528–531); the port opens the game's own (KEYPAGE-1),
+	// which these fakes have no key map for, and it says so
 	const lines = captureLogs(() => page.getControl(13).actions.get(ControlAction.Click)());
-	assert.equal(lines.at(-1).level, LogLevel.WARNING);
-	assert.match(lines.at(-1).message, /no GKEYMAP picture/);
+	assert.equal(lines.at(-1).level, LogLevel.ERROR);
+	assert.match(lines.at(-1).message, /the key map is not available/);
 });
 
 test("r1971 Return restores the STARTWIN alias before closing (Options.py:47–52)", () => {

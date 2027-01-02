@@ -657,7 +657,7 @@ test("Feats.py:192–338 — the level-up window builds on GUIREC:56 with nine r
 	assert.equal(window.getControl(0).text, "Done");
 	assert.equal(window.getControl(92).text, "Feats help", ":322–323");
 	assert.equal(window.proxy, window.getControl(104), ":332");
-	assert.deepEqual(window.getControl(104).varAssoc, ["TopIndex", 0, 0, 5 - 10], ":331");
+	assert.deepEqual(window.getControl(104).varAssoc, ["TopIndex", 0, 0, 0], ":331, LASTROW-1");
 	assert.equal(svc.modal, 1, ":337");
 	assert.equal(svc.tokens.get("number"), "4", ":281 — (3 + 1)");
 	// :253–254 — every row's value and base start at the granted count

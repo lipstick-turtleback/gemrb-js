@@ -113,15 +113,16 @@ covered twice, merge it into one page instead of adding a second.
 
 ### Characters and progression
 
-| Chapter                                                | Scope                                                                                                                                                             |
-| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [Character creation](characters/character-creation.md) | Race, class, kit, alignment, ability rolls, starting XP and level, derived stats, skills, spells, equipment, gold, and the starting area, coordinates and facing. |
-| [Progression](characters/progression.md)               | Scripted recruitment, journal entry, XP sharing, level-up, class progression, and reputation.                                                                     |
-| [Stat modifiers](characters/stat-modifiers.md)         | combat hit chain: THAC0/APR/GetDefense/LuckyRoll, typed damage, ability rows                                                                                      |
-| [Conditions](characters/conditions.md)                 | STATE_* bits, condition apply and remove                                                                                                                          |
-| [Modal states](characters/modal-states.md)             | modal actions (bard song, turn undead, stealth) and their per-tick processing                                                                                     |
-| [Feats](characters/feats.md)                           | the IE_FEATS bitfield, the BlindFight Dexterity AC bonus and the Fortitude save                                                                                   |
-| [Thieving](characters/thieving.md)                     | lockpick/bash/trap-detect/disarm/pickpocket laws                                                                                                                  |
+| Chapter                                                         | Scope                                                                                                                                                             |
+| --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Character creation](characters/character-creation.md)          | Race, class, kit, alignment, ability rolls, starting XP and level, derived stats, skills, spells, equipment, gold, and the starting area, coordinates and facing. |
+| [Making a hero in Icewind Dale II](characters/iwd2-creation.md) | The order of its pages, the spells each class learns and prepares, turning undead, colours, voices, ready parties.                                                |
+| [Progression](characters/progression.md)                        | Scripted recruitment, journal entry, XP sharing, level-up, class progression, and reputation.                                                                     |
+| [Stat modifiers](characters/stat-modifiers.md)                  | combat hit chain: THAC0/APR/GetDefense/LuckyRoll, typed damage, ability rows                                                                                      |
+| [Conditions](characters/conditions.md)                          | STATE_* bits, condition apply and remove                                                                                                                          |
+| [Modal states](characters/modal-states.md)                      | modal actions (bard song, turn undead, stealth) and their per-tick processing                                                                                     |
+| [Feats](characters/feats.md)                                    | the IE_FEATS bitfield, the BlindFight Dexterity AC bonus and the Fortitude save                                                                                   |
+| [Thieving](characters/thieving.md)                              | lockpick/bash/trap-detect/disarm/pickpocket laws                                                                                                                  |
 
 ### Combat and survival
 

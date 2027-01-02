@@ -43,6 +43,7 @@ import {
 import { addGemRBOptionsButton } from "./GUIOPTExtra.js";
 import { openKeyOptions } from "./GUIOPTKeys.js";
 import { openSaveWindow } from "./GUISAVE.js";
+import { openKeyboardPage } from "./iwd2/GUIKEYS.js";
 
 /** Dictionary variables used by the BG2 Gameplay and Autopause windows. */
 export const gameplayOptionDefaults = Object.freeze({
@@ -142,7 +143,7 @@ export function bindOptionsWindow(window, svc) {
 	// GUIOPT.py:76–86 — IWD2's in-game options add the keyboard and movies buttons. The port
 	// skipped this branch, so both stayed authored but unbound (CHU-70).
 	if (isIWD2(svc)) {
-		optButton(window, svc, 13, 33468, () => openKeyOptions(svc));
+		optButton(window, svc, 13, 33468, () => openKeyboardPage(svc));
 		optButton(window, svc, 14, 15415, () => openMovieWindow(svc));
 	}
 

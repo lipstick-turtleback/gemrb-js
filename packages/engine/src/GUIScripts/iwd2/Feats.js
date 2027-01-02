@@ -480,7 +480,7 @@ export function openFeatsWindow(svc, chargen = 0) {
 	svc.Control_SetAction?.(scrollBar, () => scrollBarPress(svc), ControlAction.ValueChange); // :324
 	topIndex = 0; // :326
 	svc.SetVar("TopIndex", 0); // :327
-	svc.Control_SetVarAssoc?.(scrollBar, "TopIndex", 0, 0, rowCount - 10); // :328
+	svc.Control_SetVarAssoc?.(scrollBar, "TopIndex", 0, 0, Math.max(0, rowCount - buttonCount)); // :328, LASTROW-1
 	window.setEventProxy?.(scrollBar); // :329
 
 	svc.Control_SetAction?.(doneButton, () => nextPress(svc)); // :331

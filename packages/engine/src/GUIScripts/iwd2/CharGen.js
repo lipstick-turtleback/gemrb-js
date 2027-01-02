@@ -20,5 +20,10 @@ export function onLoad(svc) {
 	if (startWin) startWin.setDisabled?.(true);
 	else Log(LogLevel.WARNING, "iwd2/CharGen", "OnLoad: the STARTWIN alias is not registered");
 
+	// Port deviation (rule 25; FRESHHERO-1): upstream keeps what was chosen for the hero before. The second one began with the
+	// name and the class of the first, and anyone made after a ranger hated the same enemy.
+	svc.SetToken("CHARNAME", "");
+	for (const name of ["Class", "HatedRace"]) svc.SetVar(name, 0);
+
 	updateOverview(svc, 1); // :14
 }

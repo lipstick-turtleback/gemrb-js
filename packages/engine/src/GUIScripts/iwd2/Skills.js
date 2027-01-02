@@ -332,13 +332,15 @@ export function openSkillsWindow(svc, chargen, levelArg = 0) {
 	textAreaControl = window.getControl(92); // :194
 	svc.Control_SetText?.(textAreaControl, 17248); // :194
 
+	// Port deviation (rule 25; LASTROW-1): upstream counts with 10 rows here and 10 in the feats, one too far in creation
+	// for the skills and one short at a level-up for the feats, where the last feat could not be reached.
 	// :197–203 — the scrollbar owns TopIndex and is the window's event proxy
 	const scrollBar = window.getControl(104); // :196
 	svc.Control_SetAction?.(scrollBar, () => scrollBarPress(svc), ControlAction.ValueChange); // :198
 	window.setEventProxy?.(scrollBar); // :199
 	topIndex = 0; // :201
 	svc.SetVar("TopIndex", 0); // :202
-	svc.Control_SetVarAssoc?.(scrollBar, "TopIndex", 0, 0, rowCount - 10 + 1); // :202
+	svc.Control_SetVarAssoc?.(scrollBar, "TopIndex", 0, 0, Math.max(0, rowCount - buttonCount)); // :202
 
 	svc.Control_SetAction?.(doneButton, () => nextPress(svc)); // :205
 	svc.Button_SetState?.(doneButton, ButtonState.DISABLED); // :206

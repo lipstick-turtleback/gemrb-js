@@ -126,8 +126,8 @@ test("PST-SAVE-2: a CHR V2.2 header reads IWD2's 8 + 9 quick slots (CREImporter.
 	for (let i = 0; i < 9; i++) w.resRef(i === 2 ? "SPSO101" : "");
 	for (let i = 0; i < 9; i++) w.u32(50 + i);
 	w.pad(26);
+	w.resRef("SNDSET"); // the game's own files have it before the folder (VOICECHR-1)
 	writeFixed(w, "MALE1", 32);
-	w.resRef("SNDSET");
 	const header = w.build();
 	const cre = buildIwd2Cre();
 	const bytes = new Uint8Array(0x224 + cre.length);

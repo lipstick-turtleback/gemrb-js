@@ -299,10 +299,10 @@ test("Skills.py:99–213 — the level-up window builds on GUIREC:55 with nine r
 	// :189–192 — done, default
 	assert.equal(window.getControl(0).text, "Done");
 	assert.equal(window.getControl(92).text, "Skills help", ":194–195");
-	// :197–203 — the scrollbar owns TopIndex, is the event proxy and carries the clamped range
+	// :197–203 — the scrollbar owns TopIndex, is the event proxy and there is nothing to scroll (LASTROW-1)
 	assert.equal(window.proxy, window.getControl(104));
 	assert.equal(typeof window.getControl(104).actions.get(ControlAction.ValueChange), "function");
-	assert.deepEqual(window.getControl(104).varAssoc, ["TopIndex", 0, 0, 4 - 10 + 1]);
+	assert.deepEqual(window.getControl(104).varAssoc, ["TopIndex", 0, 0, 0]);
 	assert.equal(svc.varMap.get("TopIndex"), 0);
 	// :209 — modally
 	assert.equal(svc.modal, 1);

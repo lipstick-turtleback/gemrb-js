@@ -723,7 +723,7 @@ export function createWindowFromChu(chu, windowIndex, services = {}, importer = 
 				if (rgb != null) ctrl.setColor(new Color(rgb, rgb >>> 8, rgb >>> 16, 255), which);
 			}
 			// Port deviation (rule 25; TEXTMARGIN-1): a game can add space between a text and its painted frame
-			const inset = services.getTextInset?.(chu.name, w.windowId, c.controlId);
+			const inset = services.getTextInset?.(chu.name, w.windowId, c.controlId, frame.h);
 			if (inset) ctrl.setMargins({ ...ctrl.getMargins(), ...inset });
 			linked = getLinkedControl(win, c.scrollbarId, CHU_CONTROL.SCROLLBAR);
 		} else if (c.type === CHU_CONTROL.SCROLLBAR) {

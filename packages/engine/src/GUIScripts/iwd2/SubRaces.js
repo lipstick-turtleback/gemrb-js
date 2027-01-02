@@ -19,6 +19,7 @@ import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { ButtonFlags, ButtonState } from "../../core/GUI/Button.js";
 import { ControlAction } from "../../core/GUI/Control.js";
 import { controlSetVarAssoc, tableGetValue } from "../../plugins/GUIScript/GUIScript.js";
+import { showChoice } from "../CharGenCommon.js";
 import { getCommonTables } from "../CommonTables.js";
 import { setCellText } from "../GUIClasses.js";
 import { getRaceRowName } from "../GUICommon.js";
@@ -171,6 +172,7 @@ export function onLoad(svc) {
 			tableGetValue(tables.Races, subRaceName, "ID"),
 		); // :56–57
 	}
+	showChoice(window, "Race", tableGetValue(tables.Races, pureRace, "ID")); // the one the text describes
 
 	const backButton = window.getControl(BACK_BUTTON); // :59–61
 	backButton?.setText?.(svc.GetString(STR_BACK));

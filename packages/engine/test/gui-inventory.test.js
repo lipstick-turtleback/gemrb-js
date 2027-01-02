@@ -1467,7 +1467,7 @@ test("BG2:EE temple donate pane: numeric entry, gold clamp, reputation feedback"
 				0,
 			),
 		playSound: (ref) => eng.scriptRuntime?.playSound?.(null, ref),
-		// The binding name the ported GUISTORE reads (GUIScript.js:4356, r2208).
+		// The binding name the ported GUISTORE reads (GUIScript.js:4360, r2208).
 		GetRumour: (percent, ref) => eng.getRumour?.(percent, ref) ?? -1,
 	};
 
@@ -1635,7 +1635,7 @@ test("BG2:EE tavern store opens the rumour pane first and GulpDrink intoxicates"
 				0,
 			),
 		playSound: (ref) => eng.scriptRuntime?.playSound?.(null, ref),
-		// The binding name GUISTORE reads (GUIScript.js:4356, r2208).
+		// The binding name GUISTORE reads (GUIScript.js:4360, r2208).
 		GetRumour: (percent, ref) => {
 			rumourRequests.push([percent, ref]);
 			return session.store.getDrink(1).DrinkName;
@@ -1801,11 +1801,11 @@ test("BG2:EE inn store opens the rent pane first and RentConfirm rests the party
 				0,
 			),
 		playSound: (ref) => eng.scriptRuntime?.playSound?.(null, ref),
-		// The binding name the ported GUISTORE reads (GUIScript.js:4356, r2208).
+		// The binding name the ported GUISTORE reads (GUIScript.js:4360, r2208).
 		GetRumour: (percent, ref) => eng.getRumour?.(percent, ref) ?? -1,
 		// The inn pin stubs RestParty (GUIScript.cpp:11617–11655) so no area check
 		// or day advance runs; the RentConfirm law around it stays engine-owned. The name is the
-		// binding's own (GUIScript.js:4391, r2208).
+		// binding's own (GUIScript.js:4395, r2208).
 		RestParty: (...args) => {
 			restCalls.push(args);
 			return { Error: false, ErrorMsg: -1, Cutscene: false };

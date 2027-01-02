@@ -85,7 +85,7 @@ export function onLoad(svc) {
 	nameField?.setAction?.(ControlAction.ValueChange, () => editChange()); // :33 OnChange
 
 	nameWindow.focus?.(); // :34
-	nameField?.focus?.(); // :35 — the field takes the keyboard
+	nameField?.setFocus?.(); // :35 — the field takes the keyboard
 	return nameWindow;
 }
 

@@ -123,6 +123,7 @@ function fakeSvc({ topics = null, descriptions = {}, window = helpWindow(), stri
 		Control_SetColor: (ctrl, color) => ctrl?.colors.push(color),
 		Control_SetVarAssoc: (ctrl, name, value) => {
 			if (ctrl) ctrl.assoc = [name, value];
+			vars.set(name, value); // as BindDictVariable does (Control.cpp:179–200)
 		},
 		Control_SetAction: (ctrl, fn) => ctrl?.setAction("press", fn),
 		Button_SetState: (ctrl, state) => {
@@ -237,7 +238,8 @@ test("GUIREC.py:1108–1114 — a negative START_ROW counts the scroll position 
 	// startrow -15 → topIndex = 15 - 10 = 5
 	const bar = window.getControl(4);
 	assert.equal(bar.bound.name, "TopIndex", ":1117");
-	assert.equal(bar.bound.value, 5, ":1110 -startrow - 10");
+	assert.equal(bar.bound.value, 0, "the list starts at its top (HELPFIRST-1)");
+	assert.deepEqual(bar.bound.range, [0, 5], ":1110 -startrow - 10");
 	assert.equal(typeof bar.actions.get(5), "function", ":1118 OnChange → RefreshHelpWindow");
 	assert.equal(window.proxy, bar, ":1119 the scrollbar is the event proxy");
 });
@@ -255,8 +257,8 @@ test("GUIREC.py:1111–1114 — a positive START_ROW shows the table's tail, cla
 		window,
 	});
 	openHelpWindow(svc);
-	// 20 rows - 10 - 2 = 8
-	assert.equal(window.getControl(4).bound.value, 8);
+	// 20 rows - 11 - 2 = 7
+	assert.deepEqual(window.getControl(4).bound.range, [0, 7]);
 
 	const small = helpWindow();
 	const svc2 = fakeSvc({
@@ -266,7 +268,7 @@ test("GUIREC.py:1111–1114 — a positive START_ROW shows the table's tail, cla
 	});
 	openHelpWindow(svc2);
 	// 1 - 10 - 5 is negative → 0 (:1114)
-	assert.equal(small.getControl(4).bound.value, 0);
+	assert.deepEqual(small.getControl(4).bound.range, [0, 0]);
 });
 
 test("GUIREC.py:1087–1099 — a new topic resets the selection and recolours the list", () => {

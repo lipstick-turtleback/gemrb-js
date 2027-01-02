@@ -26,17 +26,24 @@ export function titleCase(text, game) {
 	return shouted ? labelCase(text.toLowerCase()) : text;
 }
 
+const SMALL_BOX = 40;
+
 /**
  * Port deviation (owner directive, rule 25; TEXTMARGIN-1): the Enhanced Editions' window files put most
  * text areas right against the frame that is painted around them, some 1 px from it, some 20. Every page
  * looked different and many texts touched their border. The margins in the profile, measured in the art, put the
  * text of all of them 10 px from the left and 8 px from the top.
  *
+ * Every box of Icewind Dale II is 2 px from its frame, so its profile has one margin for all, `textRoom` (TEXTROOM-1). A
+ * box for one or two lines has no space to give.
+ *
  * @returns {{left: number, top: number, bottom?: number, right?: number}|null} null where the window file leaves enough space
  */
-export function textInset(game, chuName, windowId, controlId) {
+export function textInset(game, chuName, windowId, controlId, height = Infinity) {
+	const { textMargins, textRoom } = gameProfile(game);
 	const found =
-		gameProfile(game).textMargins?.[chuName.toUpperCase()]?.[`${windowId}:${controlId}`];
+		textMargins?.[chuName.toUpperCase()]?.[`${windowId}:${controlId}`] ??
+		(height >= SMALL_BOX ? textRoom : null);
 	if (!found) return null;
 	const [left, top, bottom, right] = found;
 	const inset = { left, top };

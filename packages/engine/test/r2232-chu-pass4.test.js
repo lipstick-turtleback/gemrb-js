@@ -131,10 +131,10 @@ test("CHU-37: '%+d' % (abl / 2 - 5) — Python's float truncates, and the sign i
 	assert.ok(text.includes("s805: 3 (-3)\n"), "3 → -3.5 → -3");
 });
 
-test("CHU-37: `if AlignName:` skips a match on row 0 — upstream's quirk, kept", () => {
+test("the overview names lawful good too, which upstream takes for no alignment (FIRSTALIGN-1)", () => {
 	const { svc, area } = overviewSvc({ ...BASE, [IE.IE_ALIGNMENT]: 17 });
 	updateOverview(svc, 6);
-	assert.ok(!area.text.includes("s11958"), "LAWFUL_GOOD is row 0, and 0 is false in Python");
+	assert.ok(area.text.includes("s11958: s700\n"), area.text);
 });
 
 test("CHU-36/38: the portrait goes through Button_SetPicture, and step 9's Next is PRESSED", () => {

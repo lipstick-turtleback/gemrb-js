@@ -471,3 +471,22 @@ then kills the hero it should teach. The note in IESDP and the data agree, so th
 
 **Clicks of a script (SCRIPTCLICK-1).** Upstream passes a place on the map where one on the screen is expected. The port turns one
 into the other in `GameControl`, which knows the view and its zoom.
+
+## 2027-01-02 · Making a hero in Icewind Dale II (PRIESTPREP-1, NEXTPAGE-1, FRESHHERO-1, TURNCOUNT-1)
+
+Heroes of six classes were made with a mouse, from the first page into the game. The pages existed, each with tests, and still
+nobody could make a hero: two of them were missing from the list of scripts. A test now follows every name that a script passes on,
+and another makes a cleric with real clicks.
+
+**Priests choose their prayers.** The port had an older stopgap of GemRB, one healing prayer put in for everybody. Upstream has a page
+for it today. The original has three titles and hints for the three kinds of spells, and the game's texts have them, so the port shows
+those, where upstream uses one hint for all.
+
+**Turning undead.** The class table gives three uses. Upstream adds those that Charisma grants without looking, and the order of its
+steps makes five of them. The original sets the number to three plus the modifier, whatever was there. The port does so too.
+
+**Facts from the original (`_refs_/iwd2r`).** Its license does not fit ours, so it is read for how the game behaved and no code comes
+from it.
+
+**Two margins for one cause (TEXTROOM-1).** The Enhanced Editions needed a measured margin for each text box. All boxes of Icewind
+Dale II have the same 2 px, so its profile has one number for all of them.

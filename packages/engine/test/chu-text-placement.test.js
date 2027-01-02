@@ -168,3 +168,15 @@ test("descriptions keep clear of the shop's parchment border on every side (STOR
 	assert.ok(Object.values(margins).every((side) => side >= 6));
 	assert.equal(margins.left, margins.right);
 });
+
+test("a game can give all its text boxes one margin, but not those of one line (TEXTROOM-1)", () => {
+	const iwd2 = { gameType: "iwd2" };
+	const inset = textInset(iwd2, "GUIREC", 2, 45, 200);
+	assert.ok(inset.left >= 4 && inset.top >= 4, JSON.stringify(inset));
+	assert.equal(textInset(iwd2, "GUIREC", 2, 45, 20), null);
+	assert.equal(
+		textInset({ gameType: "bg2" }, "GUIREC", 2, 45, 200),
+		null,
+		"only where a profile says so",
+	);
+});

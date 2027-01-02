@@ -21,7 +21,14 @@ import { loadCommonTables, resetCommonTables } from "../src/GUIScripts/CommonTab
 import { openSpellsWindow } from "../src/GUIScripts/LUSpellSelection.js";
 import { Actor } from "../src/index.js";
 
-const STR = { 17250: "Select spells", 17189: "Memorise spells", 11973: "Done", 10345: "Level" };
+const STR = {
+	17224: "Divine",
+	39848: "Domain",
+	17250: "Select spells",
+	17189: "Memorise spells",
+	11973: "Done",
+	10345: "Level",
+};
 
 function captureLogs(fn) {
 	const lines = [];
@@ -67,6 +74,7 @@ function installTables() {
 			),
 		],
 		["mxsplwiz", new Table("2DA V1.0\n*\n1 2 3 4 5 6 7 8 9\n1 1 1 1 1 1 1 1 1\n3 1 1 1 1 1 1 1 1")],
+		["mxsplbon", new Table("2DA V1.0\n0\n1 2 3\n12 1 0 0\n18 1 1 1")],
 		["magesch", new Table("2DA V1.0\n*\nKIT EXCLUSION\nGENERALIST 16384 0")],
 		// the wizard's learning table (GetSpellLearningTable maps MXSPLWIZ to SPLWIZKN): one
 		// first-level pick arriving with the third row, so a level-3 actor has exactly one page
@@ -117,7 +125,8 @@ function control(id, log) {
 		setTooltip() {
 			return c;
 		},
-		setBorder() {
+		setBorder(_index, color, enabled) {
+			c.border = enabled ? [color.r, color.g, color.b] : null;
 			return c;
 		},
 		setImage() {
@@ -214,7 +223,7 @@ function scene({
 			return win;
 		},
 		setNextScript: (name) => (log.nextScript = name),
-		GameGetSelectedPCSingle: () => null, // FinishLevelUp reports the miss (iwd2/GUIREC.js:647)
+		GameGetSelectedPCSingle: () => null, // FinishLevelUp reports the miss (iwd2/GUIREC.js:655)
 	};
 	const pc = new Actor({ gameData: svc.gameData });
 	pc.getStat = (stat) => (stat === IE.IE_CLASS ? classId : 0);
@@ -307,7 +316,13 @@ test("LUSpellSelection.py:377–394 — an IWD2 wizard chargen memorises after l
 	});
 	assert.ok(window, "the picker opened");
 	assert.equal(log.window, "GUICG:7");
+	assert.equal(get(2).border, null);
 	get(2).handler(); // chargen's first spell button is control 2
+	assert.deepEqual(
+		get(2).border,
+		[230, 190, 60],
+		"a picked spell has a golden frame (PICKFRAME-1)",
+	);
 	get(0).handler(); // Done → learn, then the memorisation pass opens
 	assert.equal(log.closed, false, "the memorisation pass keeps the window");
 	assert.equal(get(0x10000000).text, "Memorise spells");
@@ -336,4 +351,52 @@ test("LUSpellSelection.py:656–680 — an IWD2 chargen Cancel forgets its own b
 		[],
 		"the IWD2 book's nine levels are accepted (svc reaches RemoveKnownSpells)",
 	);
+});
+
+test("a cleric prepares prayers, and then one of the domain (PRIESTPREP-1)", () => {
+	const tables = installTables();
+	const { svc, get, log, pc } = scene({ bookType: 1, classId: 2, tables });
+	const wisdom = pc.getStat;
+	pc.getStat = (stat) => (stat === IE.IE_WIS ? 18 : wisdom(stat));
+	const names = { SPPR101: 11, SPPR103: 12, SPPR115: 13 };
+	svc.getSpell = (ref) => ({ SpellName: names[ref], SpellDesc: 1, SpellLevel: 1 });
+	const books = { 1: ["SPPR101", "SPPR103", "SPPR115"], 7: ["SPPR115"] };
+	const places = { 1: 1, 7: 1 };
+	const ready = [];
+	pc.spellbook = {
+		getKnownSpellsCount: (type, level) => (level ? 0 : books[type].length),
+		getKnownSpell: (type, _level, i) => ({ SpellResRef: books[type][i], Type: type, Level: 0 }),
+		getMemorizableSpellsCount: (type) => places[type],
+		setMemorizableSpellsCount: (more, type) => {
+			places[type] += more;
+		},
+		memorizeSpell: (spell) => {
+			const used = ready.filter(([type]) => type === spell.Type).length;
+			if (used >= places[spell.Type]) return false;
+			ready.push([spell.Type, spell.SpellResRef]);
+			return true;
+		},
+	};
+	const options = { chargen: true, recommend: true, bookType: 1 };
+	assert.ok(
+		openSpellsWindow(pc, "*", 1, 1, 0, svc, options),
+		"the page opens without a mage's table",
+	);
+	assert.equal(get(0x10000000).text, "Divine");
+	assert.equal(get(0x1000001b).text, "2", "one, and one more for a Wisdom of 18");
+	assert.equal(get(30).disabled, true, "nobody picks for a priest");
+	get(2).handler();
+	assert.equal(get(0).disabled, true);
+	get(4).handler();
+	get(0).handler();
+	assert.equal(get(0x10000000).text, "Domain");
+	assert.equal(get(0x1000001b).text, "1");
+	get(2).handler();
+	get(0).handler();
+	assert.deepEqual(ready, [
+		[1, "SPPR101"],
+		[1, "SPPR115"],
+		[7, "SPPR115"],
+	]);
+	assert.equal(log.nextScript, "CharGen7");
 });

@@ -55,6 +55,8 @@ import { addResistances, LEVELS, setupSavingThrows } from "./IDLUCommon.js";
 
 // GUIREC.py:22–35 — the module globals.
 let topic = null;
+/** The rows of a topic that the page shows. */
+const HELP_ROWS = 11;
 let helpTable = null;
 let descTable = null;
 let recordsWindow = null;
@@ -401,6 +403,10 @@ export function openHelpWindow(svc) {
 	svc.Control_SetAction?.(done, () => closeHelpWindow());
 	svc.Window_ShowModal?.(window, MODAL_SHADOW_GRAY); // :1077
 
+	// Port deviation (HELPFIRST-1): binding a button sets the variable to its number, so upstream opens on the last of the
+	// eleven, which this game leaves empty. The page opens on the first topic.
+	svc.SetVar("Topic", 0);
+	topic = null;
 	updateHelpWindow(svc); // :1077
 }
 
@@ -444,7 +450,7 @@ export function updateHelpWindow(svc) {
 		i = -startrow - 10; // :1110 — count from the end
 	} else {
 		if (descTable)
-			i = descTable.getRowCount() - 10 - startrow; // :1111
+			i = descTable.getRowCount() - HELP_ROWS - startrow; // :1111, which counts ten rows and leaves the last one empty
 		else
 			Log(
 				LogLevel.ERROR,
@@ -452,12 +458,13 @@ export function updateHelpWindow(svc) {
 				"UpdateHelpWindow: topic {} has no description table",
 				topic,
 			);
-		if (i < 0) i = 0; // :1114
 	}
+	if (i < 0) i = 0; // :1114
 
 	// :1116–1119 — the scrollbar publishes TopIndex, its OnChange redraws, and it is the proxy
 	const scrollBar = window.getControl(4);
-	scrollBar?.bindDictVariable?.("TopIndex", i);
+	// Port deviation (HELPFIRST-1): `i` is how far the list can go, not where it starts.
+	scrollBar?.bindDictVariable?.("TopIndex", 0, [0, i]);
 	scrollBar?.setAction?.(ControlAction.ValueChange, () => refreshHelpWindow(svc));
 	window.setEventProxy?.(scrollBar);
 
@@ -484,7 +491,7 @@ export function refreshHelpWindow(svc) {
 	let startrow = tableGetValue(helpTable, selectedTopic, 4); // :1131
 	if (startrow < 0) startrow = 0; // :1131
 
-	for (let i = 0; i < 11; i++) {
+	for (let i = 0; i < HELP_ROWS; i++) {
 		// :1134–1147
 		const button = window.getControl(i + 71);
 		const label = window.getControl(i + 0x10000030);
@@ -504,6 +511,7 @@ export function refreshHelpWindow(svc) {
 			svc.Button_SetState?.(button, ButtonState.DISABLED); // :1154
 		}
 	}
+	svc.SetVar("Selected", selected); // binding the rows has set it to the last of them (HELPFIRST-1)
 
 	let desc = "";
 	if (!(selected < 0 || !descTable)) desc = tableGetValue(descTable, selected + startrow, desccol); // :1156–1159
@@ -1897,6 +1905,7 @@ export function initRecordsWindow(svc, window) {
 	}
 
 	svc.SetVar("SelectWindow", 1); // :102
+	window.redrawControls?.("SelectWindow"); // port addition (TABLIT-1): the button of the page that opens is lit
 
 	// :104–106 — level up
 	const levelUp = window.getControl(37);

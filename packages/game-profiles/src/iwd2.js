@@ -1,8 +1,27 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Port addition: IWD2's shipped window resources (mechanics/runtime/per-game-corrections.md).
+import { label } from "./ee.js";
+
+const ALL_COLORS = "The game always uses all colors.";
+const NO_CARD = "The game draws this itself, on every video card.";
+
 /** @type {import("./index.js").GameProfile} */
 export const iwd2 = Object.freeze({
-	corrections: new Set(),
+	corrections: new Set(["ITEMART-1", "DESCTEXT-1", "WHOLELINES-1", "SCROLLTEXT-1"]),
+	textRoom: [6, 4, 2, 4],
+	textMargins: { GUIJRNL: { "2:5": [6, 0] } }, // the name of the chapter, in one line over its entries
+	// DEADOPT-1: switches for the video cards of 2002.
+	unusedVideo: [
+		[5, label(3), 37, 17205, ALL_COLORS],
+		[5, label(23), 37, 17205, ALL_COLORS],
+		[6, label(24), 37, 17205, ALL_COLORS],
+		[7, label(25), 37, 17205, ALL_COLORS],
+		[40, label(42), 44, 15135, NO_CARD],
+		[41, label(44), 46, 18006, NO_CARD],
+		[42, label(46), 48, 18007, NO_CARD],
+		[56, label(52), 52, 15141, NO_CARD],
+		[57, label(54), 54, 18004, "Animations always play."],
+	],
 	// OUTLINELETTERS-1: every font of this game is a picture font.
 	smoothLetters: true,
 	// IWDSCRIPTTITLE-1: GBTNSTD contains button pictures. GUIREC 17 and 19 use NORMAL at this height.

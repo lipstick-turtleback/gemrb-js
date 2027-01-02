@@ -26,14 +26,7 @@ import { actorOf, GTV, tableGetValue } from "../../plugins/GUIScript/GUIScript.j
 import { getCommonTables } from "../CommonTables.js";
 import { getAbilityBonus, getClassRowName } from "../GUICommon.js";
 import { RES } from "../ieRestype.js";
-import {
-	getSpellLearningTable,
-	hasSorcererBook,
-	hasSpell,
-	learnPriestSpells,
-	learnSpellCopies,
-	setupSpellLevels,
-} from "../Spellbook.js";
+import { learnPriestSpells, learnSpellCopies, setupSpellLevels } from "../Spellbook.js";
 
 /** MAX_FEATS (IDLUCommon.py:207, 225) — the feat-spell scan bound: 3 × 32 bitfield words. */
 const MAX_FEATS = 96;
@@ -119,6 +112,10 @@ export function learnExtraFeats(svc, myChar) {
 		let count = getAbilityBonus(svc, myChar, IE.IE_CHR) + 3;
 		if (count < 1) count = 1; // :255
 		count += svc.GetPlayerStat?.(myChar, IE.IE_FEAT_EXTRA_TURNING) ?? 0;
+		// Port deviation (rule 25; TURNCOUNT-1): the class table of a cleric hands out three uses whatever the Charisma, and
+		// upstream only ever adds, so a clumsy talker had five of them instead of two.
+		if ((svc.CountSpells?.(myChar, "SPIN970", -1, 1) ?? 0) > count)
+			svc.RemoveSpell?.(myChar, "SPIN970");
 		makeSpellCount(svc, myChar, "SPIN970", count);
 	} else {
 		svc.RemoveSpell?.(myChar, "SPIN970");
@@ -304,12 +301,8 @@ export function getRace(svc, pc, tables) {
  */
 export function learnAnySpells(svc, pc, baseClassName, chargen = 1) {
 	const tables = getCommonTables();
-	const mageTableRaw = tableGetValue(tables?.ClassSkills, baseClassName, "MAGESPELL", GTV.STR); // :89
+	const mageTable = tableGetValue(tables?.ClassSkills, baseClassName, "MAGESPELL", GTV.STR); // :89
 	const clericTable = tableGetValue(tables?.ClassSkills, baseClassName, "CLERICSPELL", GTV.STR); // :90
-	// :92–92 — sorcerer books learn from their own table, so they do not get too many spells
-	const mageTable = hasSorcererBook(pc, baseClassName, tables)
-		? getSpellLearningTable(mageTableRaw)
-		: mageTableRaw;
 
 	let level = 1; // :93
 	if (!chargen) {
@@ -337,10 +330,6 @@ export function learnAnySpells(svc, pc, baseClassName, chargen = 1) {
 				break;
 			}
 		}
-
-		// :119–119 — the healing-spell hack, until there is a memorisation phase of its own
-		const idx = hasSpell(pc, booktype, 0, "sppr103");
-		if (idx !== -1) svc.MemorizeSpell(pc, booktype, 0, idx, 1);
 
 		// :119–125 — druid shapes
 		if (!chargen && booktype === IE_IWD2_SPELL_DRUID) {

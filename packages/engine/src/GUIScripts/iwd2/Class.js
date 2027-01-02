@@ -21,6 +21,7 @@ import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { ButtonFlags, ButtonState } from "../../core/GUI/Button.js";
 import { ControlAction } from "../../core/GUI/Control.js";
 import { controlSetVarAssoc, GTV, tableGetValue } from "../../plugins/GUIScript/GUIScript.js";
+import { showChoice } from "../CharGenCommon.js";
 import { getCommonTables } from "../CommonTables.js";
 import { setCellText } from "../GUIClasses.js";
 import { getClassRowName, getRaceRowName } from "../GUICommon.js";
@@ -116,6 +117,8 @@ export function classPress(svc) {
 		button?.setText?.(""); // :131
 	}
 
+	const rows = j;
+	const picked = svc.GetVar("Class") ?? 0;
 	// :133–146 — the kit rows of the picked class fill the same buttons from the top.
 	j = 0;
 	for (let i = 1; i < state.classCount; i++) {
@@ -128,6 +131,10 @@ export function classPress(svc) {
 		button?.setAction?.(ControlAction.Click, () => classPress2(svc)); // :145
 		controlSetVarAssoc(svc.gs ?? svc, button, "Class", i); // :146 — the same 1-based index
 	}
+	// Port deviation (rule 25; EMPTYROW-1): a class has fewer kits than there are buttons. SubRaces.py:47–49 hides such
+	// buttons, this page left them as empty grey bars.
+	for (; j < rows; j++) listButton(j)?.setFlags?.(ButtonFlags.NO_IMAGE, BitOp.OR);
+	showChoice(state.window, "Class", picked);
 	state.back?.setAction?.(ControlAction.Click, () => backPress2(svc)); // :148
 }
 
@@ -187,6 +194,7 @@ export function setupClassList(svc) {
 		return null;
 	}
 	j = 0;
+	const before = svc.GetVar("Class") ?? 0;
 	for (let i = 1; i < state.classCount; i++) {
 		const name = tables.Classes.getRowName(i - 1); // :78
 		if (classColumn(tables.Classes, name) > 0) continue; // :81–82
@@ -199,6 +207,7 @@ export function setupClassList(svc) {
 		button?.setAction?.(ControlAction.Click, () => classPress(svc)); // :92
 		controlSetVarAssoc(svc.gs ?? svc, button, "Class", i); // :93 — the 1-based row index
 	}
+	showChoice(state.window, "Class", before);
 
 	state.back?.setText?.(svc.GetString(STR_BACK)); // :95
 	state.back?.makeEscape?.(); // :96

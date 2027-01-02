@@ -179,7 +179,7 @@ test("r1970 Done closes, queues version 22 and hands over by row (SPParty.py:82�
 	]);
 });
 
-test("r1970 Modify only implements the first row, and says so instead of guessing (SPParty.py:73–80)", () => {
+test("r1970 Modify leads to the party like Done does (SPParty.py:73–80, PARTYMOD-1)", () => {
 	const { svc, vars, window } = spySvc(ROWS);
 	onLoad(svc);
 	window.getControl(12).actions.get(ControlAction.Click)();
@@ -190,10 +190,11 @@ test("r1970 Modify only implements the first row, and says so instead of guessin
 	const later = spySvc(ROWS);
 	onLoad(later.svc);
 	later.vars.set("PartyIdx", 1);
-	const lines = captureLogs(() => later.window.getControl(12).actions.get(ControlAction.Click)());
-	assert.equal(later.svc.calls.length, 0, "nothing leaves the window");
-	assert.equal(lines.at(-1).level, LogLevel.MESSAGE);
-	assert.match(lines.at(-1).message, /party row 1/);
+	later.window.getControl(12).actions.get(ControlAction.Click)();
+	assert.deepEqual(later.svc.calls, [
+		["loadGame", null, 22],
+		["setNextScript", "SPParty2"],
+	]);
 });
 
 test("r1970 LoadPartyCharacters creates Char1..CharN with CreatePlayer(name, slot, 1) (SPParty.py:116–124)", () => {

@@ -19,6 +19,7 @@ import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { ButtonFlags, ButtonState } from "../../core/GUI/Button.js";
 import { ControlAction } from "../../core/GUI/Control.js";
 import { controlSetVarAssoc } from "../../plugins/GUIScript/GUIScript.js";
+import { showChoice } from "../CharGenCommon.js";
 import { getCommonTables } from "../CommonTables.js";
 import { positionCharGenWin } from "./CharOverview.js";
 
@@ -127,6 +128,7 @@ export function onLoad(svc) {
 			controlSetVarAssoc(svc.gs ?? svc, button, "Alignment", i + 1); // :35
 		}
 	}
+	showChoice(window, "Alignment", 0);
 
 	const backButton = window.getControl(BACK_BUTTON); // :37–39
 	backButton?.setText?.(svc.GetString(STR_BACK));

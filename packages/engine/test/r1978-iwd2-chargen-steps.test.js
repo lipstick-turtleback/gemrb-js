@@ -4,6 +4,7 @@
 // step each page lights in the overview.
 
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { Button, ButtonState } from "../src/core/GUI/Button.js";
@@ -153,6 +154,8 @@ function spySvc({ vars = {}, pc = null } = {}) {
 	};
 	svc.SetPlayerStat = (who, stat, value, pcf = true) =>
 		calls.push(["SetPlayerStat", who, stat, value, pcf]);
+	svc.SetVar = (name, v) => varMap.set(name, v);
+	svc.SetToken = (name, v) => calls.push(["SetToken", name, v]);
 	svc.CreatePlayer = (ref, slot) => calls.push(["CreatePlayer", ref, slot]);
 	return svc;
 }
@@ -185,8 +188,13 @@ test("r1978 the eight chargen pages are iwd2's, not bg2's", () => {
 });
 
 test("r1978 CharGen builds charbase in the chargen slot and disables STARTWIN (CharGen.py:8–16)", () => {
-	const svc = spySvc({ vars: { Slot: 3 } });
+	const svc = spySvc({ vars: { Slot: 3, HatedRace: 7, Class: 9 } });
 	resolveGuiScriptModule("iwd2", "CharGen").onLoad(svc);
+	const clearName = svc.calls.some(
+		(c) => c[0] === "SetToken" && c[1] === "CHARNAME" && c[2] === "",
+	);
+	assert.ok(clearName, "the name of the hero before is gone (FRESHHERO-1)");
+	assert.deepEqual([svc.getVar("HatedRace"), svc.getVar("Class")], [0, 0], "and the other choices");
 	assert.deepEqual(
 		svc.calls[0],
 		["CreatePlayer", "charbase", 3 | 0x8000],
@@ -295,4 +303,22 @@ test("r1978 the three overview-only pages light their own step", () => {
 			`${name} writes no stat`,
 		);
 	}
+});
+
+test("every page the scripts of IWD2 name as the next one exists (NEXTPAGE-1)", () => {
+	const folder = new URL("../src/GUIScripts/iwd2/", import.meta.url);
+	const names = new Set();
+	for (const file of readdirSync(folder)) {
+		const source = readFileSync(new URL(file, folder), "utf8");
+		for (const [, name] of source.matchAll(/setNextScript(?:\?\.)?\(\s*"(\w+)"/gi)) names.add(name);
+		for (const [, name] of source.matchAll(/"setNextScript",\s*"(\w+)"/g)) names.add(name);
+	}
+	for (let step = 2; step <= 9; step++) names.add(`CharGen${step}`);
+	for (const name of ["Gender", "Race", "Class", "Alignment", "Abilities", "Enemy", "Skills"])
+		names.add(name);
+	assert.ok(names.size > 20, `${names.size} names`);
+	const missing = [...names].filter(
+		(name) => typeof resolveGuiScriptModule("iwd2", name)?.onLoad !== "function",
+	);
+	assert.deepEqual(missing, []);
 });

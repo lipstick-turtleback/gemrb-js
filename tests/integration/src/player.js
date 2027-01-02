@@ -316,6 +316,7 @@ export async function startPlayer({
 		await player.wait();
 	};
 	const windows = () => mounted.windows.manager.windows;
+	player.windows = windows;
 	/** The control of an open window that shows such a text, for `pressButton`. */
 	player.buttons = () => {
 		const found = [];

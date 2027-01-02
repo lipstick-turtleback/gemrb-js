@@ -65,6 +65,10 @@ test("IWD2: from the menu through a party, a level and a fight", { skip }, async
 	await player.listen([]);
 
 	const svc = player.eng.guiScriptSvc();
+	for (const pc of player.eng.game.pcs) {
+		const voice = pc.getSoundFolder(1, `${pc.PCStats.SoundSet}01`);
+		assert.ok(svc.hasResource(voice, SClassID.IE_WAV_CLASS_ID), `${pc.getName()} speaks: ${voice}`); // VOICECHR-1
+	}
 	const select = async (pc) => {
 		svc.GameSelectPC(0, false, 1);
 		svc.GameSelectPC(pc.InParty, true, 3);
@@ -128,6 +132,31 @@ test("IWD2: from the menu through a party, a level and a fight", { skip }, async
 	await player.key("KeyI", "i");
 	await player.wait(5);
 
+	// the page of the keys (KEYPAGE-1): "I" goes from the inventory to the map, and back with Default
+	const view = (id) => [...svc.windowManager.windows].map((w) => w.getControl(id)).find(Boolean);
+	const keyOf = (row) => player.eng.keyMap.lookupFunction(row)?.key;
+	const openKeys = async () => {
+		assert.ok(await player.pressButton("Keyboard"));
+		await player.wait(3);
+	};
+	await player.key("KeyO", "o");
+	await player.wait(5);
+	await openKeys();
+	await player.pressView(view(104)); // the row of the map
+	await player.key("KeyI", "i");
+	await player.wait(3);
+	assert.ok(await player.pressButton("Yes"), "it asks before the inventory loses its key");
+	await player.wait(3);
+	await player.pressButton("Done");
+	assert.equal(String.fromCharCode(keyOf("Map")), "i");
+	assert.equal(keyOf("Inventory"), 0);
+	await openKeys();
+	await player.pressButton("Default");
+	await player.pressButton("Done");
+	assert.equal(String.fromCharCode(keyOf("Map"), keyOf("Inventory")), "mi");
+	await player.key("KeyO", "o");
+	await player.wait(3);
+
 	// a sorcerer's second level brings no spell, and still ends (LUNOSPELL-1)
 	const vraedna = pcs.find((pc) => pc.getName() === "Vraedna");
 	vraedna.setBase(IE.IE_XP, vraedna.getStat(IE.IE_XP) + 3000);
@@ -171,4 +200,84 @@ test("IWD2: from the menu through a party, a level and a fight", { skip }, async
 	assert.ok(leader.getStat(IE.IE_XP) > experience, "a dead goblin gives experience");
 	const log = svc.getView("MsgSys", 0).queryText();
 	assert.match(log, /party has gained experience/i, "GAMEFEEDBACK-1: and the log says so");
+});
+
+test("IWD2: a cleric made by hand, from her race to her prayers, begins the game", {
+	skip,
+}, async (t) => {
+	const seen = {};
+	const player = await startPlayer({
+		root: folder(t),
+		game,
+		menus: async (p) => {
+			p.deadline = performance.now() + 100_000;
+			await p.wait(10);
+			const press = async (...texts) => {
+				for (const text of texts) {
+					const there = () => p.buttons().some((one) => one.text === text);
+					assert.ok(
+						await p.until(there, 20),
+						`the button "${text}" among ${p.buttons().map((one) => one.text)}`,
+					);
+					await p.pressButton(text);
+					await p.wait(3);
+				}
+			};
+			const page = (id, known) =>
+				p.windows().find((one) => one.windowId === id && one.isVisible() && one.getControl(known));
+			const left = (id, label) => Number(page(id, label)?.getControl(label)?.text ?? 0);
+			/** Presses the plus buttons of a page until nothing is left to spend. */
+			const spend = async (id, label, pluses) => {
+				for (let round = 0; round < 40 && left(id, label) > 0; round++)
+					for (const plus of pluses)
+						if (left(id, label) > 0) await p.pressView(page(id, label).getControl(plus));
+				assert.equal(left(id, label), 0, `page ${id} is spent`);
+			};
+			const spells = async (title, picks) => {
+				const [window] = [page(7, 0x10000000)];
+				assert.equal(window.getControl(0x10000000).text, title);
+				assert.equal(left(7, 0x1000001b), picks);
+				for (let i = 0; i < picks; i++) await p.pressView(window.getControl(2 + i));
+				await press("Done");
+			};
+			await press("New Game", "New Party", "Done", "Create Character");
+			await press("Gender", "Female", "Next", "Next", "Race", "Elf", "Next");
+			await press("Class", "Cleric", "Next", "Watcher of Helm", "Next");
+			await press("Alignment", "Lawful Good", "Next", "Abilities");
+			await spend(4, 0x10000002, [24, 16]); // Wisdom first, then Strength
+			await press("Next");
+			const shown = p.buttons().map((one) => one.text);
+			assert.ok(
+				shown.some((text) => /Alignment: Lawful Good/.test(text)),
+				"FIRSTALIGN-1",
+			);
+			await press("Skills");
+			await spend(6, 0x1000000c, [14, 16, 18]);
+			await press("Next");
+			await spend(55, 0x1000000c, [14, 16, 18, 20, 22, 24, 26, 28, 30, 32]);
+			await press("Next");
+			await spells("Memorize Divine Spells", 2);
+			await spells("Memorize Domain Spells", 1);
+			await press("Appearance", "Done", "Next", "Name");
+			for (const letter of "mira") await p.key(`Key${letter.toUpperCase()}`, letter);
+			await press("Done", "Biography", "Cancel", "Finish");
+			seen.names = p.buttons().map((one) => one.text);
+			await press("Done");
+		},
+	});
+	t.after(() => player.close());
+	assert.ok(seen.names.includes("mira"), "she stands in the party");
+	player.deadline = performance.now() + 60_000;
+	const prologue = () => player.buttons().some((one) => one.text === "Prologue");
+	assert.ok(await player.until(prologue, 300), "the text of the prologue");
+	const hero = player.game.getPC(0, false);
+	assert.equal(hero.getName(), "mira");
+	assert.equal(hero.getStat(IE.IE_RACE), 2, "an elf");
+	assert.equal(hero.getStat(IE.IE_SUBRACE), 0, "LASTPICK-1: a moon elf, not the last of the list");
+	const ready = (type) => hero.spellbook.spells[type][0].memorizedSpells.length;
+	assert.deepEqual([ready(1), ready(7)], [2, 1], "PRIESTPREP-1");
+	const charisma = Math.floor(hero.getStat(IE.IE_CHR) / 2) - 5;
+	const turns = hero.spellbook.spells[8][0].memorizedSpells;
+	const uses = turns.filter((one) => one.SpellResRef.toUpperCase() === "SPIN970").length;
+	assert.equal(uses, Math.max(1, 3 + charisma), "TURNCOUNT-1");
 });

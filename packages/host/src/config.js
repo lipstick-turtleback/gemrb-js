@@ -19,6 +19,7 @@ export const FIRST_CONFIG = `[Program Options]
 GUIEnhancements = 63 ; the six standard conveniences, leave the portrait bar in place
 Display Movie Subtitles = 1
 Display Subtitles = 1
+Translucent Shadows = 1 ; the Enhanced Editions have no other (SHADOW-1), and the file of Icewind Dale II says so too
 Tooltips = 20 ; half a second
 Volume Ambients = 50 ; a brook is no louder than a sword
 Volume Movie = 70 ; not twice as loud as the music before it

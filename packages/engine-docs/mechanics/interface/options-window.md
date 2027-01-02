@@ -389,4 +389,12 @@ rule 25, ASSIGNKEYS-1; `GUIOPTKeys.js`):
 - Done binds the keys at once and saves them in the `[Keys]` section of the settings, as character
   codes. Boot puts them over `keymap.ini`. Cancel changes nothing.
 
-A game without the picture (IWD2, classic BG2) logs that and opens nothing.
+A game without the picture (classic BG2) logs that and opens nothing.
+
+Icewind Dale II has its own page (KEYPAGE-1, `iwd2/GUIKEYS.js`), which upstream never wrote. Default takes each key back to the one in the
+game's own file.
+
+## The options file of the game (GAMEINI-1)
+
+Until the player has saved options, those in the folder of the game count (`core/Interface.cpp:432–444`). `icewind2.ini` is such a file; the
+Enhanced Editions have none there. Its switches for video cards of 2002 have nothing left to do and are hidden (DEADOPT-1).

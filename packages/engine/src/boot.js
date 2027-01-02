@@ -2001,6 +2001,24 @@ export function createAnimationRateLookup(gameType, scheduler) {
 }
 
 /**
+ * The options file in the folder of the game (`icewind2.ini`), which GemRB reads until the player has one of their own
+ * (Interface.cpp:432–444). Only the older games keep it there.
+ * @returns {string | null} null without one
+ */
+function readGameIniText(name) {
+	const stream = name ? FileStream.openFile(name) : null;
+	if (!stream) return null;
+	try {
+		const bytes = stream.read(stream.size);
+		if (!(bytes instanceof Uint8Array)) return null;
+		Log(LogLevel.MESSAGE, "Core", "Loading original game options from {}", name);
+		return new TextDecoder("windows-1252").decode(bytes);
+	} finally {
+		stream.close();
+	}
+}
+
+/**
  * Interface::GameNameResRef (Interface.cpp:485–489) — INIConfig with its extension chopped
  * (`torment.ini` → `torment`, `icewind2.ini` → `icewind2`), which is the base name of every
  * GAM/SAV/BMP the save layer reads and writes (Interface.cpp:2546, :3832) and what
@@ -4580,7 +4598,8 @@ export async function bootEngine({
 		!initializeVarsWithINI({
 			dictionary,
 			config,
-			iniText: config.iniText ?? null, // the host's stored copy of gem-<INIConfig>
+			// the host's stored copy of gem-<INIConfig>, or the game's own file (Interface.cpp:432–444, GAMEINI-1)
+			iniText: config.iniText ?? readGameIniText(getINIConfig()),
 			defaultsText: UNHARDCODED_SHARED["defaults.ini"],
 		})
 	)
@@ -6508,7 +6527,7 @@ export async function bootEngine({
 			/** GemRB.GetSprite (GUIScript.cpp:3520–3564) — the binding the GUI scripts call
 			 * as `GetSprite(resref[, grad, cycle, frame, size])`. A **method**, because
 			 * `installPythonBindings` resolves `PY_BINDINGS.GetSprite` through
-			 * `callAlias`'s `fn.apply(svc, args)` (GUIScript.js:4621–4633): a `(gs, …)`
+			 * `callAlias`'s `fn.apply(svc, args)` (GUIScript.js:4625–4637): a `(gs, …)`
 			 * arrow would read the resref as the facade. Until r2081 no camel seam existed,
 			 * so every `GemRB.GetSprite` call fell into the "facade has no seam" log. */
 			getSprite(source, palidx = -1, cycle = 0, frame = 0, size = 0) {

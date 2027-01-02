@@ -432,7 +432,7 @@ test("Spellbook.py:762–781 — on IWD2 the third argument is the book type, ca
 
 /* ---------------------------------------------------- LearnAnySpells (:88–148) */
 
-test("IDLUCommon.py:88–138 — a cleric gets its priest book, the domain book and sppr103", () => {
+test("IDLUCommon.py:88–138 — a cleric gets its priest book, the domain book and nothing prepared", () => {
 	const tables = {
 		classes: classesTable(),
 		clskills: classSkillsTable(),
@@ -457,10 +457,10 @@ test("IDLUCommon.py:88–138 — a cleric gets its priest book, the domain book 
 		svc.book.counts.some(([value, type]) => value === 1 && type === IE_IWD2_SPELL_CLERIC),
 		`got ${JSON.stringify(svc.book.counts)}`,
 	);
-	// :124–127 — the healing hack memorises the known sppr103
-	assert.ok(
-		svc.memorized.some((m) => m[0] === "memo" && m[1] === IE_IWD2_SPELL_CLERIC && m[3] === 0),
-		`got ${JSON.stringify(svc.memorized)}`,
+	// the spells are chosen on a page of their own (PRIESTPREP-1); one put in here took the only place
+	assert.deepEqual(
+		svc.memorized.filter(([kind]) => kind === "memo"),
+		[],
 	);
 	// :140–148 — a cleric's own school list is also set up as a domain book
 	assert.ok(
@@ -586,9 +586,12 @@ test("Spells.py:59–63 — a sorcerer book opens the picker with the book type 
 	const svc = fakeSvc({
 		tables,
 		vars: { LUClass: 3, LevelDiff: 1, LUKit: 0 },
-		base: { [LEVELS[3]]: 2 },
+		base: { [LEVELS[3]]: 0 },
 	});
+	const opened = [];
+	svc.loadWindow = (id, pack) => void opened.push([pack, id]);
 	const lines = captureLogs(() => setupSpellsWindow(svc, 0));
+	assert.deepEqual(opened, [["GUIREC", 8]], "the picker of a level-up");
 	// :72 — the hand-off reaches `LUSpellSelection.OpenSpellsWindow`, which resolves the learning
 	// table of the book it was handed (`GetSpellLearningTable` maps it before loading).
 	assert.ok(

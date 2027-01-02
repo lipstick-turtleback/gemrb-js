@@ -560,8 +560,10 @@ function readIwd2ChrTail(stats, header, encoding) {
 	}
 	for (let i = 0; i < 9; i++) stats.QSlots[i + 3] = header.readDword() & 0xff;
 	header.read(26);
-	stats.SoundFolder = new TextDecoder(encoding).decode(header.read(32)).split("\0", 1)[0];
+	// Port deviation (data over GemRB, CREImporter.cpp:685–690; VOICECHR-1): the files of Icewind Dale II have the name of
+	// the voice first ("HFM_") and its folder after it. Read the other way round, no ready-made hero had a voice.
 	stats.SoundSet = header.readResRef();
+	stats.SoundFolder = new TextDecoder(encoding).decode(header.read(32)).split("\0", 1)[0];
 	for (let i = 0; i < stats.ExtraSettings.length; i++) stats.ExtraSettings[i] = header.readDword();
 	header.read(64); // reserved
 }
@@ -1495,10 +1497,10 @@ function writeIwd2ChrTail(stats, header, encoding) {
 	}
 	for (let i = 0; i < 9; i++) header.u32(stats.QSlots[i + 3]);
 	header.pad(26);
+	header.resRef(stats.SoundSet ?? ""); // before the folder, as the reader has it (VOICECHR-1)
 	// WriteStringLC (:605): the folder name is stored lowercase
 	const folder = tlkStringFromString((stats.SoundFolder ?? "").toLowerCase(), { encoding });
 	header.bytes(folder.subarray(0, 32)).pad(32 - Math.min(folder.length, 32));
-	header.resRef(stats.SoundSet ?? "");
 	for (const setting of stats.ExtraSettings) header.u32(setting);
 	header.pad(64); // reserved
 }

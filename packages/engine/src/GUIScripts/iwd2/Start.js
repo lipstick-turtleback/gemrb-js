@@ -28,6 +28,7 @@ import {
 	setAnimation,
 	viewSetBackground,
 } from "../../plugins/GUIScript/GUIScript.js";
+import { showChoice } from "../CharGenCommon.js";
 import { createButton, createWindowLabel } from "../GUIClasses.js";
 
 /** Start.py:12–13 — the quicksave, once the save list is scanned, and the menu. */
@@ -245,6 +246,7 @@ export function protocolPress(svc) {
 	setText(tcpButton, svc, TEXT_PROTOCOL[2]);
 	// :132–134 — the radios are the variable (0/1/2), refreshed on the way back.
 	const gs = svc.gs ?? svc;
+	const mode = svc.getVar?.("Last Protocol Used") ?? 0;
 	for (const [button, value] of [
 		[singlePlayerButton, 0],
 		[ipxButton, 1],
@@ -252,6 +254,7 @@ export function protocolPress(svc) {
 	]) {
 		if (button) controlSetVarAssoc(gs, button, "Last Protocol Used", value);
 	}
+	showChoice(window, "Last Protocol Used", mode);
 	const textArea = window.getControl(7); // :136–137
 	textArea?.setText?.(svc.getString?.(11316) ?? "");
 	const doneButton = window.getControl(6); // :139–142
