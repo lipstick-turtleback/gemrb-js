@@ -101,6 +101,7 @@ const chooser = createGameChooser(
 		openGame(files, label, source, id, {
 			screen,
 			audio,
+			pathWorker: new URL("./path-worker.js", import.meta.url),
 			preparePictures,
 			opened: chooser.opened,
 		}),

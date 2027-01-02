@@ -217,10 +217,10 @@ On Node, call `pathFinderWorkerFactory(module)` of
 `import.meta.resolve("@gemrb-js/engine/core/PathFinderWorker.js")`. Browser hosts can call
 `pathFinderWorkerFactory(workerURL)` from `@gemrb-js/platform-web/pathfinder-worker`
 with the absolute or page-relative URL of a module bundle made from
-`@gemrb-js/platform-web/pathfinder-worker-entry` (this repo ships no such bundle — the host's
-bundler emits one from that entry, which imports the same engine worker). Both sides use the
+`@gemrb-js/platform-web/pathfinder-worker-entry` (the page's is `apps/game/dist/path-worker.js`). Both sides use the
 same portable route solver.
-Call `scheduler.stop()` when the host tears down the game. A host without a
+`bootEngine` takes the factory as `createPathFinderWorker`, with `PathfinderThreadsCount` in its config, and `close()` stops the threads. The page
+starts two, GemRB's least number: each keeps a copy of the map, where GemRB's threads share one. A host without a
 worker factory can select zero-worker `"immediate"` (default) or
 `"queued"` mode.
 

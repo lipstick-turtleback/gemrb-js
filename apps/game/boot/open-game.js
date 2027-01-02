@@ -18,6 +18,7 @@ import {
 import { createWebFilms } from "@gemrb-js/platform-web/area-film";
 import { webCompression } from "@gemrb-js/platform-web/compression";
 import { createWebMovieFactory } from "@gemrb-js/platform-web/movies";
+import { pathFinderWorkerFactory } from "@gemrb-js/platform-web/pathfinder-worker";
 import { SaveFilesystem } from "@gemrb-js/platform-web/save-filesystem";
 import { createTimeService } from "@gemrb-js/platform-web/time";
 import {
@@ -82,6 +83,8 @@ async function startEngine({ files, saves, video, frame, clock, params, page, si
 				settings: readStoredConfig() ?? FIRST_CONFIG,
 			}),
 			MultipleQuickSaves: params.get("multipleQuickSaves") === "1",
+			// GemRB's least number. It starts up to eight, but those share one memory; each of these gets a copy of the map.
+			PathfinderThreadsCount: 2,
 		},
 		video,
 		makeMoviePlayer: createWebMovieFactory(
@@ -100,6 +103,7 @@ async function startEngine({ files, saves, video, frame, clock, params, page, si
 		time: createTimeService(),
 		getMilliseconds: clock.now,
 		...createCharacterExportServices(saves),
+		createPathFinderWorker: pathFinderWorkerFactory(page.pathWorker),
 	});
 	return eng;
 }
@@ -191,6 +195,7 @@ function debugLoop({ loop }, video) {
  * @typedef {object} PageParts
  * @property {ReturnType<typeof import("../chrome/screen.js").createScreen>} screen
  * @property {object} audio the page's sound (`createSDLAudio`)
+ * @property {URL} pathWorker the script of a thread that finds ways
  * @property {(eng: object, video: object, label: string, source: object) => Promise<void>} preparePictures
  * @property {(game: {id: string, type: string, label: string, source: object}) => void} opened hears which game it is
  */

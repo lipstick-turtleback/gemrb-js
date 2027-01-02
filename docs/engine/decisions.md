@@ -499,3 +499,12 @@ apart for each, and three pictures of each game on the welcome screen.
 `tests/integration/engine-speed.test.js` ticks two crowded places in Node.js and compares the quickest round with a fixed piece of work, so the
 limit does not depend on the computer. The limits are about three times today's cost: a small loss passes, a lost shortcut does not.
 `npm run probe -- parts` shows where the time of a picture goes. `-- slow` had found no pictures since the drawing function got a new name.
+
+## 2027-01-02 — Ways are found on two threads
+
+The port had GemRB's threads for this (`PathFinderScheduler.cpp:181–231`), and no page started them. It does now: `dist/path-worker.js`, twice.
+
+- **Two, not up to eight** (`InterfaceConfig.cpp:28–36`). GemRB's threads share the map; each of ours has a copy of it, sent again when it changes.
+- **An order starts a tick later,** as in GemRB: the way is asked for at the end of one tick and taken in the next. Until then a walker keeps to its old way.
+- **Everything else finds ways at once, as before:** Node.js, the picture check, and a page whose threads do not start. The log says so then.
+- One order to walk used to stop the page for 60 ms in Trademeet. Now none of it is on the page (`tests/integration/ways-on-threads.test.js`).

@@ -2417,6 +2417,9 @@ export async function bootEngine({
 	userProfilePath = filesystem?.userProfilePath?.() ?? "",
 	writeCharacterFile = null,
 	runCharacterExport = (write) => write(),
+	// The threads that find ways (PathFinderScheduler.cpp:181–231): `createWorker(index)` of the host's platform
+	// package. Without it they are found on this thread, as with `PathfinderThreadsCount=0`.
+	createPathFinderWorker = undefined,
 }) {
 	// GemRB's global Log() (Logging.js — Scriptable/FXOpcodes/GameScript call sites)
 	// reaches the same filtered console as the injected logger.
@@ -5001,11 +5004,12 @@ export async function bootEngine({
 		hasFeedback,
 		// PathFinderScheduler::Start(config.PathfinderThreadsCount, config.PathfinderMainThreadMode)
 		// (Interface.cpp:673): the two settings were parsed and never consumed (wave-16
-		// W16-S1-05). No host supplies a worker seam yet, so the count stays a recorded number
-		// and the main-thread mode decides immediate vs queued resolution.
+		// W16-S1-05). A host without threads leaves `createWorker` out, and the main-thread mode
+		// decides immediate vs queued resolution.
 		pathFinderScheduler: new PathFinderScheduler({
 			mode: config.PathfinderMainThreadMode ?? new CoreSettings().PathfinderMainThreadMode,
 			workerCount: config.PathfinderThreadsCount ?? -1,
+			createWorker: createPathFinderWorker,
 		}),
 		// GAMImporter.cpp:202–205 uses Interface::LoadInitialValues; the injected
 		// filesystem is rooted at GamePath (game-sources.js), so its root is "".
@@ -8724,6 +8728,7 @@ export async function bootEngine({
 		close() {
 			if (interfaceClosed) return;
 			interfaceClosed = true;
+			game.pathFinderScheduler.stop(); // PathFinderScheduler::Stop (~Interface)
 			logger.message("SaveGame", "Interface closed; in-flight loads will refuse");
 		},
 		createPartyMember,

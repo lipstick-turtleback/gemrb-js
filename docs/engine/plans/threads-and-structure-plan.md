@@ -6,8 +6,8 @@ An Apple computer; a slower one takes longer in the same proportions. `npm run p
 | Step                              | State |
 | --------------------------------- | ----- |
 | a check for speed                 | done  |
-| finding ways on a thread          | next  |
-| reading and unpacking on a thread | open  |
+| finding ways on a thread          | done  |
+| reading and unpacking on a thread | next  |
 | `bootEngine` by subject           | open  |
 | the action bar by subject         | open  |
 | one object for a running game     | open  |
