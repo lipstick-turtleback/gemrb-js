@@ -491,3 +491,11 @@ apart for each, and three pictures of each game on the welcome screen.
 - **The measurement found a defect first (SVCSETTLE-1).** Two getters among the services of all actors took more than half of
   every frame. With them gone, a frame in Trademeet (98 creatures) takes 6.7 ms instead of 24.2, and in Saradush 8.8 instead of 19.5.
 - **What to do next, with the numbers:** [threads and structure](plans/threads-and-structure-plan.md).
+
+## 2027-01-02 — What a tick costs is a test
+
+**Owner request:** carry out the improvements of the [threads and structure plan](plans/threads-and-structure-plan.md), one by one.
+
+`tests/integration/engine-speed.test.js` ticks two crowded places in Node.js and compares the quickest round with a fixed piece of work, so the
+limit does not depend on the computer. The limits are about three times today's cost: a small loss passes, a lost shortcut does not.
+`npm run probe -- parts` shows where the time of a picture goes. `-- slow` had found no pictures since the drawing function got a new name.

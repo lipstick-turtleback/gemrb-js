@@ -2,6 +2,7 @@
 // Looks into a real game while it plays, in a browser of its own.
 //
 //   npm run probe -- slow <scenario>    drawn pictures that took long, and what they spent it on
+//   npm run probe -- parts <scenario>   what each part of the program takes of a picture, and the longest stretches of work
 //   npm run probe -- reads <scenario>   files first read inside a picture, and whether the read-ahead knew them
 //   npm run probe -- dice <scenario>    who rolls the game's dice; the read-ahead never may (READDICE-1)
 //
@@ -24,7 +25,7 @@ import { servePage } from "@gemrb-js/game/serve-page";
 import { LAUNCH_ARGS } from "@gemrb-js/test-kit/browser";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
-const KINDS = ["slow", "reads", "dice", "made", "filter"];
+const KINDS = ["slow", "parts", "reads", "dice", "made", "filter"];
 /** A 4K screen. Playwright's own way to double the pixels does not reach the canvas's measured size. */
 const SCREEN_4K = ["--force-device-scale-factor=2", "--window-size=1920,1080"];
 /** A picture at 60 a second. */
@@ -37,7 +38,7 @@ const PLUMBING = /getBytesSync|getResourceStream|getFactoryResource|loadBamFacto
  * @param {{ nodes: object[], samples: number[], timeDeltas: number[], startTime: number }} profile
  * @param {string} body the function that draws one picture
  */
-export function picturesIn({ nodes, samples, timeDeltas, startTime }, body = "frameBody") {
+export function picturesIn({ nodes, samples, timeDeltas, startTime }, body = "drawFrame") {
 	const byId = new Map(nodes.map((node) => [node.id, node]));
 	const parents = new Map(
 		nodes.flatMap(({ id, children = [] }) => children.map((child) => [child, id])),
@@ -65,6 +66,63 @@ export function picturesIn({ nodes, samples, timeDeltas, startTime }, body = "fr
 			picture.by.set(name, (picture.by.get(name) ?? 0) + ms);
 	}
 	return pictures.sort((a, b) => b.ms - a.ms);
+}
+
+/** `packages/engine/src/core/Scriptable/Actor.js` → `engine core/Scriptable` */
+export const partOf = (file) =>
+	file
+		.replace(/^(\.\.\/)+/, "")
+		.replace(/^packages\/([^/]+)\/src\/(.*)$/, (_, name, rest) =>
+			name === "engine" ? `engine ${rest.split("/").slice(0, 2).join("/")}` : name,
+		)
+		.replace(/^node_modules\/([^/]+)\/.*$/, "$1");
+
+/**
+ * The time of a CPU profile by part of the program, and its longest stretches without a pause, in ms.
+ * @param {{ nodes: object[], samples: number[], timeDeltas: number[] }} profile
+ * @param {(frame: object) => string} fileOf the file of a function; "" for one of the browser, which counts for its caller
+ */
+export function partsIn({ nodes, samples, timeDeltas }, fileOf) {
+	const byId = new Map(nodes.map((node) => [node.id, node.callFrame]));
+	const parents = new Map(
+		nodes.flatMap(({ id, children = [] }) => children.map((child) => [child, id])),
+	);
+	const add = (sums, key, ms) => sums.set(key, (sums.get(key) ?? 0) + ms);
+	const known = new Map();
+	const look = (id) => {
+		if (known.has(id)) return known.get(id);
+		const own = byId.get(id).functionName;
+		const names = new Set();
+		let file = "";
+		for (let at = id; at !== undefined; at = parents.get(at)) {
+			names.add(byId.get(at).functionName);
+			file ||= fileOf(byId.get(at));
+		}
+		const part = /^\((idle|garbage collector|program)\)$/.test(own)
+			? own.slice(1, -1)
+			: partOf(file) || "browser";
+		known.set(id, { part, names });
+		return known.get(id);
+	};
+	const parts = new Map();
+	const stretches = [];
+	let stretch = null;
+	for (const [i, id] of samples.entries()) {
+		const ms = (timeDeltas[i + 1] ?? 0) / 1000;
+		const { part, names } = look(id);
+		add(parts, part, ms);
+		if (part === "idle") {
+			stretch = null;
+			continue;
+		}
+		if (!stretch) {
+			stretch = { ms: 0, by: new Map() };
+			stretches.push(stretch);
+		}
+		stretch.ms += ms;
+		for (const name of names) add(stretch.by, name, ms);
+	}
+	return { parts, stretches: stretches.sort((a, b) => b.ms - a.ms) };
 }
 
 /** Files that were first read inside a picture after `from`, from the log of `watchReads`. */
@@ -188,14 +246,57 @@ const rest = async (page, seconds) => {
 	await page.waitForTimeout(seconds * 1000);
 };
 
-async function slow(page, { seconds, after, top }) {
+async function profileOf(page, { seconds, after }) {
 	const session = await page.context().newCDPSession(page);
 	await session.send("Profiler.enable");
 	await session.send("Profiler.setSamplingInterval", { interval: 400 });
 	await rest(page, after);
 	await session.send("Profiler.start");
 	await play(page, seconds);
-	const { profile } = await session.send("Profiler.stop");
+	return (await session.send("Profiler.stop")).profile;
+}
+
+/** The file of each line of a bundle: esbuild names it in a comment before its code. */
+export function filesOfLines(bundle) {
+	let file = "";
+	return bundle.split("\n").map((line) => {
+		file = /^\s*\/\/ (\S+\.(?:mjs|jsx?))$/.exec(line)?.[1] ?? file;
+		return file;
+	});
+}
+
+async function parts(page, { seconds, after, top }) {
+	const profile = await profileOf(page, { seconds, after });
+	const urls = new Set(profile.nodes.map(({ callFrame }) => callFrame.url));
+	const lines = new Map();
+	for (const url of urls)
+		if (url.startsWith("http")) lines.set(url, filesOfLines(await (await fetch(url)).text()));
+	const count = Math.max(1, picturesIn(profile).length);
+	const { parts, stretches } = partsIn(
+		profile,
+		({ url, lineNumber }) => lines.get(url)?.[lineNumber] ?? "",
+	);
+	const idle = parts.get("idle") ?? 0;
+	parts.delete("idle");
+	const list = [...parts].sort((a, b) => b[1] - a[1]);
+	const busy = list.reduce((sum, [, ms]) => sum + ms, 0);
+	console.log(
+		`${count} pictures, ${(busy / count).toFixed(1)} ms of work for each, busy ${Math.round((busy / (busy + idle)) * 100)} % of the time`,
+	);
+	for (const [part, ms] of list.slice(0, 16))
+		console.log(`  ${(ms / count).toFixed(2)} ms ${part}`);
+	console.log("the longest stretches of work");
+	for (const { ms, by } of stretches.slice(0, top)) {
+		const names = [...by].filter(([name]) => name && !/^\((root|anonymous)\)$/.test(name));
+		const most = names.sort((a, b) => b[1] - a[1]).slice(0, 14);
+		console.log(
+			`  ${ms.toFixed(0)} ms: ${most.map(([name, part]) => `${name} ${part.toFixed(0)}`).join(", ")}`,
+		);
+	}
+}
+
+async function slow(page, { seconds, after, top }) {
+	const profile = await profileOf(page, { seconds, after });
 	const pictures = picturesIn(profile);
 	const over = (ms) => pictures.filter((picture) => picture.ms > ms).length;
 	console.log(
@@ -473,7 +574,7 @@ async function main() {
 		console.log(
 			`${scenario}: opened in ${await open(page, url, scenario, at4K && values.filter ? { shader: values.filter } : {})} ms`,
 		);
-		await { slow, reads, dice, made, filter }[kind](page, wanted);
+		await { slow, parts, reads, dice, made, filter }[kind](page, wanted);
 	} finally {
 		await browser.close();
 		await server?.stop();

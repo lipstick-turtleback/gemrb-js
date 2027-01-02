@@ -1,7 +1,16 @@
 # Threads and structure: what is worth doing
 
 Measured on 2027-01-02 with a CPU profile of the real page in Chromium, BG2:EE, ten seconds right after a save opens, one run each.
-An Apple computer; a slower one takes longer in the same proportions. Proposals, none of them started.
+An Apple computer; a slower one takes longer in the same proportions. `npm run probe -- parts <scenario>` measures it again.
+
+| Step                              | State |
+| --------------------------------- | ----- |
+| a check for speed                 | done  |
+| finding ways on a thread          | next  |
+| reading and unpacking on a thread | open  |
+| `bootEngine` by subject           | open  |
+| the action bar by subject         | open  |
+| one object for a running game     | open  |
 
 ## Where the time goes
 
@@ -39,8 +48,9 @@ Already on threads: enlarging pictures, finding shadows, mixing sound.
 
 ## Structure, by what it gives
 
-1. **A check for speed.** SVCSETTLE-1 slowed every game for five days while all 12,000 tests passed. Two scenes with a limit for work a
-   frame, run before a release beside the picture check, would have shown it the same day.
+1. **A check for speed.** SVCSETTLE-1 slowed every game for five days while all 12,000 tests passed. `tests/integration/engine-speed.test.js` now
+   runs two crowded places with every `npm test` and compares a tick with a piece of work that never changes: 4.6 of it in Trademeet, 72 with
+   the old defect, 15 allowed.
 2. **Take `bootEngine` apart.** It is one function of 6,834 lines with 231 names of its own, and `boot.js` was changed in 153 commits in three
    weeks, more than any other file. By subject (resources, actor services, windows, sound, saves), each part gets what it needs as
    arguments and can be tested alone.
