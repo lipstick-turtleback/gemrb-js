@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { IE, SClassID } from "@gemrb-js/engine";
+import { Actor } from "@gemrb-js/engine/core/Scriptable/Actor.js";
 import { bootOnSaves } from "@gemrb-js/scenarios/node";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { startPlayer } from "./src/player.js";
@@ -31,6 +32,11 @@ test("IWD2: archives in CD2, items, films and the texts of scripts are there", {
 	const item = eng.guiScriptSvc().getItem("00SWDL02");
 	assert.ok(item?.ItemName > 0, "GETITEM-1: the dict of an item, for the scripts");
 	assert.ok(eng.game.crtable, "CRTABLE-2: the experience of a kill");
+	// SAVEBAR-1: this game was opened without the title page, whose script says how to read the action bar
+	const hero = { PCStats: { QSlots: [7, 16, 17, 5, 3, 73, 94, 110, 80, 81, 82, 10] } };
+	const bar = hero.PCStats.QSlots.map((_, i) => Actor.prototype.iWD2GemrbQslot.call(hero, i));
+	const own = [25, 2, 53, 74, 80, 60, 61, 62, 13];
+	assert.deepEqual(bar.slice(3), own, "skills, spells, a song, items, innate");
 	const { runtime } = eng.scriptEngine ?? { runtime: eng.scriptRuntime };
 	assert.equal(typeof runtime.isFading(), "boolean", "RTFADE-1");
 	assert.notEqual(runtime.getString(item.ItemName), "", "RTSTRING-1");

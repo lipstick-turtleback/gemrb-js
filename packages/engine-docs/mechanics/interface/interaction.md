@@ -376,7 +376,7 @@ not exist in this master (disproved by measurement, round 32).
 **Host stand-ins, retired (rule 13):** the browser-native `title=`/`aria-label` hint that
 stood in for `DrawTooltip` on CHUI buttons is **gone** — `packages/host/src/windows.js` sets no
 `title`/`aria-label` on a control, and the tooltip a player sees is
-`WindowManager.drawTooltip` (`core/GUI/WindowManager.js:656`, reached from `drawWindows`
+`WindowManager.drawTooltip` (`core/GUI/WindowManager.js:657`, reached from `drawWindows`
 `:491` ≡ `WindowManager.cpp:531–586`). The host's DOM cursor canvas is gone too (r1058):
 `DrawCursor` (`WindowManager.js` ≡ `WindowManager.cpp:499–527`) is the visible path and
 `SDLVideo.js:236` disables the browser cursor so it cannot double the engine arrow.
@@ -491,6 +491,9 @@ real pointer counts again. The tutorial of Baldur's Gate selects with it who is 
 - **Icewind Dale II** binds its slots to the variable `ItemButton` (`iwd2/GUIINV.py:117`), and a control takes only what comes from
   one of the same variable (`Control.cpp:253–263`): nothing could be dragged to the ground or onto the figure. Its slots have no
   variable here. Its list of the ground also took the last row for its position (`:146`) and jumped there with every item.
+- **An item can be dropped in another window (DROPACROSS-1).** Upstream gives the release to the window of the press alone
+  (`WindowManager.cpp:408–418`), so an item on its way to a portrait stayed in the hand until a second click. Here the control under the
+  pointer gets it, if it takes items. [Test](../../../engine/test/gui-windowmanager.test.js)
 
 ## What stands on a portrait (PORTRAITFLAG-1)
 

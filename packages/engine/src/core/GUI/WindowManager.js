@@ -24,6 +24,7 @@ import { BlitFlags } from "@gemrb-js/formats/core/Sprite2D.js";
 import { DS } from "../../includes/defsounds.js";
 import { EventFlags, getAudioPlayback, getDictionary } from "../Interface.js";
 import { BufferFormat } from "../Video/Video.js";
+import { ControlAction } from "./Control.js";
 import {
 	AllMouseMask,
 	ControllerButtonDownMask,
@@ -744,13 +745,15 @@ export class WindowManager {
 		if (!mouseDown() && !fingerDown() && !isControllerButton) {
 			if (event.type === EventType.MouseUp || event.type === EventType.TouchUp) {
 				// we don't deliver mouse up events if there isn't a corresponding
-				// mouse down (no trackingWin) (WindowManager.cpp:407–417)
+				// mouse down (no trackingWin) (WindowManager.cpp:408–418)
 				if (!this.trackingWin) return false;
 				// WindowManager.cpp:413–417 — dispatch first, then clear, so
 				// reentrant handlers still see the tracking window.
 				const tracking = this.trackingWin;
+				const drag = tracking.drag;
 				if (!tracking.isDisabled() && tracking.isVisible()) tracking.dispatchEvent(event);
 				this.trackingWin = null;
+				if (drag) this.#dropInOtherWindow(drag, tracking, event);
 				return false; // the final release stays unconsumed
 			}
 			if (event.type !== EventType.TouchGesture) this.trackingWin = null;
@@ -825,6 +828,23 @@ export class WindowManager {
 			return true;
 		}
 		return false;
+	}
+
+	/**
+	 * Port deviation (rule 25; DROPACROSS-1): upstream gives the release to the window of the press alone
+	 * (WindowManager.cpp:408–418), so an item dragged from the inventory to a portrait stayed in the hand until a
+	 * second click. The original gives it in one movement.
+	 */
+	#dropInOtherWindow(drag, from, event) {
+		if (!event.pos) return;
+		const over = this.nextEventWindows(event).next().value;
+		if (!over || over === from || over.isDisabled()) return;
+		let target = over.subviewAt(over.convertPointFromScreen(event.pos), false, true);
+		while (target && !target.supportsAction?.(ControlAction.DragDropDest))
+			target = target.superView;
+		if (!target || target.isDisabled()) return;
+		drag.source()?.pendingDrag?.(); // DRAGTWICE-1: the pick-up may still wait for the timers
+		if (this.services?.getDraggedItem?.()) target.performAction(ControlAction.DragDropDest);
 	}
 
 	#dispatchTo(window, event) {

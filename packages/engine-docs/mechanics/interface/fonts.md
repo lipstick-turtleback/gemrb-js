@@ -395,6 +395,11 @@ The Enhanced Editions have states up to 206, and `statdesc.2da` names a picture 
 column BAM_FILE. Those states get characters of their own (`stateGlyph`), and the font loader fills them from
 the pictures. State 193 has no text, and its picture BDMAREK is not shipped.
 
+## The small numbers of Icewind Dale II (DIGITSTEP-1)
+
+The numbers on a heap of items are pictures 6 pixels wide, and the original sets them 5 apart. Upstream uses their full width. The
+Enhanced Editions have pictures of 10 pixels and keep them. [Test](../../../engine/test/bam-font.test.js)
+
 ## Outline letters for picture fonts
 
 IWD2 uses the BAM advances and line heights for layout (Font.cpp:541–667). As a presentation extension, the WebGL

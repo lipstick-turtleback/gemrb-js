@@ -5,7 +5,7 @@
 //   - IsDisabledCursor (View.cpp:145–151) — the disabled-cursor hint exists only
 //     under `DebugMode::VIEWS`; the port returned false unconditionally, so a
 //     VIEWS debug session never saw the hint the cursor lookup
-//     (WindowManager.cpp:499–527 via WindowManager.js:523) asks for.
+//     (WindowManager.cpp:499–527 via WindowManager.js:524) asks for.
 //   - RemoveSubview (View.cpp:431–456) — upstream refuses a view whose
 //     `superView` is not this view *before* touching the list; the port went
 //     straight to `indexOf`, so an inconsistent pointer could unlink a child.

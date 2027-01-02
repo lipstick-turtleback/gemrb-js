@@ -82,3 +82,4 @@ first:
 - [2026-12-24 to 2026-12-27](decisions/2026-12-24-to-2026-12-27.md) — the edge scroll, the demo's last fixes, the films, the area gate and the first CHU measure, moved out on 2026-12-31
 - [2026-12-30](decisions/2026-12-30.md) — the slot-mask filter, mouse-wheel zoom, the release tags, game identity apart from shared window files, the zone gate, the clock, the chapter tables and the zone-script check, moved out on 2026-12-31
 - [2026-12-30, the second half](decisions/2026-12-30-second-half.md) — the saves and load screens of IWD:EE, the load bar of BG2:EE and dimmed replies, moved out on 2027-01-01
+- [2026-12-31](decisions/2026-12-31.md) — the window measure, the end of an IWD:EE game, the look pass, moved out on 2027-01-02

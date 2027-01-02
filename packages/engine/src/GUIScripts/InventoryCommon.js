@@ -1411,7 +1411,9 @@ export function setEncumbranceLabels(window, controlId, control2Id, pc, getFont,
 	if (ctx.isIWD2 || ctx.isPST) {
 		const color = ratio > 1.0 ? ColorRed : ratio > 0.8 ? ColorYellow : ColorWhite;
 		ctx.setColor?.(control, color);
-		if (control2Id != null) ctx.setColor?.(window.getControl(control2Id), ColorRed);
+		// Port deviation (owner directive, rule 25; MAXWEIGHT-1): upstream shows the limit in red whatever the load. In the
+		// original it is always plain, and red means too much.
+		if (control2Id != null) ctx.setColor?.(window.getControl(control2Id), ColorWhite);
 	} else {
 		control.setFont?.(
 			getFont(ratio > 1.0 ? "NUMBER3" : ratio > 0.8 ? "NUMBER2" : "NUMBER") ?? control.font,

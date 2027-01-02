@@ -136,7 +136,7 @@ export const FOLDED = {
 	"core/GUI/Window.cpp:SupportsAction":
 		"the `if (!handler) return;` guard at the top of Window.#runEventHandler is Window::SupportsAction (Window.js:403–404; Window.cpp:359–362)",
 	"core/GUI/WindowManager.cpp:ScreenPosFromEvent":
-		"the controller-mask branch of nextEventWindows: controller events hit-test at mousePos(), everything else at event.pos (WindowManager.js:274–284; WindowManager.cpp:351–358)",
+		"the controller-mask branch of nextEventWindows: controller events hit-test at mousePos(), everything else at event.pos (WindowManager.js:275–285; WindowManager.cpp:351–358)",
 	"core/GUI/View.cpp:DragOp":
 		"the DragOp class itself — constructor fields plus the ~DragOp law in dispose(), which every drag clear calls (View.js:81–92; View.cpp:20–28)",
 	"core/GUI/TextArea.cpp:KeyEvent":

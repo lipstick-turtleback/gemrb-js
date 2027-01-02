@@ -8,6 +8,20 @@ Findings fixed from 2026-12-22 on, newest first. The 850 older sections, back to
 `git show eb7337ec3:docs/engine/found-issues-archive.md`. An id in a comment that is not listed here is in that version.
 Do not use its ids again: new findings need new names.
 
+## 2027-01-02T23:55Z · The book, the bag and the action bar of Icewind Dale II
+
+Found by using every button of the spell book, and by giving items away and wearing them at the docks of Targos.
+
+| id           | sev | port location                                           | oracle cite                              | finding                                                                                                                    | status                                           |
+| ------------ | --- | ------------------------------------------------------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| DROPACROSS-1 | P2  | `core/GUI/WindowManager.js` `#dropInOtherWindow`        | `core/GUI/WindowManager.cpp:408–418`     | An item dragged from the inventory to a portrait stayed in the hand until a second click. All games; upstream's own fault. | fixed 2027-01-02, `gui-windowmanager.test.js`    |
+| SAVEBAR-1    | P2  | `boot.js`; `game-profiles/src/iwd2.js` `defaultActions` | `GUIScripts/iwd2/Start.py:28`            | A game of IWD2 opened straight from a save had wrong buttons in its action bar, and the log named bad action numbers.      | fixed 2027-01-02, `iwd2-play.test.js`            |
+| BOOKBACK-1   | P2  | `GUIScripts/iwd2/GUISPL.js`                             | `GUIScripts/iwd2/GUISPL.py`              | The left arrow of the spell book never came back to the first book.                                                        | fixed 2027-01-02, `r2018-guispl-window.test.js`  |
+| BOOKTOP-1    | P3  | `GUIScripts/iwd2/GUISPL.js` `toTopOfList`               | `GUIScripts/iwd2/GUISPL.py`              | Another level or book opened its list where the one before had been scrolled to.                                           | fixed 2027-01-02, `r2018-guispl-window.test.js`  |
+| BOOKNAMES-1  | P3  | `GUIScripts/iwd2/GUISPL.js` `bindSpellName`             | `GUIScripts/iwd2/GUISPL.py`              | The names of the spells could not be clicked. In the original they do what the pictures do.                                | fixed 2027-01-02, `r2018-guispl-window.test.js`  |
+| DIGITSTEP-1  | P4  | `formats: plugins/BAMImporter/BAMFontManager.js`        | `plugins/BAMImporter/BAMFontManager.cpp` | The small numbers on items of IWD2 stood too far apart.                                                                    | fixed 2027-01-02, `bam-font.test.js`             |
+| MAXWEIGHT-1  | P4  | `GUIScripts/InventoryCommon.js` `setEncumbranceLabels`  | `GUIScripts/InventoryCommon.py`          | The most a hero can carry was always written in red, as if it were too much.                                               | fixed 2027-01-02, `r1890-inventory-tail.test.js` |
+
 ## 2027-01-02T23:30Z · A hero of Icewind Dale II, from the first page to the docks
 
 Found by making heroes of six classes with a mouse and entering the game with them. [Making a hero](../../packages/engine-docs/mechanics/characters/iwd2-creation.md)

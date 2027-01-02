@@ -86,6 +86,8 @@ export function loadBamFontFromFactory(factory, resRef, background = false, icon
 					Frame: { w, h, y: stateIcons?.has(sprite) && x > 0 ? x : y },
 					pixels,
 					invertedPixels,
+					// Port deviation (rule 25; DIGITSTEP-1): digits with an empty last column. The original moves by 5.
+					...(isNumeric && frame < 10 && w === 6 ? { advance: 5 } : {}),
 				});
 				seen.set(sprite, chr);
 			}

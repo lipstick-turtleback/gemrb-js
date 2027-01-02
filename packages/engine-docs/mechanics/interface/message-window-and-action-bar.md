@@ -373,6 +373,9 @@ colour seam at all) answers **`ColorRed`** (`GameData.cpp:564–571`), the failu
 `modal.2da` is read with `LoadTable`'s default `silent = false` (`Actor.cpp:1639`, `GameData.h:142`), so an
 install without it logs and still gets six defaulted modal states.
 
+**The row of IWD2 comes with the game (SAVEBAR-1).** Upstream sets its twelve buttons in the script of the title page, so a game opened
+straight from a save kept those of Baldur's Gate. The port has the row in the profile (`defaultActions`) and sets it at the start.
+
 ## Drawing and clipping
 
 - `View::Draw` clips to the view frame, draws `DrawBackground` + `DrawSelf` when the view
@@ -510,7 +513,7 @@ control-status bit — there is no per-window visibility API in play.
   ← Right Interface, `MessageWindow.ToggleMenuWindow` ← Left Interface) and
   `AddScrollbarProxy`. The host no longer guesses: `WindowManager.drawWindows` itself
   skips a pane whose `View::Invisible` (or invalid frame) is set
-  (`WindowManager.js:407` ≡ `View.cpp:136–143`), and the pane appears on the HUD
+  (`WindowManager.js:408` ≡ `View.cpp:136–143`), and the pane appears on the HUD
   canvas only through that draw.
 
 ## Quick Save and Help on the left panel

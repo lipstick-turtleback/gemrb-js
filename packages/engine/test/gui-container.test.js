@@ -597,7 +597,11 @@ test("SetEncumbranceLabels preserves BG2 font thresholds and IWD2/PST text/color
 		setColor: (control, color) => colors.push(color),
 	});
 	assert.equal(window.getControl(1).text, "90:\n\n100:");
-	assert.deepEqual(colors.slice(-2), [ColorYellow, ColorRed]);
+	assert.deepEqual(
+		colors.slice(-2),
+		[ColorYellow, ColorWhite],
+		"the limit stays plain (MAXWEIGHT-1)",
+	);
 	pc.getStat = () => 101;
 	setEncumbranceLabels(window, 1, null, pc, () => font, {
 		isPST: true,

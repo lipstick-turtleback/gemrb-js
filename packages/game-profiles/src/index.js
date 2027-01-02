@@ -64,6 +64,7 @@ import { pstee } from "./pstee.js";
  * @property {Readonly<Record<string, number>>} [surgeTexts] BG2:EE's number of each wild surge message → the game's own
  * @property {readonly string[]} [creatures] rows of avatars.2da for creatures that only this game has (IWDCREATURE-1)
  * @property {ReadonlyArray<readonly number[]>} [creatureStances] animation, pose without art, the pose drawn instead
+ * @property {readonly number[]} [defaultActions] the first three buttons of the action bar, where a hero's own follow (SAVEBAR-1)
  * @property {Record<string,number[]>} [modalMessages] beginning and end of each modal action
  * @property {Record<string,number[]>} [inventoryEmblems] centres painted into the inventory background instead of a separate picture
  * @property {number} [mageSlots] known spells in the larger mage grid

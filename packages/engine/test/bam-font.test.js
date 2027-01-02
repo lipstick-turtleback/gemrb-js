@@ -208,3 +208,15 @@ test("BG2:EE: a dash and an accented letter use the glyph the font has (FONTDASH
 	assert.equal(drawn, 18);
 	assert.notEqual(icons.findGlyph(stateGlyph(189)), icons.findGlyph(255));
 });
+
+test("the six pixel digits of Icewind Dale II stand five pixels apart, as in the original (DIGITSTEP-1)", () => {
+	const numbers = (width) => {
+		const digits = Array.from({ length: 10 }, () => new Sprite2D(new Region(0, 0, width, 7)));
+		const unit = new Sprite2D(new Region(0, 0, 13, 7));
+		const order = Array.from({ length: 11 }, (_, i) => i);
+		const factory = new AnimationFactory("N", [...digits, unit], [new CycleEntry(11, 0)], order);
+		return loadBamFontFromFactory(factory, "N");
+	};
+	assert.equal(numbers(6).stringSizeWidth("90:"), 5 + 5 + 13);
+	assert.equal(numbers(10).stringSizeWidth("90:"), 10 + 10 + 13, "the Enhanced Editions");
+});

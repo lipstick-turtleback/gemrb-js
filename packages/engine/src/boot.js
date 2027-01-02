@@ -5800,6 +5800,10 @@ export async function bootEngine({
 	});
 	tlkImporter.probeEndingNewline();
 
+	// SAVEBAR-1: iwd2/Start.py:28 does this on the title page, which a save opened at once never shows.
+	const actions = gameProfile({ gameType }).defaultActions;
+	if (actions) Actor.prototype.setDefaultActions.call(null, true, ...actions);
+
 	let auxLoad = 0;
 	async function readSaveAux(archive) {
 		const [toh, tot] = await Promise.all([
