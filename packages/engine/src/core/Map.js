@@ -22,6 +22,7 @@ import {
 import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import { error as fatalError, log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { Orient } from "@gemrb-js/formats/core/Orientation.js";
+import { PluginMgr } from "@gemrb-js/formats/core/PluginMgr.js";
 import {
 	Point,
 	Region,
@@ -236,6 +237,8 @@ const WF_DISABLED = 0x80; // Polygon.h:64
 // PlayAreaSong's function-static silentAreas (Map.cpp:2222): shared by every map for the
 // process lifetime, so a reloaded area still remembers it gave up.
 const silentAreas = new Set();
+// Port addition (NEXTGAME-1): upstream keeps it until the process ends. Here the next game may be another one.
+PluginMgr.Get().registerCleanup(() => silentAreas.clear());
 // MapReverb.h:9 — MapReverb::id_t is uint8_t; 0xFF marks "no reverb id" (was -1 until r1325).
 const EFX_PROFILE_REVERB_INVALID = 0xff;
 // DrawPortal's statics (Map.cpp:403–405): the hardcoded PST portal effect and its refresh window.

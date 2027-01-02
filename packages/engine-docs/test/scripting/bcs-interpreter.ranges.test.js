@@ -5,7 +5,7 @@
 // (int0+1)² in DiffMode int1 (Triggers.cpp:1545–1590; SquaredDistance is plain
 // dx²+dy², Geometry.cpp:67–72). So Range(4) reaches five tiles — 80 px in x or
 // 60 px in y — not five pixels, and Range(0) accepts a target inside the same
-// 16×12 cell. Port anchor: StatTriggerLinks.js:685–716 (`rangeTrigger`).
+// 16×12 cell. Port anchor: StatTriggerLinks.js:686–717 (`rangeTrigger`).
 import assert from "node:assert/strict";
 import test from "node:test";
 import { ScriptableType } from "@gemrb-js/engine/core/Core.js";

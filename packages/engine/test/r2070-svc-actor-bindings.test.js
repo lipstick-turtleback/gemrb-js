@@ -3,7 +3,7 @@
 // Three separate laws are pinned here, each one a defect the slice found:
 //  1. `getPlayerPortrait` is `GemRB.GetPlayerPortrait` (GUIScript.cpp:6047–6093): the
 //     GUI scripts pass a *party id*, but the port also lets them pass the Actor object
-//     it already holds — the same duck-typed bridge `actorOf` (GUIScript.js:2524) gives
+//     it already holds — the same duck-typed bridge `actorOf` (GUIScript.js:2525) gives
 //     every other global-id binding, so `GetPlayerPortrait(pc, 0)` never returns null.
 //  2. `RestParty`'s `ErrorMsg` is a **StrRef** (GUIScript.cpp:11642–11655), never the
 //     `strings.2da` row name `Game.canPartyRest` reports internally: MenuWindow.py:321–331

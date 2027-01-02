@@ -5,6 +5,7 @@
 // ResolveSpellIndex (:241–328), the 50-slot inventory (:902), and none of the BG-only rules.
 import assert from "node:assert/strict";
 import test from "node:test";
+import { PluginMgr } from "@gemrb-js/formats/core/PluginMgr.js";
 import { ByteWriter, writeFixed } from "@gemrb-js/formats/core/Streams/ByteWriter.js";
 import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import {
@@ -143,4 +144,13 @@ test("PST-SAVE-2: a CHR V2.2 header reads IWD2's 8 + 9 quick slots (CREImporter.
 	assert.equal(stats.SoundFolder, "MALE1");
 	assert.equal(stats.SoundSet, "SNDSET");
 	releaseMemoryCRE();
+});
+
+test("the spell lists go with their game (PLUGIN_CLEANUP, CREImporter.cpp:2797; NEXTGAME-1)", () => {
+	releaseMemoryCRE();
+	initSpellbook(services());
+	const first = resolveSpellIndex(0, 0, IE_IWD2_SPELL_INNATE, 0);
+	assert.notEqual(first, "");
+	PluginMgr.Get().runCleanup();
+	assert.equal(resolveSpellIndex(0, 0, IE_IWD2_SPELL_INNATE, 0), "");
 });

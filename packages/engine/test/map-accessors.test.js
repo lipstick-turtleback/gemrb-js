@@ -4,6 +4,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { PluginMgr } from "@gemrb-js/formats/core/PluginMgr.js";
 import { Point } from "@gemrb-js/formats/core/Region.js";
 import { AreaMap } from "../src/core/Map.js";
 import { P_EMPTY, P_FADE } from "../src/core/Particles.js";
@@ -337,6 +338,9 @@ test("PlayAreaSong: day/night -2, -1 continuation, process-wide silence, battle 
 	assert.equal(calls.pop(), "end");
 	area("SILENT01", [5, 5, 5, 5]).playAreaSong(0);
 	assert.equal(calls.pop(), "end", "a fresh map of the same area stays silent");
+	PluginMgr.Get().runCleanup(); // the next game may have an area of that name (NEXTGAME-1)
+	area("SILENT01", [5, 5, 5, 5]).playAreaSong(0);
+	assert.notEqual(calls.pop(), "end");
 
 	// a playlist that fails to load is disabled (:2270–2275)
 	area("FAULTY01", [9, 9, 9, 9], true).playAreaSong(0);

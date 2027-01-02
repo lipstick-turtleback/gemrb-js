@@ -59,7 +59,8 @@ Already on threads: enlarging pictures, finding shadows, mixing sound.
 3. **One object for a running game.** About 500 variables at the top of modules and 141 functions that set such things stand in for GemRB's
    globals. That is why a page can hold one game only, and why tests have to reset things. Begun with the largest group: the 58 members of GemRB's
    `Interface` are one object now (`newMembers` of `core/Interface.js`), and a new boot gets a new one. 444 variables are left, most of them the state
-   of one window script each. `check-structure.mjs` lets neither them nor the longest functions grow.
+   of one window script each, as in GemRB's Python; they stay. What else was kept from one game for the next is forgotten now (NEXTGAME-1).
+   `check-structure.mjs` lets neither them nor the longest functions grow.
 4. **The action bar.** Done: `bindActionsWindow` had 1,893 lines and has 762. Weapons, spells, items, songs and shapes, modal feats, the rows to
    choose from and the looks of a button are modules in `GUIScripts/actions/`.
 

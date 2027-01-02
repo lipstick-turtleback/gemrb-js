@@ -90,7 +90,7 @@ test("state override lifts the skip; under RULES_3ED race 190 keeps its scripts"
 	area.updateScripts(game);
 	assert.equal(helpless.ran, 2, "without an override the helpless actor is skipped");
 
-	// #isThirdEdition reads services.hasFeature on the map first (Map.js:927).
+	// #isThirdEdition reads services.hasFeature on the map first (Map.js:930).
 	area.services.hasFeature = (flag) => flag === GFFlags.RULES_3ED;
 	helpless.BaseStats[IE.IE_RACE] = 190;
 	helpless.Modified[IE.IE_RACE] = 190; // GetStat reads Modified

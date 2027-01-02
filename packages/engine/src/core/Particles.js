@@ -23,6 +23,7 @@ import { strtounsigned } from "@gemrb-js/formats/core/globals.js";
 import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import { log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { clampToOrientation } from "@gemrb-js/formats/core/Orientation.js";
+import { PluginMgr } from "@gemrb-js/formats/core/PluginMgr.js";
 import { Point, Region } from "@gemrb-js/formats/core/Region.js";
 import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
 import { RAND } from "@gemrb-js/formats/core/RNG.js";
@@ -58,6 +59,10 @@ const sparkcolors = Array.from({ length: MAX_SPARK_COLOR }, () =>
 	Array.from({ length: MAX_SPARK_PHASE }, () => new Color()),
 );
 let inited = false;
+// Port addition (NEXTGAME-1): upstream keeps it until the process ends. Here the next game may be another one.
+PluginMgr.Get().registerCleanup(() => {
+	inited = false;
+});
 
 /** TranslateColor (Particles.cpp:21–30) — "RGB(r,g,b)" or a packed dword. */
 function translateColor(value, color) {

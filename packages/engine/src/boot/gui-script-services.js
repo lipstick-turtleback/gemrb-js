@@ -457,7 +457,7 @@ export function createGuiScriptServices(boot) {
 			/** GemRB.GetSprite (GUIScript.cpp:3520–3564) — the binding the GUI scripts call
 			 * as `GetSprite(resref[, grad, cycle, frame, size])`. A **method**, because
 			 * `installPythonBindings` resolves `PY_BINDINGS.GetSprite` through
-			 * `callAlias`'s `fn.apply(svc, args)` (GUIScript.js:4629–4641): a `(gs, …)`
+			 * `callAlias`'s `fn.apply(svc, args)` (GUIScript.js:4635–4647): a `(gs, …)`
 			 * arrow would read the resref as the facade. Until r2081 no camel seam existed,
 			 * so every `GemRB.GetSprite` call fell into the "facade has no seam" log. */
 			getSprite(source, palidx = -1, cycle = 0, frame = 0, size = 0) {

@@ -345,6 +345,10 @@ process exit, so the port has to reproduce both halves — and the one that matt
   (`PluginMgr.cpp:51–67`) had no registrations and no callers, and the cache slot was released only by the
   _next_ boot — so a second boot ran with two full graphs (158.7 MB heap + 246.7 MB AB across a 6-area
   re-boot).
+- **What upstream remembers until its process ends** is forgotten here with the game, because the next one may be another: each module that keeps such a
+  thing registers a function with `PluginMgr.registerCleanup`, and `destroyInterface()` runs them (NEXTGAME-1). So go the missing `xpbonus.2da` and
+  `difflvls.2da` (`GameData.cpp:1007–1042`), the silent areas (`Map.cpp:2222`), the colours of sparks (`Particles.cpp:32–54`), the special items, the store at the right, the stream of the INI trigger
+  (`Triggers.cpp:4775–4788`) and the spell lists of IWD2 (`CREImporter.cpp:2797`).
 - **`eng.dispose()` is the host-facing teardown** (idempotent): cache `dispose()` → `activeResourceCache
 = null` → `destroyInterface()`. Measured on the fixed tree: 172.2 MB heap + 242.4 MB AB booted for a
   campaign + 3 areas → **41.2 MB / 0.2 MB after `dispose()` and dropping the handle**, against a 37.0/0.1

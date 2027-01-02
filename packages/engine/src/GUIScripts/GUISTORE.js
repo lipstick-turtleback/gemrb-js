@@ -2540,7 +2540,7 @@ export function bindStoreRentWindow(win, footer, svc) {
 		}
 		const restTable = svcInner.gameData?.loadTable?.("restheal", true) ?? null;
 		const healFor = restTable?.queryFieldSigned(index, 0) ?? 0; // GUISTORE.py:1943–1944
-		// GemRB.RestParty (GUIScript.js:4399, GUIScript.cpp:11617–11655) — the binding's own
+		// GemRB.RestParty (GUIScript.js:4405, GUIScript.cpp:11617–11655) — the binding's own
 		// name is capitalised, like GetRumour below: the GUIScript service object carries the
 		// Python binding names, not the boot facade's camelCase seams (r2208).
 		if (!svcInner.RestParty) {

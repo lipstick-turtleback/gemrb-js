@@ -16,7 +16,7 @@
 // statement ever disagree, in either direction.
 //
 // Oracle: plugins/GUIScript/GUIScript.cpp:12830–13118. Port:
-// packages/engine/src/plugins/GUIScript/GUIScript.js:2949–4772.
+// packages/engine/src/plugins/GUIScript/GUIScript.js:2955–4778.
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";

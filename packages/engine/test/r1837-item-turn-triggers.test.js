@@ -5,6 +5,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { PluginMgr } from "@gemrb-js/formats/core/PluginMgr.js";
 import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { ScriptableType } from "../src/core/Core.js";
 import { statTriggerLinks } from "../src/core/GameScript/StatTriggerLinks.js";
@@ -199,4 +200,23 @@ test("INI answers 0 when the game exposes no baldur/engine lua stream (Triggers.
 		0,
 		"the cached null keeps answering 0",
 	);
+});
+
+test("INI asks the next game for its own stream (NEXTGAME-1)", () => {
+	let asked = 0;
+	const gameData = { getResourceStream: () => void asked++ };
+	const ask = () =>
+		handlers.ini(
+			null,
+			trig({ string0Parameter: "Volume", int0Parameter: 100 }),
+			rt({ game: { services: { gameData } } }),
+		);
+	PluginMgr.Get().runCleanup();
+	ask();
+	ask();
+	assert.equal(asked, 2, "baldur and engine, once for a game");
+	PluginMgr.Get().runCleanup();
+	ask();
+	assert.equal(asked, 4);
+	PluginMgr.Get().runCleanup();
 });

@@ -535,3 +535,11 @@ Pictures of windows (`PVRZ`) are still unpacked on the page: 14 ms for the large
   new ones, as a new `Interface` does in C++ (Interface.h).
 - **The hotkey is taken off the host's `EventMgr` first.** That one may serve the next game too, and the old callback would have held the old game in memory.
 - **`check-structure.mjs`** counts the variables at the top of modules (444) and the lines of the longest functions. Both may only fall.
+
+## 2027-01-02 — What one game leaves for the next
+
+- All variables at the top of the modules in `core/` and `plugins/` were read, and those of the window scripts left out. Eight kept something of a game's files for the next
+  game (NEXTGAME-1). The others are counters, warnings given once, seams that each boot sets again, or tables of numbers that are the same in every game.
+- **They register with `PluginMgr`,** as `PLUGIN_CLEANUP` does in C++, and not in a second list. `xpBonusIgnore` and its like keep upstream's law within one game.
+- **The window scripts keep their variables:** each stands for a global of the Python module of the same name, which is set when its window opens. To gather them would
+  move the port away from what it is compared with, and change nothing for the player.

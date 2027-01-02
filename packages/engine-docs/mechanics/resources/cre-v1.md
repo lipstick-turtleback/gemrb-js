@@ -256,10 +256,10 @@ Synthetic tests pin dead/sleep poses and the signed sentinel; a real-disc test
 checks all six DSTHIEF area actors before any world tick. The stored effect
 blocks and the spellbook are imported, not just decoded: `importCreature`
 appends every saved effect to the actor's own queue in file order with its
-timing intact (`CREImporter.js:823–835`; upstream `CREImporter.cpp:919–927`),
+timing intact (`CREImporter.js:825–837`; upstream `CREImporter.cpp:919–927`),
 and `readSpellbook` rebuilds the pages, then the known and memorized lists —
 refusing a duplicate page and an out-of-range memorized index, and logging a
-dangling entry (`CREImporter.js:66–126`, called at `:684`; upstream
+dangling entry (`CREImporter.js:67–127`, called at `:684`; upstream
 `ReadSpellbook`, `CREImporter.cpp:1151`) — with `GetSpellMemorization` reading
 `Number2` and then deliberately storing `Number` in both counts (`:739`,
 `:755–756`), as the codec does. Both are pinned by

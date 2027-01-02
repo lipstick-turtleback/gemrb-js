@@ -59,7 +59,7 @@ function harness({ partySize = 6, inParty = 1, pileItem = null, drops = [] } = {
 			return ASI.SUCCESS;
 		},
 		inventory: {
-			// an empty pile is an *out-of-range* slot: `getContainerItem` (GUIScript.js:1200)
+			// an empty pile is an *out-of-range* slot: `getContainerItem` (GUIScript.js:1201)
 			// dereferences ci.ItemResRef unguarded, exactly as GemRB_GetContainerItem
 			// (GUIScript.cpp:6859–6862) does — upstream has no hole to model here.
 			getSlotCount: () => (pileItem ? 3 : 0),

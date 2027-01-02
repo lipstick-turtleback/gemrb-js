@@ -84,7 +84,7 @@ export const FOLDED = {
 	"core/Interface.cpp:LoadGame":
 		"boot.js + SaveGameAREExtractor: the whole load path is the boot sequence — the two LoadProgress marks, the ARE extractor, the GAM/WMP importers and the ambient reset (Interface.cpp:2512–2626); the SAV/ARE extraction law lives in core/SaveGameAREExtractor.js",
 	"core/Interface.cpp:AbilityTables":
-		"GameData.getAbilityTables lazily loads the same six bonus tables and keeps the strmodex 101-row rule (GameData.js:691, Interface.cpp:88–137)",
+		"GameData.getAbilityTables lazily loads the same six bonus tables and keeps the strmodex 101-row rule (GameData.js:697, Interface.cpp:88–137)",
 	"core/Interface.cpp:GetGUIScriptEngine":
 		"the GUI-script engine is an injected plugin: boot builds it and Game reads it as services.guiScriptEngine (Interface.cpp:1690, rule 14)",
 	"core/Interface.cpp:Main":
@@ -145,7 +145,7 @@ export const FOLDED = {
 		"eraseContentAt / eraseContentRange — parent cleared, layout row dropped, layoutPoint reset, ContentRemoved, then the contents splice; the range form walks with the shrinking end index (TextContainer.js:525–542; TextContainer.cpp:429–449)",
 	"core/Map.cpp:Spawns":
 		"readSpawnGroups, core/Spawn.js:31 — the spawngrp 2DA reader (Map.cpp:59–83)",
-	"core/Map.cpp:MapNote": "the MapNote class constructor, core/Map.js:252 (Map.cpp:144–157)",
+	"core/Map.cpp:MapNote": "the MapNote class constructor, core/Map.js:255 (Map.cpp:144–157)",
 	// Renamed: the port returns the out-parameters instead of taking references.
 	// GetClabIWD2 stays deliberately unported until Phase 7 (IWD2), so it is NOT
 	// folded — the census must keep reporting it.

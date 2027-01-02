@@ -25,6 +25,7 @@ import {
 } from "@gemrb-js/formats/core/ie_types.js";
 import { defaultRuntimeLog } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { getOrient } from "@gemrb-js/formats/core/Orientation.js";
+import { PluginMgr } from "@gemrb-js/formats/core/PluginMgr.js";
 import { GemPolygon } from "@gemrb-js/formats/core/Polygon.js";
 import { Point, SearchmapPoint } from "@gemrb-js/formats/core/Region.js";
 import { GA, IE } from "@gemrb-js/formats/includes/ie_stats.js";
@@ -3076,3 +3077,7 @@ function rollBones(runtime, dice, size, add) {
 
 // Upstream function-local static (Triggers.cpp:4779): resolved once per process.
 let iniStream;
+// Port addition (NEXTGAME-1): upstream keeps it until the process ends. Here the next game may be another one.
+PluginMgr.Get().registerCleanup(() => {
+	iniStream = undefined;
+});

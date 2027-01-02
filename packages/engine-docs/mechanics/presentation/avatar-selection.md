@@ -413,7 +413,7 @@ index, its rows 1..N are that index's replacement gradients, the pick is a unifo
 back to the first column's browns (`:787–799`). **The table is not absent**: both
 the BG2 demo and BG2:EE index `randcolr.2da` (type `0x3F4`), measured by
 [the palette measurement test](../../test/presentation/avatar-selection.palette.test.js),
-so this is a live path; the port implements it (`CREImporter.js:104–138`).
+so this is a live path; the port implements it (`CREImporter.js:105–139`).
 
 Port: `packages/engine/src/core/Paperdoll.js` (`palettesFromImageRows`,
 `setupPaperdollPalette`, from `CharAnimations.cpp:3065–3095` and

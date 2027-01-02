@@ -27,6 +27,7 @@ import {
 	validUnsignedNumber,
 } from "@gemrb-js/formats/core/globals.js";
 import { ieStrRef, isStar, RESREF_SIZE, resRefEquals } from "@gemrb-js/formats/core/ie_types.js";
+import { PluginMgr } from "@gemrb-js/formats/core/PluginMgr.js";
 import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
 import { parseBamSync } from "@gemrb-js/formats/plugins/BAMImporter/BAMImporter.js";
@@ -225,6 +226,11 @@ const XP_BONUS_ROWS = Object.freeze(["PICK_LOCK", "DISARM_TRAP", "LEARN_SPELL"])
 // GameData.cpp:1007–1021 — the ignore-latch is a function-local static (process
 // lifetime); mirror it module-level like xpBonusIgnore.
 let difficultyIgnore = false;
+// Port addition (NEXTGAME-1): upstream keeps it until the process ends. Here the next game may be another one.
+PluginMgr.Get().registerCleanup(() => {
+	xpBonusIgnore = false;
+	difficultyIgnore = false;
+});
 
 /**
  * TranslateStat (Interface.cpp:4152–4168) — resolve a 2DA stat cell. A numeric

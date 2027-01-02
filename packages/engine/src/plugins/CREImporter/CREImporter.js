@@ -25,6 +25,7 @@ import { GFFlags } from "@gemrb-js/formats/core/globals.js";
 import { isStar, makeVariable, resRefEquals } from "@gemrb-js/formats/core/ie_types.js";
 import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { PluginMgr } from "@gemrb-js/formats/core/PluginMgr.js";
 import { RAND } from "@gemrb-js/formats/core/RNG.js";
 import { ByteWriter, writeFixed } from "@gemrb-js/formats/core/Streams/ByteWriter.js";
 import { GEM_STREAM_START } from "@gemrb-js/formats/core/Streams/DataStream.js";
@@ -209,6 +210,7 @@ export function releaseMemoryCRE() {
 	snglist = [];
 	shplist = [];
 }
+PluginMgr.Get().registerCleanup(releaseMemoryCRE); // PLUGIN_CLEANUP (CREImporter.cpp:2797); it was never registered
 
 /** GetSpellTable (CREImporter.cpp:342–355) — the last column of a one-column resref list. */
 function getSpellTable(tableRef, services) {

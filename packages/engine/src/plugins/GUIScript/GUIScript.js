@@ -23,6 +23,7 @@ import { BitOp, GFFlags, validSignedNumber } from "@gemrb-js/formats/core/global
 import { DiffMode, ieStrRef, RESREF_SIZE } from "@gemrb-js/formats/core/ie_types.js";
 import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { PluginMgr } from "@gemrb-js/formats/core/PluginMgr.js";
 import { Point, Region } from "@gemrb-js/formats/core/Region.js";
 import { ColorBlack } from "@gemrb-js/formats/core/RGBAColor.js";
 import { RAND, roll } from "@gemrb-js/formats/core/RNG.js";
@@ -2588,6 +2589,11 @@ export function hasSpecialSpell(gs, actor, specialType, useup = 0) {
 // ReadSpecialItems (GUIScript.cpp:7804–7816) — itemspec.2da: row name = resref,
 // column 0 = the special-use bitfield (1 = identify). Cached like the C++ statics.
 let specialItems = null;
+// Port addition (NEXTGAME-1): upstream keeps it until the process ends. Here the next game may be another one.
+PluginMgr.Get().registerCleanup(() => {
+	specialItems = null;
+	rhStore = null;
+});
 
 function readSpecialItems(gs) {
 	const table = gs.gameData.loadTable?.("itemspec") ?? null;

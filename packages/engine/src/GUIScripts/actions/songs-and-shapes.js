@@ -77,7 +77,7 @@ export function createSongsAndShapes(bar) {
 		// does not take the timing word yet, so it applies the binding's own default (9,
 		// INSTANT_PERMANENT_AFTER_BONUSES, :11812); both are permanent and live, the
 		// difference is which pass reads the effect. Recorded as a deviation for the
-		// coordinator (GUIScript.js:332 needs the timing parameter).
+		// coordinator (GUIScript.js:333 needs the timing parameter).
 		applyNamedEffect(pc, "ChangeBardSong", 0, idx, qsong);
 		return true;
 	}

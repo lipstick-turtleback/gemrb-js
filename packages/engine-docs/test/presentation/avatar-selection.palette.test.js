@@ -8,7 +8,7 @@
 //     256 × 120 @24 bpp, in bgee/bg1/pst/iwd — the bg2ee pack carries no bitmap;
 //   * `randcolr.2da` is indexed by both measured installs (type 1012 = 0x3F4, 2DA),
 //     so CREImporter::SetupColor (CREImporter.cpp:761–800) is *not* a pass-through
-//     there — the port implements the remap in CREImporter.js:101–135.
+//     there — the port implements the remap in CREImporter.js:102–136.
 // The oracle checkout is read where the bitmap lives (skipped when absent); the
 // KEY rows and the ini come from files the tree always has.
 
