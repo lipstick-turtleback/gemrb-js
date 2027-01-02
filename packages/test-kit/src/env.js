@@ -38,6 +38,10 @@ if (process.env.GRB_MEM_GUARDED !== "1") {
 await import("./assert-bounds.js");
 await import("./memory-probe.js");
 
+// No test may read the player's own folder (~/Documents): its portraits and overrides would change results, and macOS
+// holds the process until the person answers whether it may (OWNFOLDER-1).
+process.env.GRB_USER_PROFILE ??= "";
+
 if (process.env.GRB_TEST_EE === undefined) process.env.GRB_TEST_EE = "1";
 // Icewind Dale is not on every machine that has the other two: its checks run where it is.
 if (process.env.GRB_TEST_IWDEE === undefined)

@@ -118,7 +118,7 @@ test("the PCF table is the oracle's: 51 named slots at their exact stat indices 
 
 test("every named slot is bound on a real Actor: no slot is skipped silently (registerDefaultPCFs)", () => {
 	const { actor } = scene();
-	// `if (fn) this.registerPCF(...)` in Actor.js:5115–5117 drops an unbound name without a word,
+	// `if (fn) this.registerPCF(...)` in Actor.js:5111–5113 drops an unbound name without a word,
 	// so the law is the *registry*, not the table text.
 	for (const [stat, name] of Object.entries(TABLE)) {
 		assert.equal(

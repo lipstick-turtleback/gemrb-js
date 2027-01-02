@@ -88,8 +88,11 @@ harness run reports the probe instead of answering it (rule 12; upstream's `DirE
 Both mean "no profile folder", which is exactly what upstream's silent `DirExists` returns on
 this machine, so the home arm mounts nothing and the boot continues. A machine that _has_ the
 profile folder (or grants Full Disk Access) mounts the five home sources instead — see
-`r1709-profile-sources-real.test.js`. The test's accepted-line set allows these two lines by
-pattern because the path is machine-specific.
+`r1709-profile-sources-real.test.js`.
+
+macOS may also **ask the person** first, and the program stands still until they answer. So tests and prepared moments look at no
+profile folder (OWNFOLDER-1): the test runner sets `GRB_USER_PROFILE` empty, and `bootOnSaves` passes none. The same variable
+names another folder for a run by hand.
 
 ## BG:EE (`engine_mode = 0`) boot lines
 

@@ -235,6 +235,7 @@ import { ArmorType } from "./CharAnimations.js";
 // Inventory.cpp:528–530 DisplayMsgCentered(HCStrings::LostItem, FT_ANY, GUIColors::XPCHANGE)
 import { FT, GUIColors } from "./DisplayMessage.js";
 import { createItemCore } from "./GameScript/GSUtils.js";
+import { memoSvc } from "./ServiceCache.js";
 import { StoreActionType } from "./Store.js";
 
 // --- static slot indices (Inventory.cpp:27–39), set from SLOTTYPE.2DA ---
@@ -405,7 +406,7 @@ export class Inventory {
 
 	// --- service accessors ---
 	svc() {
-		return {
+		return memoSvc(this, "_svcInventory", null, () => ({
 			getItem: () => null,
 			freeItem: () => {},
 			hasFeature: () => false,
@@ -444,7 +445,7 @@ export class Inventory {
 			querySlotFlags: () => 0, // slottypes flags; bit 1 = stealable slot
 			querySlot: (slot) => slot, // inventory index → real equip slot
 			...this.services,
-		};
+		}));
 	}
 
 	/**

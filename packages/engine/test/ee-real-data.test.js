@@ -523,12 +523,8 @@ test("EE boot and area loading report only the known startup diagnostics", {
 		// (Interface.cpp:425), so a host whose default font directory is absent logs this.
 		"WARN [ResourceManager] Invalid path given: /usr/share/fonts/TTF (CustomFonts)",
 	]);
-	// The user-profile probe is machine-specific: macOS TCC denies ~/Documents, so VFS reports
-	// the EPERM instead of answering (docs/engine/verification/known-issues.md, "The EE user-profile probe").
-	// Upstream's silent DirExists means the same thing — no profile folder, nothing mounted.
-	const PROFILE_PROBE = /^WARN \[VFS\] (?:ResolveCase|DirExists) failed for .*Documents.*EPERM/;
 	assert.deepEqual(
-		[...new Set(seen)].filter((line) => !KNOWN.has(line) && !PROFILE_PROBE.test(line)),
+		[...new Set(seen)].filter((line) => !KNOWN.has(line)),
 		[],
 		"no startup diagnostic outside docs/engine/verification/known-issues.md",
 	);

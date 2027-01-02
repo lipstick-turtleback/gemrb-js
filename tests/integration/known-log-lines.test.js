@@ -30,8 +30,6 @@ const DOC = new URL("../../docs/engine/verification/known-issues.md", import.met
  * that documents it (`null` = the doc lists it by a different spelling, checked below by hand).
  */
 const ACCEPTED = [
-	{ match: /ResolveCase failed for/u, doc: "ResolveCase failed" },
-	{ match: /DirExists failed for/u, doc: "DirExists failed" },
 	{ match: /Invalid path given: /u, doc: "Invalid path given" },
 	{ match: /No Audio Driver Available/u, doc: "No Audio Driver Available" },
 	{ match: /No Video Driver Available/u, doc: "No Video Driver Available" },

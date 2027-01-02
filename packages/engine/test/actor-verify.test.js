@@ -155,7 +155,7 @@ test("resetStats: clears effect scratch, snapshots PrevStats, restores BaseStats
 	);
 	actor.anims = { checkColorMod: () => calls.push("checkColorMod") }; // Actor.cpp:2674–2676
 	actor.Modified[IE.IE_STR] = 18;
-	const oldModified = [...actor.Modified];
+	const oldModified = actor.Modified.slice();
 	actor.projectileImmunity.push(true);
 	actor.BardSong = "bard_song";
 	actor.spellStates.fill(5);
@@ -176,7 +176,7 @@ test("resetStats: clears effect scratch, snapshots PrevStats, restores BaseStats
 
 	actor.Modified[IE.IE_STR] = 20;
 	const prevInit = actor.resetStats(true);
-	assert.deepEqual(prevInit, [...actor.BaseStats], "init snapshot is BaseStats");
+	assert.deepEqual(prevInit, actor.BaseStats, "init snapshot is BaseStats");
 	assert.equal(actor.InternalFlags & IF.INITIALIZED, IF.INITIALIZED, "IF_INITIALIZED latched");
 	assert.equal(actor.Modified[IE.IE_STR], 16);
 });

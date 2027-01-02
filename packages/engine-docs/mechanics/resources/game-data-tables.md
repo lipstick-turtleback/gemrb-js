@@ -84,7 +84,7 @@ Two fallbacks sit behind that, in this order:
    table default too, so `monkfist`'s `MFIST8` answers every level past 40.
    Upstream does not null-check that second `LoadTable` (`GameData.cpp:801–805`): an install
    with neither `fistweap` nor `monkfist` dereferences null. The port logs and answers `FIST`
-   instead (`packages/engine/src/core/GameData.js:1505–1509`), which is the only place
+   instead (`packages/engine/src/core/GameData.js:1506–1510`), which is the only place
    the two disagree on this path.
 2. `fistweap` missing and no EE flag → set `_ignoreFist` and return `"FIST"`
    for the rest of the boot.
@@ -135,7 +135,7 @@ then `IE_`-prefixed key. A name that resolves nowhere logs a WARNING and yields
 (`Interface.cpp:4161-4168`), **not** 0: callers compare against the sentinel.
 The same module-level `translateStat` serves `readDamageTypeTable`,
 `readSpellProtTable`, `getItemUse` and `resolveStatBonus`
-(`packages/engine/src/core/GameData.js:817,1192,1601,1925`).
+(`packages/engine/src/core/GameData.js:818,1193,1602,1926`).
 
 ## Item sounds — ReadItemSounds / GetItemSound / GetSwingCount
 

@@ -551,3 +551,12 @@ Pictures of windows (`PVRZ`) are still unpacked on the page: 14 ms for the large
   characters (NEXTGAME-2).
 - **The same test asks the collector for each closed game.** One list for reuse held Icewind Dale II (CLOSEDHELD-1). Lists that are kept to save memory are emptied after use,
   not before it.
+
+## 2027-01-02 — The slowest places
+
+- **All prepared moments were played for 900 ticks each, and the slowest profiled.** Dragonspear's castle took 11.9 ms a tick and takes 3.3 ms now. Two
+  causes were ours: a sound file read at every step (SOUNDREAD-1), and lists of services that were compared or built anew (SVCLISTS-1).
+- **The play is the same.** Fifteen moments in four games, 400 ticks each, were compared before and after: places, all statistics and the log are equal.
+- **`resetStats` hands out the old `Modified` as the snapshot.** It was copied, value by value, and then dropped. C++ copies because its array stays in place
+  (Actor.cpp:2688–2692); here the actor gets a new one in the same function.
+- **No test looks into the player's own folder** (OWNFOLDER-1). The engine still does for a player, as upstream does.

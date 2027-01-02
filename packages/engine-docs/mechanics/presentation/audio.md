@@ -148,6 +148,8 @@ sound before r1630 (voice waits, ambient chaining).
 
 ## 3. Behavioral bounds that must hold (and where they are pinned)
 
+- **One read for a play:** only `GetBuffer` reads the file, and only on a miss (`Playback.cpp:188–209`). Whether a name exists is asked once
+  in a game: armour asks at every step (SOUNDREAD-1, `engine-speed.test.js`).
 - **Decoded-buffer LRU:** `AudioBufferCache = LRUCache<BufferCacheEntry,
 BufferInUse>` (`core/Audio/BufferCache.h:32`), fixed entry count — **40** in
   `AudioPlayback` (`Playback.h:54`), **60** in `AmbientMgr` (`AmbientMgr.h:87`).

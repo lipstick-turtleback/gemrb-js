@@ -142,7 +142,7 @@ another spell.
   through `DirectlyCastSpell(Point)`, which passes `instant = true, noInterrupt = true`
   (`:1234`, `:1256`), so op 146 and the other internal casts never dirty the aura.
 - Item use arms the same cooldown (`Actor::UseItemPoint` `:9513,9525`, `Actor::UseItem`
-  `:9852,9876`; the port's `UI_NOAURA` flag is honoured at `Actor.js:11398,11394,11477,11491`).
+  `:9852,9876`; the port's `UI_NOAURA` flag is honoured at `Actor.js:11394,11390,11473,11487`).
 - `Scriptable::Update` decrements it once per tick while it is non-zero (`:165`), so the recovery
   is 100 ticks — a different number from the 90-tick round the casting time uses.
 - `Scriptable::AuraPolluted` (`:1626–1642`) reports `false` for a non-actor and for a clean aura;

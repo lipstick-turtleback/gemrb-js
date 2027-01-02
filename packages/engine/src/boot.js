@@ -1174,8 +1174,15 @@ export async function bootEngine({
 	// (Playback.cpp:94–178); used by DisplayString AND Projectile::MissileSound
 	// (Projectile.cpp:327–332) — projectile sounds take the same canonical path.
 	const hasSound = (ref) => MUSIC_SOUND_EXTS.some((ext) => scheduler.hasSync(ref, extToType(ext)));
+	// Asked for every footstep, and the files of a game do not change while it runs (SOUNDREAD-1).
+	// bound: five names at most for each sound that the game's tables and scripts name
+	const knownSounds = new Map();
+	const isSound = (ref) => {
+		if (!knownSounds.has(ref)) knownSounds.set(ref, hasSound(ref));
+		return knownSounds.get(ref);
+	};
 	const takeOf = corrects({ gameType }, "SOUNDTAKE-1")
-		? (ref) => soundTake(upper(ref), hasSound)
+		? (ref) => soundTake(upper(ref), isSound)
 		: upper;
 	const audioSvc = createSoundServices({
 		audioSettings,
@@ -1347,13 +1354,13 @@ export async function bootEngine({
 	const playSoundRes = (ref, opts = {}) => {
 		if (!ref) return null;
 		const key = takeOf(ref);
-		const bytes = readSoundBytesSync(scheduler, key, logger);
-		if (!bytes) return null;
+		// GetBuffer reads the file, and only a sound that it does not hold: a read here too was one for each footstep (SOUNDREAD-1).
 		// opts carries Pos/preset/channel from the engine call site: AudioPlayback::Play
 		// (Playback.cpp:61–87) — with a position the by-channel/spatial-voice preset,
 		// otherwise the named preset.
 		if (!audioPlaybackRef) {
-			logTo(logger, LOG_LEVEL.DEBUG, "Core", `${key}: no AudioPlayback yet — silent`);
+			if (readSoundBytesSync(scheduler, key, logger))
+				logTo(logger, LOG_LEVEL.DEBUG, "Core", `${key}: no AudioPlayback yet — silent`);
 			return null;
 		}
 		return opts.pos
@@ -5251,9 +5258,11 @@ export async function bootEngine({
 	// Interface::TooltipBG canonical store (Interface.h:321)
 	setTooltipBackground(tooltipBackground);
 
-	// Every actor reads this one list, thousands of times a tick (ServiceCache.js). It is complete
-	// here; a write after this line throws instead of reaching some actors late.
+	// Every actor, effect and table lookup reads these lists, thousands of times a tick (ServiceCache.js). They are
+	// complete here; a write after this line throws instead of reaching some readers late.
 	settleServices(actorServices);
+	settleServices(fxServices);
+	settleServices(gameData.services);
 
 	return {
 		scheduler,

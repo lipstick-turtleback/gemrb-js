@@ -52,7 +52,7 @@ export const ALIASES = {
 // "<upstream file>:<method>". Each entry must name where it lives.
 export const FOLDED = {
 	"core/Scriptable/Actor.cpp:GetClabIWD2":
-		"applyKit resolves the iwd2 kit clab through getIWD2KitIndex + the indexOf row (Actor.js:5332–5337; audit-actor-2026-12-06.md §2)",
+		"applyKit resolves the iwd2 kit clab through getIWD2KitIndex + the indexOf row (Actor.js:5328–5333; audit-actor-2026-12-06.md §2)",
 	"core/PathFinder.cpp:MakeCircleOffsetTable":
 		"TileProps.circleSpans reads the precomputed `circles` table built by plotCircle (PathFinder.cpp:71–78, Geometry.cpp:132–194)",
 	"core/PathFinder.cpp:StepCost":
@@ -84,7 +84,7 @@ export const FOLDED = {
 	"core/Interface.cpp:LoadGame":
 		"boot.js + SaveGameAREExtractor: the whole load path is the boot sequence — the two LoadProgress marks, the ARE extractor, the GAM/WMP importers and the ambient reset (Interface.cpp:2512–2626); the SAV/ARE extraction law lives in core/SaveGameAREExtractor.js",
 	"core/Interface.cpp:AbilityTables":
-		"GameData.getAbilityTables lazily loads the same six bonus tables and keeps the strmodex 101-row rule (GameData.js:697, Interface.cpp:88–137)",
+		"GameData.getAbilityTables lazily loads the same six bonus tables and keeps the strmodex 101-row rule (GameData.js:698, Interface.cpp:88–137)",
 	"core/Interface.cpp:GetGUIScriptEngine":
 		"the GUI-script engine is an injected plugin: boot builds it and Game reads it as services.guiScriptEngine (Interface.cpp:1690, rule 14)",
 	"core/Interface.cpp:Main":
@@ -166,7 +166,7 @@ export const FOLDED = {
 	"core/Game.cpp:AddJournalEntry":
 		"Journal.addJournalEntry + its #notify feedback path, core/Journal.js:75 (Game.cpp:1033–1102)",
 	"core/Scriptable/Actor.cpp:OfType":
-		"the local ofType helper inside Actor.sendDiedTrigger, Actor.js:3903 (Actor.cpp:5559–5575)",
+		"the local ofType helper inside Actor.sendDiedTrigger, Actor.js:3899 (Actor.cpp:5559–5575)",
 };
 
 // Every JS module's source, for relocations outside the ledger target.

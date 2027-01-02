@@ -29,11 +29,14 @@ export function homePathFromEnv(env = {}) {
 
 /**
  * UserProfilePath (VFS.cpp:549–586) over an injected environment and directory test.
+ * Port addition: `GRB_USER_PROFILE` names another folder, and empty means none. Tests set it empty: on a Mac the system asks
+ * the person before a program may open `~/Documents`, and the program stands still until they answer (OWNFOLDER-1).
  * @param {Record<string, string|undefined>} env
  * @param {(p: string) => boolean} isDir
  * @param {string} [platform] process.platform override (tests)
  */
 export function userProfilePathFromEnv(env = {}, isDir = () => false, platform = process.platform) {
+	if (env.GRB_USER_PROFILE !== undefined) return env.GRB_USER_PROFILE;
 	const home = homePathFromEnv(env);
 	if (!home) return "";
 	if (platform === "win32") return path.join(home, "Documents");

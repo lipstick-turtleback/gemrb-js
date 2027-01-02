@@ -791,7 +791,7 @@ const avPrefix = [];
 
 /** The `avprefix.2da` pass of InitActorTables (Actor.cpp:2250–2273).
  * `loadTable(ref)` resolves an `avType.avresref` to a table; `translateStat(name)` is
- * `core->TranslateStat` (`GameData.js:266`). */
+ * `core->TranslateStat` (`GameData.js:267`). */
 export function applyAvatarTables(tm, loadTable, translateStat) {
 	avBase = 0;
 	avPrefix.length = 0;
@@ -3717,13 +3717,9 @@ export class Actor extends Movable {
 		this.spellStates = new Array(this.spellStatesSize).fill(0);
 		this.AC?.ResetAll();
 		this.ToHit?.ResetAll();
-		let prev;
-		if (init) {
-			this.InternalFlags |= IF.INITIALIZED;
-			prev = [...this.BaseStats];
-		} else {
-			prev = [...this.Modified];
-		}
+		// `Modified` gets a new array below, so the old one is the snapshot and needs no copy
+		const prev = init ? this.BaseStats.slice() : this.Modified;
+		if (init) this.InternalFlags |= IF.INITIALIZED;
 		this.PrevStats = prev;
 		this.Modified = statArray(MAX_STATS, this.BaseStats);
 		return prev;

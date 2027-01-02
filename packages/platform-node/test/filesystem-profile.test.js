@@ -55,6 +55,14 @@ test("UserProfilePath follows the platform arms (VFS.cpp:549–586)", () => {
 	);
 });
 
+test("OWNFOLDER-1: GRB_USER_PROFILE stands in for the player's folder, and empty means none", () => {
+	const env = (GRB_USER_PROFILE) => ({ HOME: "/Users/alb", GRB_USER_PROFILE });
+	const never = () => assert.fail("no folder of the player is looked at");
+	assert.equal(userProfilePathFromEnv(env("/elsewhere"), never, "darwin"), "/elsewhere");
+	assert.equal(userProfilePathFromEnv(env(""), never, "darwin"), "");
+	assert.equal(new NodeFilesystem(".").userProfilePath(), "", "and that is how every test runs");
+});
+
 test("the profile folder sits outside the install root and is written absolutely", (t) => {
 	const root = mkdtempSync(join(tmpdir(), "grb-profile-root-"));
 	const profileRoot = mkdtempSync(join(tmpdir(), "grb-profile-home-"));

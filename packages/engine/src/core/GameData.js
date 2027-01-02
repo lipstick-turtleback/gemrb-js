@@ -43,6 +43,7 @@ import { RCCache } from "./Cache.js";
 import { IE_ANI } from "./CharAnimations.js";
 import { ScriptableType } from "./Core.js";
 import { Factory } from "./Factory.js";
+import { memoSvc } from "./ServiceCache.js";
 
 /**
  * The `CstrHashCI` equivalent for the ResRef-keyed caches (Cache.h:100–101): a ResRef is
@@ -427,7 +428,7 @@ export class GameData {
 	}
 
 	svc() {
-		return {
+		return memoSvc(this, "_svcGameData", null, () => ({
 			loadTable: () => null,
 			loadItem: () => null,
 			loadSpell: () => null,
@@ -440,7 +441,7 @@ export class GameData {
 			useAsLibrary: false,
 			getDictionaryValue: (_name, def) => def, // Interface `vars` (ReadRandomItems)
 			...this.services,
-		};
+		}));
 	}
 
 	/** GetCreature (GameData.cpp:49–58) — verified, unit-tested (r1848-gamedata-creature-upgrade.test.js). */

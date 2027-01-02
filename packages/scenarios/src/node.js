@@ -33,6 +33,7 @@ export async function bootOnSaves(root, { game = BG2EE, ...options } = {}) {
 		filesystem: new ArchiveFilesystem(new NodeFilesystem(root)), // with its expansion, as in the page
 		compression: nodeCompression,
 		config: { gamePath: root },
+		userProfilePath: "", // the player's own portraits and overrides stay out as well (OWNFOLDER-1)
 		...options,
 	});
 }

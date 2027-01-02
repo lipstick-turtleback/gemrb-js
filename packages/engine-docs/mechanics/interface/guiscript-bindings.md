@@ -59,21 +59,21 @@ and 219 names.
 ## What the port's table holds
 
 `PY_BINDINGS` (`packages/engine/src/plugins/GUIScript/GUIScript.js:3170–5033`) is one frozen
-object with 279 keys, and `installPythonBindings` (`:5028–5036`) copies every key onto the
+object with 279 keys, and `installPythonBindings` (`:5046–5054`) copies every key onto the
 facade `boot.js` builds (`guiScriptSvc()`; the host never builds one — see below). The values come in three shapes, and the shape decides how the call is made:
 
 | Value                               | Entries | At call time                                                      |
 | ----------------------------------- | ------: | ----------------------------------------------------------------- |
 | inline arrow `(gs, …) => …`         |     175 | `impl(svc, ...args)` — the facade is the first argument           |
 | bare reference `Name: someFunction` |      39 | same, through the referenced exported function of the same module |
-| string `Name: "seamName"`           |      65 | `callAlias` resolves `svc["seamName"]` per call (`:5021–5034`)    |
+| string `Name: "seamName"`           |      65 | `callAlias` resolves `svc["seamName"]` per call (`:5068–5082`)    |
 
 The string form exists because the facade is assembled elsewhere, not by this module: `boot.js`
 builds it (`guiScriptSvc()`, wrapped by `installPythonBindings` at `boot/gui-script-module.js:87`) and the host
 may add hook keys only inside `guiHooks.windowServices`. The seam is
 looked up when the script calls, and a facade without it logs
 `ERROR … the facade has no '…' seam; the call does nothing` rather than becoming a silent no-op
-(`:5021–5034`, mirroring upstream's `Missing function: {} from {}` at
+(`:5068–5082`, mirroring upstream's `Missing function: {} from {}` at
 `GUIScript.cpp:13441–13445`).
 
 **The surface is also pinned from the data side** (`guiscript-bindings-census.test.js`, r2122): a
