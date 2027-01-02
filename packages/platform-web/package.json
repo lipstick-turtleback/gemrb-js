@@ -19,13 +19,15 @@
 		"./zip": "./src/zip.js",
 		"./movies": "./src/movies.js",
 		"./area-film": "./src/area-film.js",
+		"./sound-thread": "./src/sound-thread.js",
 		"./time": "./src/time.js",
 		"./pathfinder-worker": "./src/pathfinder-worker.js",
 		"./pathfinder-worker-entry": "./src/pathfinder-worker-entry.js"
 	},
 	"peerDependencies": {
 		"@gemrb-js/engine": "*",
-		"@gemrb-js/formats": "*"
+		"@gemrb-js/formats": "*",
+		"@gemrb-js/sdl": "*"
 	},
 	"dependencies": {
 		"fflate": "^0.8.3"

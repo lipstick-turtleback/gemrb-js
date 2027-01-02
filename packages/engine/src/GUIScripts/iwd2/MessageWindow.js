@@ -28,6 +28,7 @@ import {
 	gameGetPartyGold,
 	getPlayerPortrait,
 } from "../../plugins/GUIScript/GUIScript.js";
+import { deleteControl } from "../GUIClasses.js";
 import { setupMenuWindowControls } from "../MenuWindow.js";
 import { GS } from "../MessageWindow.js";
 import { bindPortraitWindow } from "../PortraitWindow.js";
@@ -121,9 +122,10 @@ export function onLoad(svc) {
 	const sbar = opt.getControl(2);
 	sbar?.setAutoResizeFlags(AutoresizeFlags.ResizeVertical | AutoresizeFlags.ResizeRight, BitOp.SET);
 
-	// :40–41 — the cheat input field the CHU authors is removed outright.
+	// :40–41 — the cheat input field the CHU authors is removed outright. Upstream keeps it in no window;
+	// here it gives up its name too, which the next game loaded in the same process needs (LABELGONE-1).
 	const cheat = opt.getControl(3);
-	if (cheat) opt.removeSubview(cheat);
+	if (cheat) deleteControl(opt, cheat, "iwd2/MessageWindow");
 
 	// :43–47 — the portrait pane. Upstream calls PortraitWindow.OpenPortraitWindow(0, pos),
 	// whose `needcontrols = 0` selects window 1 of the pack (window 26 only for HOW with

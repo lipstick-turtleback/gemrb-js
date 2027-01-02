@@ -1876,7 +1876,11 @@ export function setBAM(gs, btn, resref, cycle, frame, pal = -1) {
 	// Button::SetBAM (GUIClasses.py:343–344) — GetSprite(resref, pal, cycle, frame)
 	let sprite = gs.gameData.getAnySprite(resref, cycle, frame, true);
 	// GetSprite (GUIScript.cpp:3556–3563): replace colors 4..15 with the gradient palette
-	if (sprite && pal >= 0) sprite = applyGradient(gs, sprite, pal) ?? sprite;
+	if (sprite && pal >= 0) {
+		const { plain } = sprite;
+		sprite = applyGradient(gs, sprite, pal) ?? sprite;
+		if (plain) sprite.plain = true; // Port addition (ICONRULE-1): the colored copy is the same kind of picture
+	}
 	btn.setPicture(sprite);
 	return btn;
 }

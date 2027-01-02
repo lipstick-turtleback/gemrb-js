@@ -31,7 +31,7 @@ export const MAY_USE = {
 	game: ["engine", "finer-pictures", "host", "platform-web", "scenarios", "screen-filters", "sdl"],
 	"picture-check": ["engine", "host", "platform-web", "scenarios", "sdl", "test-kit", "zone-check"],
 	"platform-node": ["formats"],
-	"platform-web": ["engine", "formats"],
+	"platform-web": ["engine", "formats", "sdl"],
 	scenarios: ["engine", "formats", "platform-node", "test-kit"],
 	"screen-filters": [],
 	"shadow-finder": ["upscalers"],

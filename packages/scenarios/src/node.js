@@ -51,8 +51,9 @@ export async function loadDebugSave(eng, root, id) {
 	const dir = join(root, findDebugSave(eng, recipe.id).getPath());
 	const read = (extension) => {
 		const file = readdirSync(dir).find((name) => name.toLowerCase().endsWith(extension));
-		return new Uint8Array(readFileSync(join(dir, file)));
+		return file && new Uint8Array(readFileSync(join(dir, file)));
 	};
-	await eng.loadSavedGame({ gam: read(".gam"), sav: read(".sav") });
+	// Only the original games have the world map beside the save.
+	await eng.loadSavedGame({ gam: read(".gam"), sav: read(".sav"), wmp: read(".wmp") });
 	return recipe;
 }

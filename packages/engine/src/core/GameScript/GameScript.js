@@ -638,10 +638,11 @@ export class ScriptRuntime {
 				}
 			} else {
 				const filter = overrider.objectFilters[0];
+				// Who is not there to be taken away is not missed (QUIETLOG-10): scripts do so before a scene, to be safe.
 				if (!(filter >= 21 && filter < 27))
 					this.#logMissing(
 						sender,
-						"error",
+						verb === "destroyself" ? "message" : "error",
 						overrider.objectName,
 						`ActionOverride failed: target ${dumpObject(overrider, false).trim()}, action ${this.getActionName(id)} (${id}), sender ${sender.scriptName || sender.Type}`,
 					);
@@ -680,7 +681,8 @@ export class ScriptRuntime {
 			);
 		}
 		// Port addition (owner request: no silent target failures): an action whose
-		// target object selects nothing is reported once per start. Player2–6 are
+		// target object selects nothing is reported once per start, here, with its name; what the actions say of it
+		// themselves is for debugging (QUIETLOG-9). Player2–6 are
 		// exempt for the same reason as ActionOverride above (GameScript.cpp:2295).
 		const targetObject = action.objects?.[1];
 		if (firstDispatch && targetObject && this.matching?.getScriptableFromObject) {

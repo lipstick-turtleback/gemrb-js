@@ -218,6 +218,7 @@ export class TimeStruct {
 		this.day_sec = 0;
 		this.day_size = 0;
 		this.fade_default = 20;
+		this.starting_time = 0;
 		this.fade_reset = 0;
 	}
 
@@ -254,6 +255,7 @@ export class TimeStruct {
 		this.day_size = this.day_sec * this.defaultTicksPerSec;
 		this.fade_reset = query("FADE_RESET", "DURATION");
 		this.fade_default = query("FADE_DEFAULT", "DURATION");
+		this.starting_time = query("STARTING_TIME", "DURATION"); // Interface.cpp:914
 		return true;
 	}
 }

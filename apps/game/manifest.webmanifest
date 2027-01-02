@@ -4,7 +4,7 @@
 	"scope": "./",
 	"name": "GemRB.js",
 	"short_name": "GemRB.js",
-	"description": "Play the Enhanced Editions of Baldur’s Gate and Baldur’s Gate II from your own game folders.",
+	"description": "Play Baldur’s Gate, Baldur’s Gate II and both Icewind Dales from your own game folders.",
 	"lang": "en",
 	"display": "standalone",
 	"background_color": "#0a141c",
@@ -31,11 +31,25 @@
 			"label": "Baldur’s Gate: the gardens of Candlekeep"
 		},
 		{
+			"src": "./previews/glacier.webp",
+			"sizes": "1200x675",
+			"type": "image/webp",
+			"form_factor": "wide",
+			"label": "Icewind Dale: a remorhaz in the caves of the glacier"
+		},
+		{
 			"src": "./previews/dragonspear-camp.webp",
 			"sizes": "1200x675",
 			"type": "image/webp",
 			"form_factor": "wide",
 			"label": "Siege of Dragonspear: a camp under the castle"
+		},
+		{
+			"src": "./previews/white-dragons.webp",
+			"sizes": "1200x675",
+			"type": "image/webp",
+			"form_factor": "wide",
+			"label": "Icewind Dale II: a cave of dragons"
 		},
 		{
 			"src": "./previews/docks-at-night.webp",
@@ -45,25 +59,18 @@
 			"label": "Baldur’s Gate II: the Docks at night"
 		},
 		{
-			"src": "./previews/baldurs-gate-fair.webp",
+			"src": "./previews/crystal-tower.webp",
 			"sizes": "1200x675",
 			"type": "image/webp",
 			"form_factor": "wide",
-			"label": "Baldur’s Gate: the fair in the city"
+			"label": "Icewind Dale: the crystal tower over Easthaven"
 		},
 		{
-			"src": "./previews/dragonspear-palace.webp",
+			"src": "./previews/rivers-of-fire.webp",
 			"sizes": "1200x675",
 			"type": "image/webp",
 			"form_factor": "wide",
-			"label": "Siege of Dragonspear: Assassins in the palace"
-		},
-		{
-			"src": "./previews/saradush-meteor-swarm.webp",
-			"sizes": "1200x675",
-			"type": "image/webp",
-			"form_factor": "wide",
-			"label": "Baldur’s Gate II: Throne of Bhaal: a meteor swarm at Saradush"
+			"label": "Icewind Dale II: rivers of fire"
 		}
 	]
 }

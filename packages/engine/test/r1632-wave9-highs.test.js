@@ -339,15 +339,13 @@ test("r1632 w9-GAMESCRIPT-2: AddStoreItem refuses a negative repeat count instea
 	assert.equal(added.length, 3, "a positive count still repeats");
 });
 
-test("r1632 w9-SCRIPTABLE-5: the actor services read the live RealTime/Ticks clock (Actor.cpp:2842–2845, 2886)", () => {
-	const game = { gameTime: 100, realTime: 500, Ticks: 42, combatCounter: 0 };
-	const actor = mkActor({ game });
+test("r1632 w9-SCRIPTABLE-5: the actor services read the live Ticks clock (Actor.cpp:2886), and the start of the game's own (:2835)", () => {
+	const game = { gameTime: 100, Ticks: 42, combatCounter: 0 };
+	const actor = mkActor({ game, startingTicks: 31500 });
 	const svc = actor.svc();
-	assert.equal(svc.realTime, 500, "Game::RealTime reaches the chargen guard");
+	assert.equal(svc.startingTicks, 31500, "core->Time.startingTime reaches the chargen guard");
 	assert.equal(svc.ticks, 42, "Game::Ticks reaches the immobile step reset");
 	// the seams are re-read per call, so a rotating clock is visible immediately
-	game.realTime = 5000;
 	game.Ticks = 99;
-	assert.equal(actor.svc().realTime, 5000);
 	assert.equal(actor.svc().ticks, 99);
 });

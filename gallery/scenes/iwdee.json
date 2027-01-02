@@ -1,0 +1,190 @@
+{
+	"game": "Icewind Dale Enhanced Edition",
+	"defaults": {
+		"window": [3840, 2160],
+		"width": 2560,
+		"shader": "gsr",
+		"params": {
+			"density": "2",
+			"fineart": "1",
+			"outline": "1",
+			"circles": "0",
+			"grain": "1"
+		}
+	},
+	"scenes": [
+		{
+			"id": "kuldahar",
+			"group": "Icewind Dale",
+			"title": "Kuldahar, green under its great tree while the north freezes",
+			"scenario": "iwdee-kuldahar",
+			"steps": [
+				{
+					"press": "DONE"
+				},
+				{
+					"explore": true
+				},
+				{
+					"mouse": [1272, 420]
+				},
+				{
+					"wait": 3000
+				}
+			],
+			"opensWithText": true
+		},
+		{
+			"id": "easthaven-in-the-snow",
+			"group": "Icewind Dale",
+			"title": "Easthaven, where the story begins",
+			"scenario": "iwdee-easthaven",
+			"steps": [
+				{
+					"explore": true
+				},
+				{
+					"mouse": [1272, 420]
+				},
+				{
+					"wait": 3000
+				}
+			]
+		},
+		{
+			"id": "frozen-easthaven",
+			"group": "Icewind Dale",
+			"title": "A cyclops guards a house in frozen Easthaven, in the last chapter",
+			"scenario": "iwdee-frozen-easthaven",
+			"steps": [
+				{
+					"explore": true
+				},
+				{
+					"mouse": [1272, 420]
+				},
+				{
+					"wait": 1500
+				},
+				{
+					"hold": true
+				}
+			]
+		},
+		{
+			"id": "crystal-tower",
+			"group": "Icewind Dale",
+			"title": "The crystal tower that grew over Easthaven",
+			"scenario": "iwdee-crystal-tower",
+			"steps": [
+				{
+					"explore": true
+				},
+				{
+					"hush": true
+				},
+				{
+					"mouse": [1272, 420]
+				},
+				{
+					"wait": 1500
+				},
+				{
+					"hold": true
+				}
+			]
+		},
+		{
+			"id": "glacier",
+			"group": "Icewind Dale",
+			"title": "A remorhaz waits in the blue caves of the glacier",
+			"scenario": "iwdee-glacier",
+			"steps": [
+				{
+					"explore": true
+				},
+				{
+					"mouse": [1272, 420]
+				},
+				{
+					"wait": 1000
+				},
+				{
+					"hold": true
+				}
+			]
+		},
+		{
+			"id": "monsters-of-the-north",
+			"group": "Icewind Dale",
+			"title": "Belhifet, giants, elementals and yetis: the monsters of the north",
+			"scenario": "iwdee-monsters",
+			"steps": [
+				{
+					"explore": true
+				},
+				{
+					"hush": true
+				},
+				{
+					"mouse": [1272, 420]
+				},
+				{
+					"wait": 500
+				},
+				{
+					"hold": true
+				}
+			]
+		},
+		{
+			"id": "fireball-among-trolls",
+			"group": "Icewind Dale",
+			"title": "A fireball among ice trolls",
+			"scenario": "iwdee-high-magic",
+			"steps": [
+				{
+					"explore": true
+				},
+				{
+					"set": {
+						"zoom": "150"
+					}
+				},
+				{
+					"mouse": [1272, 420]
+				},
+				{
+					"act": {
+						"by": 0,
+						"do": "ReallyForceSpell([EVILCUTOFF],WIZARD_FIREBALL)",
+						"now": true
+					}
+				},
+				{
+					"center": [190, 0]
+				},
+				{
+					"hold": true
+				}
+			]
+		},
+		{
+			"id": "inventory-icewind-dale",
+			"group": "Icewind Dale",
+			"title": "Inventory, in the stone of Icewind Dale",
+			"scenario": "iwdee-conlan",
+			"steps": [
+				{
+					"key": "i"
+				},
+				{
+					"mouse": [1272, 420]
+				},
+				{
+					"wait": 1500
+				}
+			]
+		}
+	]
+}

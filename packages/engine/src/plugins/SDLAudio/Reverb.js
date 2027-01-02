@@ -27,11 +27,12 @@ function lowPass(gain, rate) {
 
 export class Reverb {
 	/**
-	 * @param {{ rate: number, decay: number, highDecay?: number, delay?: number, level: number }} room
+	 * @param {{ rate: number, decay: number, highDecay?: number, delay?: number, level: number, gain?: number }} room
 	 *   `decay` seconds to -60 dB, `highDecay` its share for high tones, `delay` seconds before the
-	 *   first echo, `level` how loud a lasting sound echoes in each ear, against the sound itself
+	 *   first echo, `level` how loud a lasting sound echoes in each ear, against the sound itself,
+	 *   `gain` the `level` field of the same room made elsewhere: to find it takes a while
 	 */
-	constructor({ rate, decay, highDecay = 1, delay = 0, level }) {
+	constructor({ rate, decay, highDecay = 1, delay = 0, level, gain }) {
 		const seconds = Math.min(Math.max(decay, 0.1), MAX_DECAY);
 		this.lines = LINES.map((length) => new Float32Array(samplesOf(length, rate)));
 		this.feedback = this.lines.map(({ length }) => 10 ** ((-3 * length) / (rate * seconds)));
@@ -49,7 +50,7 @@ export class Reverb {
 		this.ringing = 0;
 		this.tail = Math.ceil((seconds + delay + 0.1) * rate);
 		this.level = 1;
-		this.level = level / this.#loudness();
+		this.level = gain ?? level / this.#loudness();
 	}
 
 	/**

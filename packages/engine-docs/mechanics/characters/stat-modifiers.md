@@ -56,7 +56,7 @@ Consequences (the whole design falls out of this):
    re-applied, and the next tick restores the pre-effect value.
 3. `Actor::AddEffects(EffectQueue&&)` (`Actor.cpp:2705–2721`) is the load path:
    ResetStats → AddAllEffects → RefreshEffects. It is ported as
-   `Actor.addEffects` (`Actor.js:5438–5457`). The save _writer_ is not in the
+   `Actor.addEffects` (`Actor.js:5436–5455`). The save _writer_ is not in the
    port yet — `SaveGame.js` is the slot object only and `SaveGameMgr.js` holds
    no serializer — so when it lands it must serialize the queue, never the
    modified stats.
@@ -183,7 +183,7 @@ back to `BaseStats[IE_TOHIT /*7*/]` (`ie_stats.h:224`; `SetBase`
 in `GetTotal()` (`:202–205`, the sum itself at `:207–214`), and the hit check
 adds the total to the d20 roll: `roll + rollMod > defense` (`Actor.cpp:7613`)
 — **bonus form**, bigger is better. The port runs that same expression
-(`resolveNonCriticalAttack`, `Actor.js:1474–1487`; called at `Actor.js:8911`), which under
+(`resolveNonCriticalAttack`, `Actor.js:1475–1488`; called at `Actor.js:8910`), which under
 `ReverseToHit` reduces to the classic `d20 + AC > THAC0` form because every
 bonus in the total arrives **negated** — see "ReverseToHit and the
 THAC0/APR import" below.
@@ -219,7 +219,7 @@ _is_ `BaseStats[IE_TOHIT /*7*/]`, which `SetBase` writes
 `RefreshTotal` (`:262–274`), the six bonus setters (`:294–314`),
 `HandleFxBonus` (`:369–378`) — and the CRE importer seeds it with the
 record's signed THAC0 byte (`ToHit.SetBase(parsed.thac0)`,
-`CREImporter.js:681`). `Actor.getToHit` (`Actor.js:2631–2710`) ends with the
+`CREImporter.js:682`). `Actor.getToHit` (`Actor.js:2632–2711`) ends with the
 generic fold, negated under `ReverseToHit` exactly as `Actor::GetToHit`
 (`Actor.cpp:7110`, fold at `Actor.cpp:7178–7180`). Neither the oracle nor the port has
 a `HandleGenericBonus`: the generic line goes through the ordinary
@@ -346,7 +346,7 @@ resistance = 0` (`:7897–7901`) — defends against out-of-range values in
 (999999)` (`:7908`) — and with `HEAL_ON_100PLUS = 1` (`gemrb.ini:120`)
    the negative damage **heals** the target; the 100 % cap lives in
    `Heal()` (`Actor.cpp:8209`), so heals arriving via `damageActor` are
-   uncapped there too (`Actor.damage`'s plain HP add, `Actor.js:4497+`, never `Heal()`).
+   uncapped there too (`Actor.damage`'s plain HP add, `Actor.js:4495+`, never `Heal()`).
 6. The COMBAT log prints the **original** damage value (`:7877`, as `damage + resisted`).
 
 **Ordering laws inside `Actor::Damage` (verified line by line, ported in
@@ -401,7 +401,7 @@ sees real creature numbers. **The whole saves+resists+luck block is read
 the `| 0` read law, deviation 1), where a `SetBase` runtime write would
 pass through `ClampStat` (`Actor.cpp:2566`; its signed bypass `:2520`
 keeps negatives from being maximized either way). Seeding therefore uses
-the import-time raw write (`CREImporter.js:1090–1101`, a `signedByte` per stat, no `ClampStat`), which also mirrors
+the import-time raw write (`CREImporter.js:1089–1100`, a `signedByte` per stat, no `ClampStat`), which also mirrors
 upstream's `Modified` sync (normally done by the first `resetStats` pass,
 `Actor.cpp:2900+` — we seed both arrays so combat before the first tick
 already sees the values). Ground truth on the BG2 demo disc (AR0601):
@@ -512,9 +512,9 @@ fumble handling (`Actor.cpp:7552–7582,7617–7623`).
 
 ## MC_LARGE_CREATURE alternative damage dice (round 50)
 
-**Where.** `performAttack`'s dice block (`Actor.js:8795–8806`); the CRE importer
+**Where.** `performAttack`'s dice block (`Actor.js:8794–8805`); the CRE importer
 writes the flags dword into `BaseStats[IE_MC_FLAGS]` (slot 215, `ie_stats.h:514`)
-raw (`CREImporter.js:617`), mirroring `str->ReadDword(act->BaseStats[IE_MC_FLAGS])`
+raw (`CREImporter.js:618`), mirroring `str->ReadDword(act->BaseStats[IE_MC_FLAGS])`
 (`plugins/CREImporter/CREImporter.cpp:829`). The weapon header carries the
 alt triplet (`altDiceSides`/`altDiceThrown`/`altDamageBonus`, Item.h, read
 in `ITMImporter.cpp`) through the ext header (`ITMImporter.js:33,38`).
@@ -970,3 +970,16 @@ The [chapter review](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337
 - At Strength 18, add the exceptional adjustment to the ordinary row. Other scores skip the extension (`core/Interface.cpp:3953–3969`).
 - Weapon specialization contributes damage and speed through columns 1 and 2 of WSPECIAL (`core/Scriptable/Actor.cpp:7058–7063`). With both headers available, the second-edition hand index is the parity of attacks per round minus attacks remaining. The last-swing-only offhand branch belongs to third edition (`core/Scriptable/Actor.cpp:7468–7478`).
 - For eligible hostile sources, add the signed difficulty adjustment truncated toward zero (`core/Scriptable/Actor.cpp:4395–4403`). For ordinary percentage resistance, subtract the truncated resisted amount (`core/Scriptable/Actor.cpp:7896–7904`). Starting at 5, a −25% difficulty adjustment alone leaves 4 and 50% resistance alone leaves 3.
+
+## Hit points of a low constitution
+
+`initStatsOnLoad` adds the bonus for each level to the hit points of the file (`Actor.cpp:6239`), and `refreshHP` to the maximum at every
+refresh (`:2991`). Port deviations (rule 25; CONHP-1):
+
+- Upstream adds the bonus once more at the first tick of the game's clock (`:2835`), for heroes fresh from their creation. The port does so for
+  heroes alone: whoever the first area has was given it when it was loaded, and a penalty counted twice can kill.
+- The guard that leaves a hit point for each level (`:6208`) compares without a sign upstream, and so misses who falls below zero. It spares them in
+  the port, if they were alive. `41PRISO1` to `41PRISO6`, the prisoners of the ice temple, have one hit point and eight levels at −1.
+- `refreshHP` takes the bonus without that guard, or the hit points that a wounded weakling has left would change it at every refresh.
+- Loading and saving (`CREImporter.cpp:2040`) take the bonus for all levels, while the maximum stops at the last level with a roll and counts both classes of a
+  dual class. The port asks one function for all three (`conHitPoints`), so Nalia, whose file has 40 of 40, comes with all her hit points.

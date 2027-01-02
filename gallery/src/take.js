@@ -36,9 +36,10 @@ const PICTURES = join(GALLERY, "pictures");
 const FILMS = join(GALLERY, "videos");
 
 /** Save what the page shows as a picture of the gallery, no wider than the scene's `width`. */
-async function shoot(page, { width = Infinity }, out, id) {
+async function shoot(page, { folder, width = Infinity }, out, id) {
 	const clip = await page.locator("#view").boundingBox();
-	const png = join(out, `${id}.png`);
+	mkdirSync(join(out, folder), { recursive: true });
+	const png = join(out, folder, `${id}.png`);
 	writeFileSync(png, await page.screenshot({ clip }));
 	encodeWebp(png, clip.width > width ? ["-resize", String(width), "0"] : []);
 }

@@ -12,7 +12,7 @@ The percentages say how much of GemRB's structure is here. They do not say how w
 
 ## At a glance
 
-- **Beyond GemRB:** **354 differences**, each with a ledger row and a test: see [`beyond-gemrb.md`](beyond-gemrb.md).
+- **Beyond GemRB:** **364 differences**, each with a ledger row and a test: see [`beyond-gemrb.md`](beyond-gemrb.md).
 - **Realistic structural coverage:** **97.3%** (139,291 / 143,162 must-port LOC).
 - **Remaining structural work:** **3,871 LOC** across 47 partial files.
 - **Pending work queue:** 8 items (1 P0 · 1 P1 · 1 P2 · 5 P3).
@@ -79,7 +79,7 @@ How much of each upstream function body's *shape* the port carries: branch point
 | `core/Scriptable/Door.cpp` | **54.4%** | 99% | 388 |
 | `plugins/PSTOpcodes/PSTOpcodes.cpp` | **54.4%** | 99% | 1,256 |
 | `core/EffectQueue.cpp` | **58.3%** | 99% | 2,523 |
-| `core/Scriptable/Actor.cpp` | **58.7%** | 99% | 11,969 |
+| `core/Scriptable/Actor.cpp` | **58.5%** | 99% | 11,969 |
 | `core/Map.cpp` | **59.5%** | 99% | 3,510 |
 | `plugins/SDLVideo/SDLVideo.cpp` | **59.7%** | 90% | 496 |
 | `core/Scriptable/Highlightable.cpp` | **61.5%** | 99% | 319 |

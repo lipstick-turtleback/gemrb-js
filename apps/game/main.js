@@ -71,6 +71,7 @@ function openSDL() {
 	});
 	const audio = createSDLAudio({
 		SDL: sdl,
+		thread: new URL("./sound-thread.js", import.meta.url),
 		log: (level, text) =>
 			mainLogger.event(
 				level === "error" ? LOG_LEVEL.ERROR : LOG_LEVEL.WARNING,

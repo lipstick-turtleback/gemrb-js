@@ -414,16 +414,21 @@ test("Highlightable::TryUnlock removes a key found inside a party member's bag",
 });
 
 test("Highlightable::DrawOutline follows the BG2, outline-only and PST feature branches", () => {
-	function callsFor(features) {
+	function callsFor(features, lineOnly = false) {
 		const calls = [];
 		const h = mkH({
 			hasFeature: (flag) => features.includes(flag),
 			videoDriver: { drawPolygon: (...args) => calls.push(args) },
 		});
 		h.outline = { BBox: new Region(10, 20, 30, 40) };
+		h.lineOnly = lineOnly;
 		h.drawOutline(new Point(2, 3));
 		return calls;
 	}
+
+	const line = callsFor([], true);
+	assert.equal(line.length, 1, "REGIONLINE-1");
+	assert.equal(line[0][3], false);
 
 	const bg2 = callsFor([]);
 	assert.equal(bg2.length, 2);

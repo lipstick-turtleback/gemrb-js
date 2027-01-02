@@ -1,7 +1,7 @@
 <h1 align="center">GemRB.js</h1>
 
 <p align="center"><strong>The golden age of RPGs, kept playable.</strong><br>
-Play the Enhanced Editions of Baldur’s Gate and Baldur’s Gate II online in your browser or offline as an installed web app, using the game files you already own.</p>
+Play Baldur’s Gate, Baldur’s Gate II and both Icewind Dales online in your browser or offline as an installed web app, using the game files you already own.</p>
 
 <p align="center">
 <a href="https://gemrb-js.vercel.app/"><strong>Play in your browser</strong></a> ·
@@ -14,7 +14,7 @@ Play the Enhanced Editions of Baldur’s Gate and Baldur’s Gate II online in y
 
 <p align="center"><img src="gallery/installed-app/main-menu.webp" width="800" alt="GemRB.js on macOS with the main menu of Baldur's Gate II: Shadows of Amn, Throne of Bhaal and The Black Pits II"></p>
 
-Baldur's Gate came out in 1998, its sequel in 2000. Their worlds still hold up: painted maps, hundreds of voices, thousands of hand-written scripts. The programs that run them do not last as long as the files do. GemRB.js is a free, portable engine for those files, written in plain JavaScript and modelled on [GemRB](https://gemrb.org).
+Baldur's Gate came out in 1998, and Icewind Dale and the sequels of both by 2002. Their worlds still hold up: painted maps, hundreds of voices, thousands of hand-written scripts. The programs that run them do not last as long as the files do. GemRB.js is a free, portable engine for those files, written in plain JavaScript and modelled on [GemRB](https://gemrb.org).
 
 - **Nothing is converted.** Maps, art, sound, dialogue and scripts are read as they shipped.
 - **Buy once, keep playing.** Moving from Windows to macOS or from an Intel processor to an ARM chip? Bring your game files to a computer with a supported browser. You can reuse the same copy without buying another edition or hunting down a native build for each operating system and processor.
@@ -22,7 +22,7 @@ Baldur's Gate came out in 1998, its sequel in 2000. Their worlds still hold up: 
 - **Better on today's screens.** Letters at twice the detail, art redrawn at twice the size by a neural network, dark outlines, and a picture that fills a 4K display.
 - **Open to the bottom.** Rules are traced to their source, explained in [plain documents](packages/engine-docs/mechanics/index.md) and pinned by tests.
 
-> **Developer preview.** Baldur's Gate II: Enhanced Edition is the furthest along, and Baldur's Gate: Enhanced Edition with Siege of Dragonspear comes next. Neither campaign has been checked from start to end. Expect gaps, and keep separate copies of saves you care about. The games are not included.
+> **Developer preview.** Baldur's Gate II: Enhanced Edition is the furthest along. Baldur's Gate: Enhanced Edition with Siege of Dragonspear, Icewind Dale: Enhanced Edition and the original Icewind Dale II can be played too, and are newer. No campaign has been checked from start to end. Expect gaps, and keep separate copies of saves you care about. The games are not included.
 
 ## Better on today's screens
 
@@ -41,18 +41,23 @@ Hold **Tab** for a soft light around the living: green for friends, grey for neu
 
 <table>
 <tr>
-<td align="center" width="33%"><a href="gallery/pictures/saradush-meteor-swarm.webp"><img src="gallery/pictures/saradush-meteor-swarm.webp" alt="A Meteor Swarm falls on the siege of Saradush"></a><br><sub>Meteors fall on Saradush</sub></td>
-<td align="center" width="33%"><a href="gallery/pictures/firkraag-the-red-dragon.webp"><img src="gallery/pictures/firkraag-the-red-dragon.webp" alt="The red dragon Firkraag greets the party, with three answers to choose from"></a><br><sub>A talk with a dragon</sub></td>
-<td align="center" width="33%"><a href="gallery/pictures/character-record.webp"><img src="gallery/pictures/character-record.webp" alt="The character record of the dwarf Brogan, a fighter"></a><br><sub>Character record</sub></td>
+<td align="center" width="33%"><a href="gallery/pictures/bg2ee/saradush-meteor-swarm.webp"><img src="gallery/pictures/bg2ee/saradush-meteor-swarm.webp" alt="A Meteor Swarm falls on the siege of Saradush"></a><br><sub>Meteors fall on Saradush</sub></td>
+<td align="center" width="33%"><a href="gallery/pictures/bg2ee/firkraag-the-red-dragon.webp"><img src="gallery/pictures/bg2ee/firkraag-the-red-dragon.webp" alt="The red dragon Firkraag greets the party, with three answers to choose from"></a><br><sub>A talk with a dragon</sub></td>
+<td align="center" width="33%"><a href="gallery/pictures/bg2ee/character-record.webp"><img src="gallery/pictures/bg2ee/character-record.webp" alt="The character record of the dwarf Brogan, a fighter"></a><br><sub>Character record</sub></td>
 </tr>
 <tr>
-<td align="center" width="33%"><a href="gallery/pictures/inventory.webp"><img src="gallery/pictures/inventory.webp" alt="The inventory of a fighter, with a loaded pack"></a><br><sub>Inventory</sub></td>
-<td align="center" width="33%"><a href="gallery/pictures/area-map.webp"><img src="gallery/pictures/area-map.webp" alt="The area map of Waukeen's Promenade with its notes"></a><br><sub>Area map</sub></td>
-<td align="center" width="33%"><a href="gallery/pictures/journal.webp"><img src="gallery/pictures/journal.webp" alt="The journal with the quests of chapter 3"></a><br><sub>Journal</sub></td>
+<td align="center" width="33%"><a href="gallery/pictures/bg2ee/inventory.webp"><img src="gallery/pictures/bg2ee/inventory.webp" alt="The inventory of a fighter, with a loaded pack"></a><br><sub>Inventory</sub></td>
+<td align="center" width="33%"><a href="gallery/pictures/bg2ee/area-map.webp"><img src="gallery/pictures/bg2ee/area-map.webp" alt="The area map of Waukeen's Promenade with its notes"></a><br><sub>Area map</sub></td>
+<td align="center" width="33%"><a href="gallery/pictures/bg2ee/journal.webp"><img src="gallery/pictures/bg2ee/journal.webp" alt="The journal with the quests of chapter 3"></a><br><sub>Journal</sub></td>
+</tr>
+<tr>
+<td align="center" width="33%"><a href="gallery/pictures/iwdee/glacier.webp"><img src="gallery/pictures/iwdee/glacier.webp" alt="A remorhaz waits for the party in the blue caves of a glacier"></a><br><sub>Icewind Dale: inside the glacier</sub></td>
+<td align="center" width="33%"><a href="gallery/pictures/iwdee/crystal-tower.webp"><img src="gallery/pictures/iwdee/crystal-tower.webp" alt="The party under a tower of blue crystal"></a><br><sub>Icewind Dale: the crystal tower</sub></td>
+<td align="center" width="33%"><a href="gallery/pictures/iwd2/white-dragons.webp"><img src="gallery/pictures/iwd2/white-dragons.webp" alt="The party walks into a cave of dragons"></a><br><sub>Icewind Dale II: a cave of dragons</sub></td>
 </tr>
 </table>
 
-The [engine gallery](gallery/README.md) shows GemRB.js running the original games, with [Baldur's Gate](gallery/README.md#baldurs-gate) and [Siege of Dragonspear](gallery/README.md#siege-of-dragonspear) among them. The pictures use the settings of a first visit, except where one setting is compared, and one command retakes them as the engine improves. To see it move, with sound, open the [gameplay videos](gallery/videos/README.md).
+The [engine gallery](gallery/README.md) shows GemRB.js running the original games: both Baldur's Gates, [Siege of Dragonspear](gallery/README.md#siege-of-dragonspear), [Icewind Dale](gallery/README.md#icewind-dale) and [Icewind Dale II](gallery/README.md#icewind-dale-ii). The pictures use the settings of a first visit, except where one setting is compared, and one command retakes them as the engine improves. To see it move, with sound, open the [gameplay videos](gallery/videos/README.md).
 
 ### In the installed app
 
@@ -131,20 +136,21 @@ Look for `Resource pipeline OK.` after the resource counts. Warnings about missi
 
 ## What works today
 
-Work goes on for both Baldur’s Gate games in their Enhanced Editions. Icewind Dale: Enhanced Edition is next. What is special to one game is kept [apart from the shared engine](packages/engine-docs/mechanics/runtime/per-game-corrections.md), so that one game does not break another.
+Four games can be played: both Baldur’s Gates and Icewind Dale in their Enhanced Editions, and the original Icewind Dale II. What is special to one game is kept [apart from the shared engine](packages/engine-docs/mechanics/runtime/per-game-corrections.md), so that one game does not break another.
 
 Play it in desktop Chrome or Edge. Phones and tablets are part of the goal but have not been tested.
 
-| Installation                          | State           | What to expect                                                                                                                                                                                                            |
-| ------------------------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Baldur’s Gate II: Enhanced Edition    | Furthest along  | Shadows of Amn, Throne of Bhaal and the Black Pits II start from the menu. Explore, fight, cast, trade, talk, rest, save and load.                                                                                        |
-| Baldur’s Gate: Enhanced Edition       | Playable, newer | The same, with its own windows corrected. A machine has walked and fought in all 520 areas and gone through every dialogue. See the [tested areas](docs/engine/verification/test-zones.md#baldurs-gate-enhanced-edition). |
-| Siege of Dragonspear                  | Playable, newer | Read from the expansion’s own archive. Start it from the menu, or go on into it after the end of Baldur’s Gate.                                                                                                           |
-| Icewind Dale: Enhanced Edition        | Early           | Opens to its menu, and single areas can be visited. Its windows are not corrected yet. See the [area and interface checks](docs/engine/verification/test-zones.md#icewind-dale-enhanced-edition).                         |
-| Planescape: Torment: Enhanced Edition | Early           | Startup only. Review the [open issues](docs/engine/found-issues.md) before testing.                                                                                                                                       |
-| Classic editions                      | For comparison  | Selected releases and the classic BG2 demo serve as compatibility references. Coverage varies by game.                                                                                                                    |
+| Installation                          | State            | What to expect                                                                                                                                                                                                            |
+| ------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Baldur’s Gate II: Enhanced Edition    | Furthest along   | Shadows of Amn, Throne of Bhaal and the Black Pits II start from the menu. Explore, fight, cast, trade, talk, rest, save and load.                                                                                        |
+| Baldur’s Gate: Enhanced Edition       | Playable, newer  | The same, with its own windows corrected. A machine has walked and fought in all 520 areas and gone through every dialogue. See the [tested areas](docs/engine/verification/test-zones.md#baldurs-gate-enhanced-edition). |
+| Siege of Dragonspear                  | Playable, newer  | Read from the expansion’s own archive. Start it from the menu, or go on into it after the end of Baldur’s Gate.                                                                                                           |
+| Icewind Dale: Enhanced Edition        | Playable, newer  | The campaign and Heart of Winter start from the menu, with a party of six. Its own windows are corrected. Played by a machine from Easthaven to the Vale of Shadows, and every area was visited.                          |
+| Icewind Dale II                       | Playable, newest | The original game of 2002, with its own rules and windows. Make a party or take a ready one, and begin at the docks of Targos. A party has been in every area. One player only.                                           |
+| Planescape: Torment: Enhanced Edition | Early            | Startup only. Review the [open issues](docs/engine/found-issues.md) before testing.                                                                                                                                       |
+| Classic editions                      | For comparison   | Selected releases and the classic BG2 demo serve as compatibility references. Coverage varies by game.                                                                                                                    |
 
-A successful boot does not establish that a campaign can be finished. The [generated port report](docs/engine/port-status.md) tracks implementation coverage. Where GemRB itself is wrong or stops short, the port follows the game: [some 200 tested differences](docs/engine/beyond-gemrb.md) are listed. The [issue ledger](docs/engine/found-issues.md) records known discrepancies.
+A successful boot does not establish that a campaign can be finished. The [generated port report](docs/engine/port-status.md) tracks implementation coverage. Where GemRB itself is wrong or stops short, the port follows the game: [more than 300 tested differences](docs/engine/beyond-gemrb.md) are listed. The [issue ledger](docs/engine/found-issues.md) records known discrepancies.
 
 ## Why this exists — preservation
 

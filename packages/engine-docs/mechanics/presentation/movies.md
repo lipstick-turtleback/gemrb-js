@@ -155,7 +155,7 @@ refuses costs nothing but the attempt — upstream reopens the resource for ever
 (`path->GetResource(ResRef, type2)` inside the loop, `core/ResourceManager.cpp:207–212`) — and the
 next one tries; that is exactly how a Bink stream and a native Interplay stream both live under
 `.mve`. The port mirrors the walk in `createMoviePlayer`, including the reopen (it rewinds the stream before each candidate — §5); the boot imports
-the Bink module before the MVE one (`packages/engine/src/boot.js:630–631`), so the Bink decoder is
+the Bink module before the MVE one (`packages/engine/src/boot.js:644–645`), so the Bink decoder is
 the first `.mve` candidate there and the native decoder the fallback.
 
 ## 5. The platform seams, and where each law is pinned
@@ -181,6 +181,10 @@ is refused instead of spun on (§1), a `play()` with no window logs that key and
 unreachable, a missing `swapBuffers` is an ERROR that ends the movie, and a missing subtitle buffer
 logs one ERROR per play.
 
+**Sound of Bink films.** All seven films of Icewind Dale II have DCT sound in blocks of 1024 or 2048 values. The transform is put together of smaller
+ones, each at its own place in the block (`plugins/BIKPlayer/fft.cpp:277–280`). The port lost that place from 128 values on, so the films were loud noise
+(BIKNOISE-1). The sound was compared with what FFmpeg decodes: the samples differ by one or two of 32768.
+
 Two dispatch defects were found by re-deriving §4 and are **fixed**: `createMoviePlayer` handed one
 stream to every candidate instead of reopening the resource per descriptor
 (`core/ResourceManager.cpp:207–212`), so a candidate that reads before refusing starved the next one —
@@ -192,7 +196,7 @@ keyed by extension alone, so a second registration for `.mve` could name `MVEPla
 the Bink descriptor; it now names the descriptor it returns (MOVIE-2).
 
 **Boot policy.** The boot plays movies through one seam, `playGameMovie(ref, flags)`
-(`packages/engine/src/boot.js:6217–6254`): a `windowServices.playMovie` override wins; without a
+(`packages/engine/src/boot.js:6238–6275`): a `windowServices.playMovie` override wins; without a
 `makeMoviePlayer` factory it logs and returns `-1`; a second request while one is pending
 waits for the end of the first (MOVIE-4); then it calls `interfacePlayMovie` with the config, the music and
 ambient managers, the factory, the microsecond clock, the video driver and `saveConfig`. The boot

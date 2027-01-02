@@ -166,6 +166,15 @@ BufferInUse>` (`core/Audio/BufferCache.h:32`), fixed entry count — **40** in
   `createStreamable(config, minQueueSize)` passes the size through. The web
   device pulls those bytes synchronously from the mixer, so the host never
   blocks a game frame.
+- **What does not fit into the ring:** upstream's `Feed` waits inside (`SDLAudio.cpp:249–251`), and with it the film or the music. A page cannot wait,
+  so the rest stands in line, the next piece behind it, and the mixer fills the ring from there (Port deviation, rule 25; FILMGAP-1). At most ten seconds
+  wait. Before, only music came back for its rest: a film of Icewind Dale II starts with 0.8 seconds of sound for a ring of 0.37, and lost some of it.
+- **A thread for the mixer:** upstream's SDL runs the audio callback on a thread of its own (`SDLAudio.cpp:303`), so a busy game leaves no hole in the
+  sound. In a page the mixer first ran between two frames of the game, and every pause longer than 46 ms was heard. Now it runs on the browser's sound
+  thread (SOUNDTHREAD-1). That thread shares no memory with the page, so both have the same mixer: the page's answers each `Mix_*` call and sends what
+  was called, the thread's makes the sound and tells which channels have ended (`packages/sdl/src/mixer-thread.js`). Four seconds of music lie ready
+  there, and its volume is applied while it plays. The echo runs there too. Before the first click, and in a browser that refuses the thread, the page
+  mixes as before.
 - **Output rate:** Port deviation (rule 25; MIXRATE-1): upstream opens the mixer at 22050 Hz (`SDLAudio.cpp:339`). Most sounds of BG2:EE have that
   rate, but the voices the Enhanced Edition added have 24000 Hz, and 86 of its 546 pieces of music 44100 or 48000 Hz. The port opens 44100 Hz with a
   buffer and a ring of the same length in time.
@@ -446,6 +455,10 @@ commented. Both are pinned on the booted engine by `r2197-area-and-actor-service
 
 `Actor::PlayHitSound` (`Actor.cpp:4828–4942`) picks the sound by the type of the damage: `HIT_0n` with a letter for the armor, and
 `FIRE` for flames. Port deviation (rule 25; HITSOUND-1): no game ships `FIRE`, and the games say themselves what a hit sounds like.
+
+Port addition (rule 25; SOUNDTAKE-1): thirty lines of monsters in Icewind Dale II, those of gnolls, ettercaps, ghouls and
+dopplegangers among them, name a recording that the game has only as several takes, each with a letter more: `ETTER03` is `ETTER03A` and
+`ETTER03B`. The original engine and upstream play nothing. The port takes one of them at random (`soundTake`).
 
 - The Enhanced Editions have the column SOUND of `dmgtypes.2da` (IESDP, `dmgtypes.2da`). `HIT_01` to `HIT_04` go on to the letter of the
   armor as upstream does; any other name is played as it stands; `*`, or a sound that the game lacks, is silence.

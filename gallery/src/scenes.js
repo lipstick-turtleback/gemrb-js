@@ -7,8 +7,8 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const GALLERY = fileURLToPath(new URL("..", import.meta.url));
-/** The files of the scenes, in the order of the page. */
-export const GAMES = ["bg2ee", "bg1ee"];
+/** The files of the scenes, in the order of the page, and the folders of their pictures. */
+export const GAMES = ["bg2ee", "bg1ee", "iwdee", "iwd2"];
 export const STEPS = new Set(
 	"act center click close explore hush reveal hold key mouse pause press select set shoot wait".split(
 		" ",
@@ -19,12 +19,13 @@ export const STEPS = new Set(
  * The scenes of one game, with the file's defaults and the folder of its game filled in. Throws on anything the runner cannot do.
  * @param {string} text
  * @param {Set<string>} [ids] the names other files have taken
+ * @param {string} [folder] where the pictures of this game are
  */
-export function readScenes(text, ids = new Set()) {
+export function readScenes(text, ids = new Set(), folder = "") {
 	const { game, defaults = {}, scenes, films = [] } = JSON.parse(text);
 	if (typeof game !== "string") throw new Error("gallery: a file of scenes names no game");
 	return [...scenes, ...films].map((raw) => {
-		const scene = { steps: [], ...defaults, ...raw, game };
+		const scene = { steps: [], ...defaults, ...raw, game, folder };
 		if (scene.film && !(scene.film.seconds > 0 && scene.film.seconds <= 30))
 			throw new Error(`gallery: ${scene.id} films for ${scene.film.seconds} seconds, not 1 to 30`);
 		if (!/^[a-z0-9-]+$/.test(scene.id ?? ""))
@@ -58,23 +59,26 @@ export function readScenes(text, ids = new Set()) {
 export function readGallery() {
 	const ids = new Set();
 	return GAMES.flatMap((name) =>
-		readScenes(readFileSync(join(GALLERY, "scenes", `${name}.json`), "utf8"), ids),
+		readScenes(readFileSync(join(GALLERY, "scenes", `${name}.json`), "utf8"), ids, name),
 	);
 }
 
 /** Every picture of the scenes: the shots on the way, then the scene itself. */
 export const picturesOf = (scenes) =>
 	scenes.flatMap((scene) => [
-		...scene.shots.map((shot) => ({ ...shot, group: scene.group })),
+		...scene.shots.map((shot) => ({ ...shot, group: scene.group, folder: scene.folder })),
 		scene,
 	]);
+
+/** The file of a picture, in the folder of its game. */
+export const pictureFile = ({ folder, id }) => `${folder}/${id}.webp`;
 
 /** The README with its picture lists written from the scenes. */
 export function writePictures(readme, scenes) {
 	const groups = Map.groupBy(picturesOf(scenes), (picture) => picture.group);
 	const lists = [...groups].map(
 		([group, members]) =>
-			`### ${group}\n\n${members.map((s) => `**${s.title}**\n\n![${s.title}](pictures/${s.id}.webp)\n`).join("\n")}`,
+			`### ${group}\n\n${members.map((s) => `**${s.title}**\n\n![${s.title}](pictures/${pictureFile(s)})\n`).join("\n")}`,
 	);
 	const [before, rest] = readme.split("<!-- pictures -->");
 	const after = rest?.split("<!-- /pictures -->")[1];

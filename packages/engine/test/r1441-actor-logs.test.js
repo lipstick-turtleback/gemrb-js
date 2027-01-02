@@ -87,12 +87,13 @@ test("r1441 getSoundFromINI default logs Cannot determine INI entry (Actor.cpp:9
 
 test("r1441 updateModalState logs Modal Spell Effect was not set! (Actor.cpp:8075)", () => {
 	const a = new Actor({ game: {}, attackRoundSize: 6 });
+	a.setScriptName("Bard");
 	a.Modal.State = Modal.BattleSong;
 	a.Modal.LastApplyTime = 0;
 	a.Modal.Spell = "";
 	const { lines } = capture(() => a.updateModalState(6));
 	assert.ok(
-		lines.some((l) => l === "WARNING [Actor] Modal Spell Effect was not set!"),
+		lines.some((l) => l === "WARNING [Actor] Modal Spell Effect was not set! Bard, state 1"),
 		JSON.stringify(lines),
 	);
 	assert.equal(a.Modal.Spell, "*");

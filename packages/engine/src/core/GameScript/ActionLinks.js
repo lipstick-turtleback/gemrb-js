@@ -1026,7 +1026,7 @@ export const actionLinksBatch = [
 			const actor = asActor(runtime.matching.getScriptableFromObject(sender, action));
 			if (!actor) {
 				(runtime.log ?? defaultRuntimeLog)(
-					"warning",
+					"debug",
 					`Action ${action.actionID}: target object not found`,
 				);
 				return;
@@ -1136,7 +1136,7 @@ export const actionLinksBatch = [
 			const actor = asActor(runtime.matching.getScriptableFromObject(sender, action));
 			if (!actor) {
 				(runtime.log ?? defaultRuntimeLog)(
-					"warning",
+					"debug",
 					`Action ${action.actionID}: target object not found`,
 				);
 				return;
@@ -1302,7 +1302,7 @@ export const actionLinksBatch = [
 			const damagee = asActor(runtime.matching.getScriptableFromObject(sender, action));
 			if (!damagee) {
 				(runtime.log ?? defaultRuntimeLog)(
-					"warning",
+					"debug",
 					`Action ${action.actionID}: target object not found`,
 				);
 				return;
@@ -1361,7 +1361,7 @@ export const actionLinksBatch = [
 			const actor = asActor(runtime.matching.getScriptableFromObject(sender, action));
 			if (!actor) {
 				(runtime.log ?? defaultRuntimeLog)(
-					"warning",
+					"debug",
 					`Action ${action.actionID}: target object not found`,
 				);
 				return;
@@ -1432,7 +1432,7 @@ export const actionLinksBatch = [
 			const act = asActor(runtime.matching.getScriptableFromObject(sender, action));
 			if (!act) {
 				(runtime.log ?? defaultRuntimeLog)(
-					"warning",
+					"debug",
 					`Action ${action.actionID}: target object not found`,
 				);
 				return;
@@ -1460,7 +1460,7 @@ export const actionLinksBatch = [
 			const act = asActor(runtime.matching.getScriptableFromObject(sender, action));
 			if (!act) {
 				(runtime.log ?? defaultRuntimeLog)(
-					"warning",
+					"debug",
 					`Action ${action.actionID}: target object not found`,
 				);
 				return;
@@ -1483,7 +1483,7 @@ export const actionLinksBatch = [
 			const act = asActor(runtime.matching.getScriptableFromObject(sender, action));
 			if (!act) {
 				(runtime.log ?? defaultRuntimeLog)(
-					"warning",
+					"debug",
 					`Action ${action.actionID}: target object not found`,
 				);
 				return;
@@ -1545,7 +1545,7 @@ export const actionLinksBatch = [
 			const tar = runtime.matching.getScriptableFromObject(sender, action);
 			if (!tar) {
 				(runtime.log ?? defaultRuntimeLog)(
-					"warning",
+					"debug",
 					`Action ${action.actionID}: target object not found`,
 				);
 				return;
@@ -1599,7 +1599,7 @@ export const actionLinksBatch = [
 			const damagee = asActor(runtime.matching.getScriptableFromObject(sender, action));
 			if (!damagee) {
 				(runtime.log ?? defaultRuntimeLog)(
-					"warning",
+					"debug",
 					`Action ${action.actionID}: target object not found`,
 				);
 				return;
@@ -1952,7 +1952,7 @@ export const actionLinksBatch = [
 			const actor = asActor(runtime.matching.getScriptableFromObject(sender, action));
 			if (!actor) {
 				(runtime.log ?? defaultRuntimeLog)(
-					"warning",
+					"debug",
 					`Action ${action.actionID}: target object not found`,
 				);
 				return;
@@ -1977,7 +1977,7 @@ export const actionLinksBatch = [
 			const actor = asActor(runtime.matching.getScriptableFromObject(sender, action));
 			if (!actor) {
 				(runtime.log ?? defaultRuntimeLog)(
-					"warning",
+					"debug",
 					`Action ${action.actionID}: target object not found`,
 				);
 				return;
@@ -2212,7 +2212,7 @@ export const actionLinksBatch = [
 			const actor = asActor(runtime.matching.getScriptableFromObject(sender, action));
 			if (!actor) {
 				(runtime.log ?? defaultRuntimeLog)(
-					"warning",
+					"debug",
 					`Action ${action.actionID}: target object not found`,
 				);
 				return;
@@ -2825,7 +2825,7 @@ export const actionLinksBatch = [
 			const target = asActor(runtime.matching.getScriptableFromObject(sender, action));
 			if (!target) {
 				(runtime.log ?? defaultRuntimeLog)(
-					"warning",
+					"debug",
 					`Action ${action.actionID}: target object not found`,
 				);
 				return;
@@ -2843,7 +2843,7 @@ export const actionLinksBatch = [
 			const target = asActor(runtime.matching.getScriptableFromObject(sender, action));
 			if (!target) {
 				(runtime.log ?? defaultRuntimeLog)(
-					"warning",
+					"debug",
 					`Action ${action.actionID}: target object not found`,
 				);
 				return;
@@ -3108,7 +3108,7 @@ export const actionLinksBatch = [
 			const target = asActor(runtime.matching.getScriptableFromObject(sender, action));
 			if (!target) {
 				(runtime.log ?? defaultRuntimeLog)(
-					"warning",
+					"debug",
 					`Action ${action.actionID}: target object not found`,
 				);
 				return;
@@ -3269,7 +3269,7 @@ export const actionLinksBatch = [
 			const tar = runtime.matching.getScriptableFromObject(sender, action);
 			if (!tar) {
 				(runtime.log ?? defaultRuntimeLog)(
-					"warning",
+					"debug",
 					`Action ${action.actionID}: target object not found`,
 				);
 				return;
@@ -3419,7 +3419,7 @@ export const actionLinksBatch = [
 			const tar = runtime.matching.getScriptableFromObject(sender, action);
 			if (!tar) {
 				(runtime.log ?? defaultRuntimeLog)(
-					"warning",
+					"debug",
 					`Action ${action.actionID}: target object not found`,
 				);
 				return;
@@ -3900,7 +3900,7 @@ export const actionLinksBatch = [
 			const actor = asActor(runtime.matching.getScriptableFromObject(sender, action));
 			if (!actor) {
 				(runtime.log ?? defaultRuntimeLog)(
-					action.int0Parameter ? "debug" : "warning", // QUIETLOG-5: not here is as good as hidden
+					"debug",
 					`Action ${action.actionID}: target object not found`,
 				);
 				return;
@@ -3947,7 +3947,7 @@ export const actionLinksBatch = [
 			const actor = asActor(runtime.matching.getScriptableFromObject(sender, action));
 			if (!actor) {
 				(runtime.log ?? defaultRuntimeLog)(
-					"warning",
+					"debug",
 					`Action ${action.actionID}: target object not found`,
 				);
 				return;
@@ -3993,7 +3993,7 @@ export const actionLinksBatch = [
 			const target = runtime.matching.getScriptableFromObject(sender, action);
 			if (!target) {
 				(runtime.log ?? defaultRuntimeLog)(
-					"warning",
+					"debug",
 					`Action ${action.actionID}: target object not found`,
 				);
 				return;
@@ -4026,7 +4026,7 @@ export const actionLinksBatch = [
 			const tar = runtime.matching.getScriptableFromObject(sender, action);
 			if (!tar) {
 				(runtime.log ?? defaultRuntimeLog)(
-					"warning",
+					"debug",
 					`Action ${action.actionID}: target object not found`,
 				);
 				return;
@@ -4223,7 +4223,7 @@ export const actionLinksBatch = [
 			const tar = runtime.matching.getScriptableFromObject(sender, action);
 			if (!tar) {
 				(runtime.log ?? defaultRuntimeLog)(
-					"warning",
+					"debug",
 					`Action ${action.actionID}: target object not found`,
 				);
 				return;
@@ -4250,7 +4250,7 @@ export const actionLinksBatch = [
 			const damagee = asActor(runtime.matching.getScriptableFromObject(sender, action));
 			if (!damagee) {
 				(runtime.log ?? defaultRuntimeLog)(
-					"warning",
+					"debug",
 					`Action ${action.actionID}: target object not found`,
 				);
 				return;
@@ -4348,7 +4348,7 @@ export const actionLinksBatch = [
 			const actor = asActor(runtime.matching.getScriptableFromObject(sender, action));
 			if (!actor) {
 				(runtime.log ?? defaultRuntimeLog)(
-					"warning",
+					"debug",
 					`Action ${action.actionID}: target object not found`,
 				);
 				return;
@@ -4386,7 +4386,7 @@ export const actionLinksBatch = [
 			const actor = asActor(runtime.matching.getScriptableFromObject(sender, action));
 			if (!actor) {
 				(runtime.log ?? defaultRuntimeLog)(
-					"warning",
+					"debug",
 					`Action ${action.actionID}: target object not found`,
 				);
 				return;
@@ -4872,7 +4872,7 @@ export const actionLinksBatch = [
 			const tar = runtime.matching.getScriptableFromObject(sender, action);
 			if (!tar) {
 				(runtime.log ?? defaultRuntimeLog)(
-					"warning",
+					"debug",
 					`Action ${action.actionID}: target object not found`,
 				);
 				return;
@@ -4904,7 +4904,7 @@ export const actionLinksBatch = [
 			const scr = asActor(runtime.matching.getScriptableFromObject(sender, action));
 			if (!scr) {
 				(runtime.log ?? defaultRuntimeLog)(
-					"warning",
+					"debug",
 					`Action ${action.actionID}: target object not found`,
 				);
 				return;
@@ -5179,7 +5179,7 @@ export const actionLinksBatch = [
 			const target = asActor(runtime.matching.getScriptableFromObject(sender, action));
 			if (!target) {
 				(runtime.log ?? defaultRuntimeLog)(
-					"warning",
+					"debug",
 					`Action ${action.actionID}: target object not found`,
 				);
 				return;
@@ -5333,7 +5333,7 @@ export const actionLinksBatch = [
 			const actor = asActor(runtime.matching.getScriptableFromObject(sender, action));
 			if (!actor) {
 				(runtime.log ?? defaultRuntimeLog)(
-					"warning",
+					"debug",
 					`Action ${action.actionID}: target object not found`,
 				);
 				return;
@@ -5378,7 +5378,7 @@ export const actionLinksBatch = [
 			const target = asActor(runtime.matching.getScriptableFromObject(sender, action));
 			if (!target) {
 				(runtime.log ?? defaultRuntimeLog)(
-					"warning",
+					"debug",
 					`Action ${action.actionID}: target object not found`,
 				);
 				return;
@@ -5398,7 +5398,7 @@ export const actionLinksBatch = [
 			const actor = asActor(runtime.matching.getScriptableFromObject(sender, action));
 			if (!actor) {
 				(runtime.log ?? defaultRuntimeLog)(
-					"warning",
+					"debug",
 					`Action ${action.actionID}: target object not found`,
 				);
 				return;
@@ -5530,7 +5530,7 @@ export const actionLinksBatch = [
 			const target = asActor(runtime.matching.getScriptableFromObject(sender, action));
 			if (!target) {
 				(runtime.log ?? defaultRuntimeLog)(
-					"warning",
+					"debug",
 					`Action ${action.actionID}: target object not found`,
 				);
 				return;
@@ -5548,7 +5548,7 @@ export const actionLinksBatch = [
 			const actor = asActor(runtime.matching.getScriptableFromObject(sender, action));
 			if (!actor) {
 				(runtime.log ?? defaultRuntimeLog)(
-					"warning",
+					"debug",
 					`Action ${action.actionID}: target object not found`,
 				);
 				return;
@@ -5760,7 +5760,7 @@ export const actionLinksBatch = [
 			const tar = runtime.matching.getScriptableFromObject(sender, action);
 			if (!tar) {
 				(runtime.log ?? defaultRuntimeLog)(
-					"warning",
+					"debug",
 					`Action ${action.actionID}: target object not found`,
 				);
 				return;
@@ -6269,7 +6269,7 @@ export const actionLinksBatch = [
 			const actor = asActor(runtime.matching.getScriptableFromObject(sender, action));
 			if (!actor) {
 				(runtime.log ?? defaultRuntimeLog)(
-					"warning",
+					"debug",
 					`Action ${action.actionID}: target object not found`,
 				);
 				return;
@@ -6992,7 +6992,7 @@ export const actionLinksBatch = [
 			const target = asActor(runtime.matching.getScriptableFromObject(sender, action));
 			if (!target) {
 				(runtime.log ?? defaultRuntimeLog)(
-					"warning",
+					"debug",
 					`Action ${action.actionID}: target object not found`,
 				);
 				return;
@@ -7009,7 +7009,7 @@ export const actionLinksBatch = [
 			const target = asActor(runtime.matching.getScriptableFromObject(sender, action));
 			if (!target) {
 				(runtime.log ?? defaultRuntimeLog)(
-					"warning",
+					"debug",
 					`Action ${action.actionID}: target object not found`,
 				);
 				return;
@@ -7278,7 +7278,7 @@ export const actionLinksBatch = [
 			const actor = asActor(runtime.matching.getScriptableFromObject(sender, action));
 			if (!actor) {
 				(runtime.log ?? defaultRuntimeLog)(
-					"warning",
+					"debug",
 					`Action ${action.actionID}: target object not found`,
 				);
 				return;
@@ -8007,7 +8007,7 @@ export const actionLinksBatch = [
 			const target = asActor(runtime.matching.getScriptableFromObject(sender, action));
 			if (!target) {
 				(runtime.log ?? defaultRuntimeLog)(
-					"warning",
+					"debug",
 					`Action ${action.actionID}: target object not found`,
 				);
 				return;
@@ -8138,7 +8138,7 @@ export const actionLinksBatch = [
 			const target = asActor(runtime.matching.getScriptableFromObject(sender, action));
 			if (!target) {
 				(runtime.log ?? defaultRuntimeLog)(
-					"warning",
+					"debug",
 					`Action ${action.actionID}: target object not found`,
 				);
 				return;
@@ -8223,7 +8223,7 @@ export const actionLinksBatch = [
 			const tar = runtime.matching.getScriptableFromObject(sender, action);
 			if (!tar) {
 				(runtime.log ?? defaultRuntimeLog)(
-					"warning",
+					"debug",
 					`Action ${action.actionID}: target object not found`,
 				);
 				return;
@@ -8250,7 +8250,7 @@ export const actionLinksBatch = [
 			const actor = asActor(runtime.matching.getScriptableFromObject(sender, action));
 			if (!actor) {
 				(runtime.log ?? defaultRuntimeLog)(
-					"warning",
+					"debug",
 					`Action ${action.actionID}: target object not found`,
 				);
 				return;
@@ -8283,7 +8283,7 @@ export const actionLinksBatch = [
 			const target = asActor(runtime.matching.getScriptableFromObject(sender, action));
 			if (!target) {
 				(runtime.log ?? defaultRuntimeLog)(
-					"warning",
+					"debug",
 					`Action ${action.actionID}: target object not found`,
 				);
 				return;
@@ -8399,7 +8399,7 @@ export const actionLinksBatch = [
 			const src = runtime.matching.getScriptableFromObject(sender, action);
 			if (!src) {
 				(runtime.log ?? defaultRuntimeLog)(
-					"warning",
+					"debug",
 					`Action ${action.actionID}: target object not found`,
 				);
 				return;
@@ -8437,7 +8437,7 @@ export const actionLinksBatch = [
 			const src = runtime.matching.getScriptableFromObject(sender, action);
 			if (!src) {
 				(runtime.log ?? defaultRuntimeLog)(
-					"warning",
+					"debug",
 					`Action ${action.actionID}: target object not found`,
 				);
 				return;

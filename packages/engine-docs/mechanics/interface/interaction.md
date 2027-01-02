@@ -78,7 +78,7 @@ the previous cursor in place. The whole decision is pinned by
 
 EA table: `includes/ie_stats.h:20–40` (PC 2, CHARMED 6, GOODBUTRED 28, NEUTRAL 128, EVILCUTOFF
 200, ENEMY 255). Our mirror is not a helper: the same two tests are written inline twice, in
-`performActionOn` (`GameControl.js:2588`) and in the cursor update (`:2926–2935`) —
+`performActionOn` (`GameControl.js:2592`) and in the cursor update (`:2926–2935`) —
 `type >= IE.EA_EVILCUTOFF || type === IE.EA_GOODBUTRED` → attack, `type > IE.EA_CHARMED` →
 talk, else party — exactly as upstream duplicates them (`GameControl.cpp:1441`, `:2591`).
 `actor.allegiance` is set to `cre.ea` (u8 @ CRE 0x270) at area boot.
@@ -225,7 +225,8 @@ The canvas keeps `cursor: none` so the browser's arrow cannot double the engine 
 `packages/sdl/src/web/video.js:122–123`). Doors, containers and discovered traps keep their engine outline
 rules (`GameControl.cpp:466–554`), and so does a hovered clickable information or
 travel region — that is `GameControl.outlineInfoPoints` (`core/GUI/GameControl.js:2510`,
-a marked owner-requested port addition to `GameControl.cpp:466–484`), not a host outline.
+a marked owner-requested port addition to `GameControl.cpp:466–484`), not a host outline. A region that only tells something
+gets a line without a fill, since some are as large as a room, and one that answers no click gets nothing (REGIONLINE-1).
 
 GemRB's ordinary movement click queues a `MoveToPoint` through
 `Actor::CommandActor`, which clears previous actions and the path

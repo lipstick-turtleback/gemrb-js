@@ -81,6 +81,8 @@ function newChannel() {
 		start_time: 0,
 		paused: 0,
 		position: null, // the effect_position.c args, or null when unregistered
+		serial: 0, // port addition: which play this is, for the sound thread
+		placed: "", // port addition: the position the sound thread was told
 		/** @type {Array<{f: Function, d: Function | null, arg: any}>} */
 		effects: [], // effect_info list (mixer.h), in the order they were registered
 	};
@@ -107,6 +109,15 @@ export function createMixer(api) {
 	let music_active = true;
 	/** @type {ReturnType<typeof newChannel>["effects"]} */
 	let posteffects = [];
+	/**
+	 * Port addition: the mixer that makes the sound on a thread of its own (mixer-thread.js). While there is one, this mixer
+	 * only keeps the books: nobody pulls its device.
+	 * @type {ReturnType<typeof import("./mixer-thread.js").connectMixer> | null}
+	 */
+	let thread = null;
+	let plays = 0;
+	/** What an effect on the thread has to know from the start, by its name and method. @type {Map<string, any[]>} */
+	const told = new Map();
 
 	const valid = (which) => which >= 0 && which < num_channels;
 
@@ -114,6 +125,7 @@ export function createMixer(api) {
 	function channelDonePlaying(channel) {
 		if (channel_done_callback) channel_done_callback(channel);
 		mix_channel[channel].position = null; // _Mix_remove_all_effects
+		mix_channel[channel].placed = "";
 		removeAllEffects(channel);
 	}
 
@@ -256,6 +268,21 @@ export function createMixer(api) {
 		for (const { f, arg } of posteffects) f(MIX_CHANNEL_POST, stream, len, arg);
 	}
 
+	/** The thread is gone: this mixer goes on about where each sound is by the clock. */
+	function takeBack() {
+		const frame = (SDL_AUDIO_BITSIZE(mixer.format) / 8) * mixer.channels;
+		for (const c of mix_channel) {
+			c.placed = "";
+			if (!c.playing && !c.looping) continue;
+			const { alen } = c.chunk;
+			const passed = Math.trunc(((api.SDL_GetTicks() - c.start_time) * mixer.freq) / 1000) * frame;
+			c.samples = c.looping
+				? (c.samples + passed) % alen
+				: Math.min(c.samples + passed, alen - frame);
+			c.playing = alen - c.samples;
+		}
+	}
+
 	/** checkchunkintegral (mixer.c) — trims alen to whole frames; false when empty. */
 	function checkchunkintegral(chunk) {
 		let frame_width = 1;
@@ -334,6 +361,8 @@ export function createMixer(api) {
 				removeAllEffects(MIX_CHANNEL_POST);
 				api.Mix_HaltChannel(-1);
 				api.Mix_HaltMusic();
+				api.Mix_SetThread(null);
+				told.clear();
 				api.SDL_CloseAudioDevice(audio_device);
 				audio_device = 0;
 				mix_channel = [];
@@ -356,6 +385,7 @@ export function createMixer(api) {
 				for (let i = num_channels; i < numchans; i++) mix_channel.push(newChannel());
 			}
 			num_channels = numchans;
+			thread?.call("Mix_AllocateChannels", numchans);
 			return num_channels;
 		},
 		Mix_ReserveChannels(num) {
@@ -378,11 +408,13 @@ export function createMixer(api) {
 				if (c.chunk === chunk) {
 					c.playing = 0;
 					c.looping = 0;
+					thread?.call("Mix_HaltChannel", mix_channel.indexOf(c));
 				}
 			}
 		},
 		Mix_PlayChannel: (which, chunk, loops) => api.Mix_PlayChannelTimed(which, chunk, loops, -1),
-		Mix_PlayChannelTimed(which, chunk, loops, ticks) {
+		/** Port addition: `from`, the byte of the chunk to start at. */
+		Mix_PlayChannelTimed(which, chunk, loops, ticks, from = 0) {
 			if (!chunk) return SDL_SetError("Tried to play a NULL chunk");
 			if (!checkchunkintegral(chunk)) return SDL_SetError("Tried to play a chunk with a bad frame");
 			let ch = which;
@@ -402,14 +434,16 @@ export function createMixer(api) {
 				const sdl_ticks = api.SDL_GetTicks();
 				if (api.Mix_Playing(ch)) channelDonePlaying(ch);
 				const c = mix_channel[ch];
-				c.samples = 0;
-				c.playing = chunk.alen;
+				c.samples = from;
+				c.playing = chunk.alen - from;
 				c.looping = loops;
 				c.chunk = chunk;
 				c.paused = 0;
 				c.fading = MIX_NO_FADING;
 				c.start_time = sdl_ticks;
 				c.expire = ticks > 0 ? sdl_ticks + ticks : 0;
+				c.serial = ++plays;
+				thread?.play(ch, c.serial, chunk, loops, ticks, from);
 			}
 			return ch;
 		},
@@ -432,6 +466,7 @@ export function createMixer(api) {
 			if (!valid(which)) return 0;
 			const c = mix_channel[which];
 			if (c.playing) {
+				thread?.call("Mix_HaltChannel", which);
 				channelDonePlaying(which);
 				c.playing = 0;
 				c.looping = 0;
@@ -457,6 +492,7 @@ export function createMixer(api) {
 				// only change fade_volume_reset if we're not fading
 				if (c.fading === MIX_NO_FADING) c.fade_volume_reset = c.volume;
 				c.fading = MIX_FADING_OUT;
+				thread?.call("Mix_FadeOutChannel", which, ms);
 				++status;
 			}
 			return status;
@@ -472,12 +508,14 @@ export function createMixer(api) {
 			const c = mix_channel[which];
 			const prev = c.volume;
 			if (volume >= 0) c.volume = Math.min(Math.trunc(volume), MIX_MAX_VOLUME);
+			if (c.volume !== prev) thread?.call("Mix_Volume", which, c.volume);
 			return prev;
 		},
 		Mix_VolumeChunk(chunk, volume) {
 			if (!chunk) return -1;
 			const prev = chunk.volume;
 			if (volume >= 0) chunk.volume = Math.min(Math.trunc(volume), MIX_MAX_VOLUME);
+			if (chunk.volume !== prev) thread?.chunkVolume(chunk, chunk.volume);
 			return prev;
 		},
 		/** Mix_RegisterEffect (mixer.c) — `f(chan, stream, len, arg)` runs before the volume. */
@@ -524,6 +562,11 @@ export function createMixer(api) {
 			// Sint16 angle, Uint8 distance, as the C signature casts them
 			const a = Math.abs((angle << 16) >> 16) % 360; // "make angle between 0 and 359"
 			const d = distance & 0xff;
+			const placed = `${a} ${d}`;
+			if (thread && mix_channel[channel].placed !== placed) {
+				mix_channel[channel].placed = placed; // a game tells it for each channel whenever the view moves
+				thread.call("Mix_SetPosition", channel, a, d);
+			}
 			// "Shortcut: unregister the effect if there's no positioning"
 			if (!d && !a) {
 				mix_channel[channel].position = null;
@@ -568,6 +611,58 @@ export function createMixer(api) {
 		Mix_PausedMusic: () => (music_active ? 0 : 1),
 		Mix_HaltMusic() {
 			// halts SDL_mixer's own music player only — a hook keeps running
+		},
+		/**
+		 * Port addition: from now on `to` makes the sound, or this mixer again (null). What plays goes on where it is.
+		 * @param {NonNullable<typeof thread> | null} to
+		 */
+		Mix_SetThread(to) {
+			if (thread) {
+				thread.close();
+				thread = null;
+				takeBack();
+			}
+			if (!to) return;
+			to.call("Mix_AllocateChannels", num_channels);
+			for (const [effect, method, value] of told.values()) to.tell(effect, method, value);
+			for (const [i, c] of mix_channel.entries()) {
+				if (c.volume !== MIX_MAX_VOLUME) to.call("Mix_Volume", i, c.volume);
+				if (!c.playing && !c.looping) continue;
+				const now = api.SDL_GetTicks();
+				c.start_time = now; // `samples` is where it is now (takeBack)
+				to.play(
+					i,
+					c.serial,
+					c.chunk,
+					c.looping,
+					c.expire ? Math.max(1, c.expire - now) : -1,
+					c.samples,
+				);
+				if (c.fading === MIX_FADING_OUT)
+					to.call("Mix_FadeOutChannel", i, Math.max(1, c.fade_length - (now - c.ticks_fade)));
+			}
+			thread = to;
+		},
+		/** Port addition: the thread has played this one to its end. */
+		Mix_ThreadFinished(channel, serial) {
+			const c = mix_channel[channel];
+			if (c?.serial !== serial || (!c.playing && !c.looping)) return; // halted, or another plays there already
+			c.playing = 0;
+			c.looping = 0;
+			c.expire = 0;
+			if (c.fading !== MIX_NO_FADING) c.volume = c.fade_volume_reset;
+			c.fading = MIX_NO_FADING;
+			channelDonePlaying(channel);
+		},
+		/** Port addition: where the thread takes music, as a ring buffer does (mixer-thread.js), or null. */
+		Mix_ThreadMusic: () => thread?.music ?? null,
+		/**
+		 * Port addition: calls a method of an effect on the thread.
+		 * @param {boolean} [keep] also tell a thread that comes later
+		 */
+		Mix_TellThread(effect, method, value, keep = false) {
+			if (keep) told.set(`${effect}.${method}`, [effect, method, value]);
+			thread?.tell(effect, method, value);
 		},
 	});
 	return api;

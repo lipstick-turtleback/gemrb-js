@@ -409,7 +409,9 @@ function getButton(c, frame, noImage, services, location) {
 		// must still resolve GetControl(id)). The wording is upstream's, although its
 		// "skipping control" means only that the images are skipped (IWE-4).
 		Log(
-			c.image ? LogLevel.ERROR : LogLevel.MESSAGE, // a spare button names no picture (QUIETLOG-1)
+			// Port deviation (QUIETLOG-8): an error upstream. Spare buttons name no picture, and some windows name
+			// pictures that their game was never shipped with.
+			LogLevel.MESSAGE,
 			"CHUImporter",
 			"Cannot Load Button Images, skipping control: {} names BAM '{}'",
 			location,

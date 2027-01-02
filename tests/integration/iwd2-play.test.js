@@ -7,6 +7,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { IE, SClassID } from "@gemrb-js/engine";
 import { Actor } from "@gemrb-js/engine/core/Scriptable/Actor.js";
+import { setBAM } from "@gemrb-js/engine/plugins/GUIScript/GUIScript.js";
 import { bootOnSaves } from "@gemrb-js/scenarios/node";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { startPlayer } from "./src/player.js";
@@ -32,6 +33,15 @@ test("IWD2: archives in CD2, items, films and the texts of scripts are there", {
 	const item = eng.guiScriptSvc().getItem("00SWDL02");
 	assert.ok(item?.ItemName > 0, "GETITEM-1: the dict of an item, for the scripts");
 	assert.ok(eng.game.crtable, "CRTABLE-2: the experience of a kill");
+	const plain = (name) => eng.gameData.getAnySprite(name, 0, 0)?.plain ?? false;
+	assert.deepEqual(
+		["FORM0", "stonshil", "STONSPEL", "GUIPFC", item.ItemIcon, "SPWI101B"].map(plain),
+		[true, true, true, true, false, false],
+		"ICONRULE-1: what is made in the stone of the panel, and no item or spell",
+	);
+	const patch = { setPicture: (picture) => Object.assign(patch, { picture }) };
+	setBAM(eng.guiScriptSvc().gs ?? eng.guiScriptSvc(), patch, "COLGRAD", 0, 0, 5);
+	assert.equal(patch.picture.plain, true, "ICONRULE-1: a colored copy too");
 	// SAVEBAR-1: this game was opened without the title page, whose script says how to read the action bar
 	const hero = { PCStats: { QSlots: [7, 16, 17, 5, 3, 73, 94, 110, 80, 81, 82, 10] } };
 	const bar = hero.PCStats.QSlots.map((_, i) => Actor.prototype.iWD2GemrbQslot.call(hero, i));

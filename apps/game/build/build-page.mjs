@@ -13,12 +13,16 @@ import esbuild from "esbuild";
 
 const GAME = resolve(import.meta.dirname, "..");
 const ROOT = resolve(GAME, "../..");
-/** The scripts of the game page: its own, and the worker that enlarges pictures, which the page's script expects beside it. */
+/** The scripts of the game page: its own, and those of its other threads, which it expects beside it: one enlarges pictures, one mixes sound. */
 const PAGE_SCRIPTS = [
 	{ out: "main", in: join(GAME, "main.js") },
 	{
 		out: "scale-worker",
 		in: fileURLToPath(import.meta.resolve("@gemrb-js/finer-pictures/worker")),
+	},
+	{
+		out: "sound-thread",
+		in: fileURLToPath(import.meta.resolve("@gemrb-js/platform-web/sound-thread")),
 	},
 ];
 export const SITE_SCRIPTS = PAGE_SCRIPTS.map(({ out }) => `dist/${out}.js`);

@@ -36,6 +36,13 @@ export class EchoBus {
 		this.reverb = room ? new Reverb({ rate: this.rate, ...room }) : null;
 		this.input.fill(0);
 		this.heard = false;
+		// SOUNDTHREAD-1: the bus beside the thread's mixer does the same; a room of 20 seconds costs too much to measure there
+		this.SDL.Mix_TellThread?.(
+			"echo",
+			"setRoom",
+			room && { ...room, gain: this.reverb.level },
+			true,
+		);
 	}
 
 	/** Let what plays on this channel echo until it ends. */
@@ -44,6 +51,7 @@ export class EchoBus {
 		const done = () => this.sending.delete(channel);
 		if (this.SDL.Mix_RegisterEffect(channel, this.send, done, { pass: -1, at: 0 }))
 			this.sending.add(channel);
+		this.SDL.Mix_TellThread?.("echo", "attach", channel);
 	}
 
 	#reserve(frames) {

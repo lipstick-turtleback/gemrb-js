@@ -184,10 +184,27 @@ test("RefreshEffects: fresh-out-of-chargen adds the CON bonus", () => {
 	a.Timers.checkHP = 1;
 	a.Timers.checkHPTime = 1;
 	a.Timers.lastConBonus = 3;
-	a.services.realTime = 500; // < 1000 → chargen window
+	a.InParty = 1;
+	a.services.startingTicks = 6; // Actor.cpp:2835 — the first tick of the game's clock
 	a.services.gameTime = 7;
 	a.refreshEffects(false, [...a.BaseStats]);
 	assert.equal(a.getStat(IE.IE_HITPOINTS), 13, "10 + lastConBonus 3");
+
+	a.Timers.checkHP = 1;
+	a.services.gameTime = 8;
+	a.refreshEffects(false, [...a.BaseStats]);
+	assert.equal(a.getStat(IE.IE_HITPOINTS), 13, "no more from the next tick on (CONHP-1)");
+});
+
+test("RefreshEffects: whom the first area has keeps the penalty it was loaded with, once (CONHP-1)", () => {
+	const [a] = fxActor({}, { [IE.IE_HITPOINTS]: 4, [IE.IE_MAXHITPOINTS]: 5 });
+	a.Timers.checkHP = 1;
+	a.Timers.checkHPTime = 1;
+	a.Timers.lastConBonus = -1;
+	a.services.startingTicks = 6;
+	a.services.gameTime = 7;
+	a.refreshEffects(false, [...a.BaseStats]);
+	assert.equal(a.getStat(IE.IE_HITPOINTS), 4);
 });
 
 test("RefreshEffects: charm snaps out when the charmer attacks (Actor.cpp:2788)", () => {

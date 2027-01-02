@@ -14,16 +14,10 @@ import { ButtonFlags, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { GEM_KEY } from "../src/core/GUI/EventMgr.js";
 import { SpriteAnimation } from "../src/core/GUI/GUIAnimation.js";
-import { ModalShadow, WindowAction } from "../src/core/GUI/Window.js";
+import { Label, LabelFlags } from "../src/core/GUI/Label.js";
+import { ModalShadow } from "../src/core/GUI/Window.js";
 import { ACT } from "../src/core/Scriptable/PCStatStruct.js";
-import {
-	loadPress,
-	onLoad,
-	optionsPress,
-	protocolPress,
-	quitPress,
-	refreshProtocol,
-} from "../src/GUIScripts/iwd2/Start.js";
+import { loadPress, onLoad, optionsPress, quitPress } from "../src/GUIScripts/iwd2/Start.js";
 import { resolveGuiScriptModule } from "../src/plugins/GUIScript/ScriptModules.js";
 
 /** Collect engine log lines while a case runs. */
@@ -269,45 +263,45 @@ test("r1969 a facade without the hour seam is a logged warning and the day artwo
 	assert.match(lines[0].message, /getLocalHour/);
 });
 
-test("r1969 the protocol button names the last protocol and OnFocus refreshes it (Start.py:78–84, 147–158)", () => {
+test("GAMEMODE-1: the game mode is Single Player, whatever was chosen before, and cannot be pressed", () => {
 	const win = menuWindow();
 	const svc = spySvc({ windows: { 0: win } });
-	onLoad(svc);
-	assert.equal(win.getControl(0x00).text, "str15413", "0 = single player (:80)");
-	// the window-level GainedFocus action (:102)
-	const handler = win.events.get(WindowAction.GainedFocus);
-	assert.equal(typeof handler, "function");
 	svc.setVar("Last Protocol Used", 2);
-	handler(win);
-	assert.equal(win.getControl(0x00).text, "str13968", "2 = TCP/IP (:84)");
-	// a window with no protocol button is a logged refusal, not a crash
-	const empty = { getControl: () => null };
-	const lines = captureLogs(() => refreshProtocol(empty, svc));
-	assert.equal(lines.at(-1).level, LogLevel.ERROR);
+	onLoad(svc);
+	const mode = win.getControl(0x00);
+	assert.equal(mode.text, "str15413");
+	assert.equal(mode.state, ButtonState.DISABLED);
+	assert.equal(mode.actions.size, 0, "no window of networks opens");
+	assert.equal(svc.getVar("Last Protocol Used"), 0);
 });
 
-test("r1969 the protocol dialog is built with its radios bound to the variable (Start.py:106–145)", () => {
-	const win = menuWindow([1, 2, 3, 6, 7, 9, 10]);
-	const svc = spySvc({ windows: { 0: menuWindow(), 1: win } });
-	const dialog = protocolPress(svc);
-	assert.equal(dialog, win);
-	for (const id of [2, 3, 9]) {
-		assert.equal(win.getControl(id).state, ButtonState.DISABLED, `control ${id} disabled (:111)`);
-		assert.equal(win.getControl(id).flags & ButtonFlags.NO_IMAGE, ButtonFlags.NO_IMAGE);
-	}
-	for (const [id, ref] of [
-		[10, 15413],
-		[0, 13967],
-		[1, 13968],
-	]) {
-		assert.equal(win.getControl(id).flags & ButtonFlags.RADIOBUTTON, ButtonFlags.RADIOBUTTON);
-		assert.equal(win.getControl(id).text, `str${ref}`);
-	}
-	assert.equal(win.getControl(7).text, "str11316", "the description text area (:137)");
-	assert.equal(win.getControl(6).text, "str11973", "the Done button (:140)");
-	win.getControl(6).actions.get(ControlAction.Click)();
-	assert.equal(win.closed, true);
-	assert.equal(win.focused, true, ":144 Focus()");
+test("MENUTITLE-1: the title is gold, in the font of the game's titles, before a dark outline", () => {
+	const win = menuWindow();
+	const svc = spySvc({ windows: { 0: win } });
+	const fonts = [];
+	svc.getFont = (name) => {
+		fonts.push(name);
+		return {};
+	};
+	svc.GEMRB_VERSION = "GemRB.js v1";
+	onLoad(svc);
+	assert.deepEqual(fonts, ["STONEBIG"]);
+	const labels = [...win.controls.values()].filter((one) => one instanceof Label);
+	assert.equal(labels.length, 5);
+	const [title, ...edges] = labels;
+	assert.equal(title.controlId, 0xfff0000, "first, so in front");
+	const { x, y } = title.frame;
+	assert.ok(labels.every((one) => one.text === "GemRB.js v1" && one.flags & LabelFlags.UseColor));
+	assert.ok(title.textColor.r > 200 && edges.every((one) => one.textColor.r < 40));
+	assert.deepEqual(
+		edges.map(({ frame }) => [frame.x - x, frame.y - y]),
+		[
+			[-1, -1],
+			[1, -1],
+			[-1, 1],
+			[1, 1],
+		],
+	);
 });
 
 test("r1969 Quit asks first, modally, then quits (Start.py:176–191)", () => {

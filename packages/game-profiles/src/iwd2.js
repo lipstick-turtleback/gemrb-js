@@ -21,6 +21,7 @@ export const iwd2 = Object.freeze({
 		"CRITCONFIRM-1",
 		"TIEHITS-2",
 		"HUDENDS-1",
+		"SOUNDTAKE-1",
 	]),
 	// HITSOUND-1: the sounds of the game's files. A blow meets the armor, by the first letter of its picture, or else the body,
 	// by the size of its circle; `takes` counts the recordings of each.
@@ -70,6 +71,8 @@ export const iwd2 = Object.freeze({
 		[56, label(52), 52, 15141, NO_CARD],
 		[57, label(54), 54, 18004, "Animations always play."],
 	],
+	// ICONRULE-1: signs, formations and dots are a relief in the stone; the others fill a place of the panel.
+	plainIcons: ["emptySlots", "formations", "featDots", "healthBars", "colorPatches", "clock"],
 	// OUTLINELETTERS-1: every font of this game is a picture font.
 	smoothLetters: true,
 	// IWDSCRIPTTITLE-1: GBTNSTD contains button pictures. GUIREC 17 and 19 use NORMAL at this height.

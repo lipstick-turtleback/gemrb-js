@@ -4,7 +4,7 @@
 
 ## Open an installation
 
-The Enhanced Editions of Baldur’s Gate and Baldur’s Gate II can be played. [What works in each game](../README.md#what-works-today) has the others.
+Baldur’s Gate, Baldur’s Gate II and Icewind Dale can be played in their Enhanced Editions, and Icewind Dale II in the original. [What works in each game](../README.md#what-works-today) has the others.
 
 Open [gemrb-js.vercel.app](https://gemrb-js.vercel.app/) in desktop Chrome or Edge. To run your own copy instead, start `npm run dev` from the repository root, keep that terminal open and visit [127.0.0.1:8080](http://127.0.0.1:8080/). Click **Choose game folder**.
 

@@ -127,7 +127,7 @@ test("SIGN-5a: healing a downed member restores it to full (unsigned newHp)", ()
 	assert.equal(alive.getStat(IE.IE_HITPOINTS), 45);
 });
 
-test("SIGN-5b: the GetHpAdjustment guard is an unsigned comparison", () => {
+test("SIGN-5b: the GetHpAdjustment guard leaves the downed alone", () => {
 	const mk = () => {
 		const a = actorWithHp(-10, 100);
 		a.InParty = true;
@@ -148,6 +148,13 @@ test("SIGN-5b: the GetHpAdjustment guard is an unsigned comparison", () => {
 	zero.isWarrior = () => true;
 	zero.services.getConstitutionBonus = () => -5;
 	assert.equal(zero.getHpAdjustment(1), 1 - 5); // multiplier - BaseStats
+	assert.equal(zero.getHpAdjustment(1, true, false), -5, "the bonus alone, as RefreshHP needs it");
+
+	// One who is alive is spared below zero too: one hit point and eight levels at -1 each (CONHP-1).
+	const prisoner = actorWithHp(1, 56);
+	prisoner.hasPlayerClass = () => true;
+	prisoner.services.getConstitutionBonus = () => -1;
+	assert.equal(prisoner.getHpAdjustment(8), 8 - 1);
 });
 
 test("SIGN-5c: MaximumHpModifier still lands on a downed member", () => {

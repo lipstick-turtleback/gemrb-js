@@ -10,7 +10,9 @@
 	},
 	"exports": {
 		".": "./src/index.js",
+		"./mixer-thread": "./src/mixer-thread.js",
 		"./web": "./src/web/index.js",
+		"./web/sound-thread": "./src/web/sound-thread.js",
 		"./software": "./src/render/software.js",
 		"./webgl": "./src/render/webgl.js",
 		"./pixi": "./src/render/pixi.js"

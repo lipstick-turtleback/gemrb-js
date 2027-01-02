@@ -1,6 +1,5 @@
 // r1647 pins (report: docs/engine/archive/audits/audit-wave7-report.md): the wave-7 Actor residuals that were
-// still open — F8 (`svc()` froze `realTime`/`ticks` at 0, so the "fresh out of chargen" HP guard
-// stayed true forever, Actor.cpp:2842–2845), F9 (the plot-critical `DeathWindowPlot` call sat
+// still open — F8 (`svc()` froze `ticks` at 0; the clock of the "fresh out of chargen" HP guard is gone, CONHP-1), F9 (the plot-critical `DeathWindowPlot` call sat
 // before Die()'s tail, Actor.cpp:5784–5787) and F17 (`Math.floor` where upstream's C++ integer
 // division truncates toward zero, Actor.cpp:4210,4216).
 // SPDX-License-Identifier: GPL-2.0-or-later
@@ -27,22 +26,19 @@ function makeCtx(services) {
 	};
 }
 
-test("r1647 wave-7 F8: svc() re-reads Game::RealTime / Game::Ticks on every call", () => {
-	const game = { realTime: 5000, Ticks: 7, gameTime: 12, combatCounter: 3 };
+test("r1647 wave-7 F8: svc() re-reads Game::Ticks and Game::GameTime on every call", () => {
+	const game = { Ticks: 7, gameTime: 12, combatCounter: 3 };
 	const ctx = makeCtx({ game });
 	const first = Actor.prototype.svc.call(ctx);
-	assert.equal(first.realTime, 5000, "RealTime comes from the live game, not a frozen 0");
 	assert.equal(first.ticks, 7, "Ticks comes from the live game");
 	// one tick later the cached layer must not keep serving the old values
-	game.realTime = 100; // inside the chargen CON-bonus window again
 	game.Ticks = 99;
+	game.gameTime = 13;
 	const second = Actor.prototype.svc.call(ctx);
-	assert.equal(second.realTime, 100, "a cached svc() layer is refreshed from the game");
-	assert.equal(second.ticks, 99);
-	assert.equal(second.gameTime, 12, "gameTime keeps its own live refresh");
+	assert.equal(second.ticks, 99, "a cached svc() layer is refreshed from the game");
+	assert.equal(second.gameTime, 13, "gameTime keeps its own live refresh");
 	// injected services still win over the live game (the port's DI law)
-	const injected = Actor.prototype.svc.call(makeCtx({ game, realTime: 1, ticks: 2 }));
-	assert.equal(injected.realTime, 1);
+	const injected = Actor.prototype.svc.call(makeCtx({ game, ticks: 2 }));
 	assert.equal(injected.ticks, 2);
 });
 

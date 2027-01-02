@@ -1302,7 +1302,8 @@ function applyClabEntry(actor, res, remove) {
  * — verified, unit-tested (actor-verify.test.js).
  */
 function applyClabInternal(actor, clab, level, remove, diff) {
-	const table = actor.services.gameData?.loadTable?.(clab);
+	// QUIETLOG-8: kits that gain nothing name a table that their game was never shipped with; the loader notes it.
+	const table = actor.services.gameData?.loadTable?.(clab, true);
 	if (!table) return;
 	const row = table.getRowCount();
 	let maxLevel = level;
@@ -3350,16 +3351,11 @@ export class Actor extends Movable {
 			get gameTime() {
 				return self.services.game?.gameTime ?? 0;
 			},
-			// Game::RealTime (Game.h:254) / Game::Ticks (Scriptable.h:278) — Game derives from
-			// Scriptable, so its own update tick is Ticks). Both were frozen at 0, which kept
-			// the "fresh out of chargen" guard permanently true: every delayed-HP refresh
-			// re-added the CON bonus to a PC's HP (Actor.cpp:2832–2845) and the immobile
-			// step reset always read tick 0 (:2896). Live like gameTime (w9-SCRIPTABLE-5).
-			// chargen CON-bonus window
-			get realTime() {
-				return self.services.game?.realTime ?? 0;
+			// the clock a new game starts with (Actor.cpp:2835)
+			get startingTicks() {
+				return self.services.startingTicks ?? 0; // core->Time.startingTime * defaultTicksPerSec
 			},
-			// Immobile step reset
+			// Game::Ticks (Scriptable.h:278): Game derives from Scriptable. The immobile step reset (Actor.cpp:2896).
 			get ticks() {
 				return self.services.game?.Ticks ?? 0;
 			},
@@ -4233,7 +4229,9 @@ export class Actor extends Movable {
 		} else if (this.Timers.checkHP && this.Timers.checkHPTime !== s.gameTime) {
 			this.Timers.checkHP = 0;
 			let newHP = this.BaseStats[IE.IE_HITPOINTS];
-			if (s.realTime < 1000) newHP += this.Timers.lastConBonus; // fresh out of chargen
+			// Actor.cpp:2835 — only right after character generation, not after every load. Port deviation (rule 25;
+			// CONHP-1): heroes alone. Whoever the first area has was given the bonus already by initStatsOnLoad.
+			if (this.InParty && s.gameTime <= s.startingTicks + 1) newHP += this.Timers.lastConBonus;
 			if (!(this.BaseStats[IE.IE_STATE_ID] & IE.STATE_DEAD)) {
 				pcf_hitpoint(this, 0, newHP);
 			}
@@ -7292,7 +7290,7 @@ export class Actor extends Movable {
 	}
 
 	/** GetHpAdjustment (Actor.cpp:6177–6213) — verified, unit-tested (r1547-actor-gethit-cluster.test.js). */
-	getHpAdjustment(multiplier, modified = true) {
+	getHpAdjustment(multiplier, modified = true, spare = true) {
 		// only player classes get this bonus; skip dead actors on load so we don't screw their hp
 		if (
 			!this.hasPlayerClass() ||
@@ -7325,11 +7323,11 @@ export class Actor extends Movable {
 		}
 		// ensure the change does not kill the actor; leave them with 1hp/level worth of hp
 		// Actor.cpp:6208 — the sum is BaseStats (stat_t, ieDword) + int, so it is
-		// unsigned and `<= 0` is reachable only at exactly 0. The signed test made
-		// every sub-zero (downed) actor take the 1hp/level branch instead (SIGN-5).
-		if ((this.BaseStats[IE.IE_HITPOINTS] + val * multiplier) >>> 0 <= 0) {
-			return multiplier - this.BaseStats[IE.IE_HITPOINTS];
-		}
+		// unsigned and `<= 0` is reachable only at exactly 0: a downed actor gets the plain adjustment (SIGN-5).
+		// Port deviation (rule 25; CONHP-1): one who is alive is spared below 0 too. The prisoners of the ice temple have
+		// one hit point and eight levels at -1, and died when their area was loaded.
+		const hp = signedStat(this.BaseStats[IE.IE_HITPOINTS]);
+		if (spare && hp > 0 && hp + val * multiplier <= 0) return multiplier - hp;
 		return val * multiplier;
 	}
 
@@ -8356,7 +8354,8 @@ export class Actor extends Movable {
 		}
 		this.createDerivedStats();
 		this.Modified[IE.IE_CON] = this.BaseStats[IE.IE_CON]; // used by GetHpAdjustment
-		const hp = this.BaseStats[IE.IE_HITPOINTS] + this.getHpAdjustment(this.getXPLevel(false));
+		this.Modified[IE.IE_MC_FLAGS] = this.BaseStats[IE.IE_MC_FLAGS]; // tells a dual class (CONHP-1)
+		const hp = this.BaseStats[IE.IE_HITPOINTS] + this.conHitPoints(false);
 		this.setBaseHP(hp);
 		this.setupFist();
 		// initial setup of modified stats
@@ -9530,11 +9529,20 @@ export class Actor extends Movable {
 		return handle.getLengthMs?.() ?? 0;
 	}
 
-	/** RefreshHP (Actor.cpp:2931–3008) — verified, unit-tested (r1566-actor-refreshhp.test.js). */
-	refreshHP() {
+	/**
+	 * The hit points that the constitution gives, by class and level: the first half of RefreshHP (Actor.cpp:2935–2992).
+	 * Port deviation (rule 25; CONHP-1): loading (:6239) and saving (CREImporter.cpp:2040) ask it too, with `modified` false.
+	 * Upstream counts all levels there, and of a dual class the active one, so Nalia came wounded and high levels were healed.
+	 */
+	conHitPoints(modified = true) {
+		const stats = modified ? this.Modified : this.BaseStats;
+		if (!modified) {
+			if (!this.hasPlayerClass()) return 0;
+			if (this.BaseStats[IE.IE_STATE_ID] & IE.STATE_NOSAVE && this.Timers.checkHP === 2) return 0;
+		}
 		// calculate the hp bonus for each level (single/dual/multi class rules per upstream)
 		let bonus;
-		let bonlevel = this.getXPLevel(true);
+		let bonlevel = this.getXPLevel(modified);
 		const bonindex = this.BaseStats[IE.IE_CLASS] - 1;
 		const maxLevelForHpRoll = this.services.maxLevelForHpRoll ?? [];
 		// we must limit the levels to the max allowable
@@ -9560,37 +9568,41 @@ export class Actor extends Movable {
 					bonlevel = (maxLevelForHpRoll[bonindex] ?? 0) - oldlevel;
 			}
 			if (bonlevel < 0) bonlevel = 0;
-			if (this.Modified[IE.IE_MC_FLAGS] & (IE.MC_WAS_FIGHTER | IE.MC_WAS_RANGER)) {
+			if (stats[IE.IE_MC_FLAGS] & (IE.MC_WAS_FIGHTER | IE.MC_WAS_RANGER)) {
 				oldbonus =
-					this.services.getConstitutionBonus?.(
-						this.services.statConHpWarrior,
-						this.Modified[IE.IE_CON],
-					) ?? 0;
+					this.services.getConstitutionBonus?.(this.services.statConHpWarrior, stats[IE.IE_CON]) ??
+					0;
 			} else {
 				oldbonus =
-					this.services.getConstitutionBonus?.(
-						this.services.statConHpNormal,
-						this.Modified[IE.IE_CON],
-					) ?? 0;
+					this.services.getConstitutionBonus?.(this.services.statConHpNormal, stats[IE.IE_CON]) ??
+					0;
 			}
 			bonus = oldbonus * oldlevel;
 			// but if the class is already reactivated ...
 			if (!this.isDualInactive?.()) {
 				// add in the bonus for the levels of the new class (no warrior-to-warrior duals)
-				if (this.Modified[IE.IE_MC_FLAGS] & (IE.MC_WAS_FIGHTER | IE.MC_WAS_RANGER)) {
+				if (stats[IE.IE_MC_FLAGS] & (IE.MC_WAS_FIGHTER | IE.MC_WAS_RANGER)) {
 					bonus +=
 						bonlevel *
 						(this.services.getConstitutionBonus?.(
 							this.services.statConHpNormal,
-							this.Modified[IE.IE_CON],
+							stats[IE.IE_CON],
 						) ?? 0);
 				} else {
-					bonus += this.getHpAdjustment(bonlevel);
+					bonus += this.getHpAdjustment(bonlevel, modified, !modified);
 				}
 			}
 		} else {
-			bonus = this.getHpAdjustment(bonlevel);
+			// Port deviation (rule 25; CONHP-1): upstream lets the hit points that are left decide on the bonus, so those of
+			// a wounded weakling went up and down at every refresh.
+			bonus = this.getHpAdjustment(bonlevel, modified, !modified);
 		}
+		return bonus;
+	}
+
+	/** RefreshHP (Actor.cpp:2931–3008) — verified, unit-tested (r1566-actor-refreshhp.test.js). */
+	refreshHP() {
+		let bonus = this.conHitPoints();
 		if (bonus < 0 && this.Modified[IE.IE_MAXHITPOINTS] + bonus <= 0)
 			bonus = 1 - this.Modified[IE.IE_MAXHITPOINTS];
 		// we still apply the maximum bonus to dead characters, but don't apply to current HP
@@ -11373,7 +11385,13 @@ export class Actor extends Movable {
 			// we can set this to 0
 			this.Modal.LastApplyTime = gameTime;
 			if (!this.Modal.Spell) {
-				Log(LogLevel.WARNING, "Actor", "Modal Spell Effect was not set!"); // Actor.cpp:8075
+				Log(
+					LogLevel.WARNING,
+					"Actor",
+					"Modal Spell Effect was not set! {}, state {}",
+					this.getScriptName() || this.getName(),
+					this.Modal.State,
+				); // Actor.cpp:8075
 				this.Modal.Spell = "*";
 			} else if (!isStar(this.Modal.Spell)) {
 				if (this.modalSpellSkillCheck()) {

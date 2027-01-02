@@ -2207,7 +2207,7 @@ export function moveGlobalObjectCore(sender, action, flags, runtime) {
 	const actor = asActor(runtime.matching.getScriptableFromObject(sender, action));
 	if (!actor) {
 		(runtime.log ?? defaultRuntimeLog)(
-			"warning",
+			"debug",
 			`Action ${action.actionID}: target object not found`,
 		);
 		return;

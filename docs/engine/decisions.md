@@ -409,3 +409,46 @@ archer of the ready-made party showed it: her bow was in the second set of the i
 
 Owner request. The game ships its panel twice: `GUIW08` is 800 pixels wide, and `GUIW10` is the same with an ornament of 112 pixels at each end, for a
 screen of 1024. On a wider screen the ornaments only hide the world, so the port takes `GUIW08` at every size. No picture is cut: the narrow windows are the game's own, with finished edges.
+
+## 2027-01-02 · The main menu of Icewind Dale II (GAMEMODE-1, MENUTITLE-1)
+
+Owner request. Game Mode always says Single Player and is out of use, like Join Game: the port has no network play, and the window of protocols only kept a
+variable that nothing reads. That window is gone from the code. The name of the engine is gold with a dark outline, in `STONEBIG`. `REALMS2`, upstream's choice, was tried in
+color too, but its small "s" looks like an 8.
+
+## 2027-01-02 · Which icons have a dark line (ICONRULE-1)
+
+Owner request. A thing that lies in a slot has a line: items, weapons, spells, abilities. A part of the panel has edges of its own and looks cut out with one. The owner looked at BG1:EE, BG2:EE and
+IWD:EE and keeps the line on everything there. In Icewind Dale II six sets have none: signs of empty slots, formations, dots of feats, health bars, patches of color and the clock. The sets have one home,
+`icon-outlines.js` of the game profiles; the table of kinds and games is in `finer-pictures/docs/how-it-works.md`.
+
+## 2027-01-02 · Visiting every area of Icewind Dale II
+
+Every area was entered with a party, its scripts ran, and what the log and the pictures said was looked into.
+
+- A label that a window gives up is deleted, name and all (LABELGONE-1); pictures of windows and tables of kits that a game was never shipped with are notes in the log (QUIETLOG-8).
+- The penalty of a low constitution is taken once, and never kills one who is alive when an area is loaded (CONHP-1). The original engine of Icewind Dale II leaves such a creature below zero and alive; here it keeps a hit point for each level, as upstream intends.
+- A sound that Icewind Dale II has only as lettered takes is played as one of them (SOUNDTAKE-1).
+- An order for somebody who is not there is told of once, with the name (QUIETLOG-9).
+- A region that only tells something gets a line under the pointer, without a fill (REGIONLINE-1).
+
+## 2027-01-02 · The sound of the films of Icewind Dale II (BIKNOISE-1, FILMGAP-1)
+
+The owner heard noise in the opening films and allowed turning their sound off. It is decoded right now instead, compared with FFmpeg. What of a film's sound has no room in the ring yet
+waits in line, where upstream's film waits with it: a page may not stop its thread.
+
+## 2027-01-02 · The sound has a thread of its own (SOUNDTHREAD-1)
+
+Owner decision, out of three: the whole mixer leaves the page's thread. Only playing on another thread, with more mixed ahead, would have covered short pauses and made every sound late. The thread is
+an AudioWorklet and gets messages, not shared memory: that needs response headers which a page opened from a plain web host does not have. So the same `SDL_mixer.js` runs on both sides, and the
+engine's driver hardly changed. The page is the one that decides who owns a channel; a report about a sound that no longer plays there is ignored. Chunks go over once and stay until the page
+has dropped them, so sounds in use take memory twice.
+
+## 2027-01-02 · The README, the web page and the gallery name both Icewind Dales (owner request)
+
+- The README, the player's guide, the welcome screen and the manifest say that Icewind Dale: Enhanced Edition and Icewind Dale II can be played. The
+  claims go no further than what was done: both were played by a machine and every area was visited, and no campaign was checked from start to end.
+- The gallery has eight pictures of the first and seven of the second, with the settings of a first visit. Four of them are on the welcome screen.
+- Icewind Dale II has prepared moments, `IWD2_RECIPES`. Its heroes follow other rules than the debug party, so they are the Lady's Lament, a party that
+  the game has ready (`SPParty.py:116–124`). `captureSave` now chooses the folder of the saves, as the game's own window does (`GUISAVE.py:86`): a new
+  campaign clears that choice, and the page then looked for the save in `mpsave` and found nothing.

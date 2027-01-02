@@ -199,6 +199,16 @@ without one, from the campaign chooser, the game's title stays.
 `NORMAL`, not in the letters of a window title, and is centred on the window. Upstream measures from the
 screen, so on a wide one the text stood off to the right. Both are pinned by `gui-start.test.js`.
 
+## The main menu of Icewind Dale II (GAMEMODE-1, MENUTITLE-1)
+
+`GUICONN` window 0. Upstream's Game Mode opens window 1 with Single Player, IPX and TCP/IP and keeps the choice in `Last Protocol Used`
+(`iwd2/Start.py:57`, `:106–158`). **Port deviation (owner request, rule 25):** nothing plays over a network, so the button always says Single Player and
+is out of use, and a choice kept from before is set back.
+
+Upstream prints the version in `REALMS2` without colors (`iwd2/Start.py:53–56`). That font has two layers, so it came out as black letters with a white fringe. **Port
+deviation (owner request, rule 25):** it is gold, in `STONEBIG`, the font of the game's titles, over four dark copies one pixel away, since that font has no outline of its own.
+Both are pinned by `r1969-iwd2-start.test.js`.
+
 ## The difficulty clamp and the pages that read it
 
 `Difficulty Level` is an index into `difficulty.2da` (0 = easiest). The gameplay page binds it to a

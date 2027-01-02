@@ -1364,10 +1364,14 @@ export class GameData {
 	}
 
 	/** GetAnySprite (GameData.cpp:296–308) — a BAM frame, else for frame 0 the
-	 * static image of the same name (PNG/BMP through ImageMgr). Verified. */
+	 * static image of the same name (PNG/BMP through ImageMgr). Verified.
+	 * Port addition (ICONRULE-1): the sprite says when it is a part of the panel (`plain`), and no thing that lies on it. */
 	getAnySprite(resRef, cycle, frame, silent = true) {
 		const img = this.getBAMSprite(resRef, cycle, frame, silent);
-		if (img) return img;
+		if (img) {
+			if (this.services.isPlainIcon?.(resRef)) img.plain = true;
+			return img;
+		}
 		if (frame > 0) return null;
 		// try static image formats to support PNG
 		const im = this.services.getImageMgr?.(resRef);

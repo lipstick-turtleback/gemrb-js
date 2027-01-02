@@ -383,6 +383,39 @@ test("MUSICSPEED-1: the next piece may have another rate; the end of the one bef
 	assert.equal(heard, 1500);
 });
 
+test("FILMGAP-1: a film's pieces wait in line for the ring, and none of their sound is lost", () => {
+	const { backend, pull } = boot();
+	const stream = backend.createStreamable(config());
+	const format = new AudioBufferFormat(16, 2, 44100);
+	let made = 0; // each frame has its own number, so a lost or a repeated one shows
+	const piece = (frames) => {
+		const samples = Int16Array.from({ length: frames * 2 }, (_, i) => 1 + made + (i >> 1));
+		made += frames;
+		assert.equal(stream.feed(format, samples, frames * 4), true);
+	};
+	// A Bink film starts with 0.8 seconds, more than the ring holds, and goes on with a piece for a picture or two.
+	piece(24000);
+	assert.ok(stream.isBlocked());
+	const heard = [];
+	for (let n = 0; n < 8; n++) {
+		piece(1000);
+		for (const [i, v] of pull(4 * 1000).entries()) if (i % 2 === 0) heard.push(v);
+	}
+	while (heard.length < made)
+		for (const [i, v] of pull(4 * 1000).entries()) if (i % 2 === 0) heard.push(v);
+	const wrong = heard.findIndex((v, i) => Math.abs(v - i) > 1);
+	assert.equal(
+		wrong,
+		-1,
+		`frame ${wrong} of ${heard.length}: ${heard.slice(Math.max(0, wrong - 2), wrong + 6)}`,
+	);
+	assert.equal(stream.isBlocked(), false);
+	// Nobody plays it: the line has an end.
+	let taken = 0;
+	while (taken < 1000 && stream.feed(format, new Int16Array(88200), 88200 * 2)) taken++;
+	assert.ok(taken < 15, `${taken} seconds wait`);
+});
+
 test("AMBIPITCH-1: a pitch changes the speed of the sounds that follow, and leaves the original alone", () => {
 	const crossings = (samples) => {
 		let n = 0;
