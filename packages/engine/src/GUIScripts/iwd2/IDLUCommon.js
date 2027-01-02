@@ -406,12 +406,15 @@ export function setupSavingThrows(svc, pc, cls, chargen = false) {
 		return;
 	}
 
-	// :82–92 — the absolute value becomes a difference against the previous row
+	// :82–92 — the absolute value becomes a difference against the row of the old level.
+	// Port deviation (rule 25; SAVEROW-1): upstream takes the row before it (:84), which gives the last
+	// gain a second time at every level. A new hero has no old level.
+	const oldLevel = chargen ? -1 : level - levelDiff;
 	for (let i = 0; i < 3; i++) {
 		const base = svc.GetPlayerStat?.(pc, IE.IE_SAVEFORTITUDE + i, 1) ?? 0;
 		// :84–85 — GetValue answers ints; queryField's text made `base + classBonus` concatenate
 		// ("5" + "2" → "52") (CHU-65). An underflowed row reads the default, 0.
-		const oldClassBonus = Number(tableGetValue(classSaveTable, level - levelDiff - 1, i) ?? 0) || 0;
+		const oldClassBonus = Number(tableGetValue(classSaveTable, oldLevel, i) ?? 0) || 0;
 		const classBonus = Number(tableGetValue(classSaveTable, level, i) ?? 0) || 0;
 		svc.SetPlayerStat?.(pc, IE.IE_SAVEFORTITUDE + i, base + classBonus - oldClassBonus);
 	}

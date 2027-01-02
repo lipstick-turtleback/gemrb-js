@@ -320,3 +320,16 @@ which the game's own scripts drive. [Store reputation and donations](../items/co
   "SKILLS" where the sister pages 6 and 7 have theirs (port addition, DUALTITLE-1).
 - The level-up page deletes "Character Generation" with its scripting reference
   (`LevelUp.py:65–70`), so the second level-up of a session cannot show it again.
+
+## Saving throws of Icewind Dale II
+
+`SetupSavingThrows` (`GUIScripts/iwd2/IDLUCommon.py:48–86`) adds to each save the difference between two rows of the class table, so that
+lasting effects stay. **Port deviation (SAVEROW-1):** upstream compares with the row before the old level. The port compares with the
+row of the old level, and with nothing for a new hero or a class that is new to him. A fighter goes from Fortitude 2 to 3 at level 2, as
+the table says.
+
+## Skill points of Icewind Dale II
+
+Each level gives the number of `SKILLPTS.2DA` plus the bonus of the intelligence, at least 1. The first level gives four times as much, and a
+human 1 more at each level and 2 more at the first. **Port deviation (SKILLPTS-1):** upstream multiplies the bonus twice by the levels gained
+at once (`GUIScripts/iwd2/Skills.py:120–132`).

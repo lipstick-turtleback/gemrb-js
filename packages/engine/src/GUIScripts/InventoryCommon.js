@@ -437,7 +437,7 @@ export function onAutoEquip(svc) {
  * robe in the armour slot turns the paperdoll into DR and asks the open top window to
  * repaint it at once; any other animation-typed item below the inventory slots clears
  * APPEARANCE again. Both writes are GAME GLOBALS (`SetGlobal … "GLOBAL"`), read back by
- * `UpdateAnimation`'s `GetGameVar` (GUICommonWindows.js:40).
+ * `UpdateAnimation`'s `GetGameVar` (GUICommonWindows.js:41).
  * — verified, unit-tested (r1884-dragitem-laws.test.js).
  */
 export function applyDisguiseAfterDrop(svc, slot, dragged, itemData) {

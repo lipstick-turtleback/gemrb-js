@@ -24,6 +24,7 @@ import { actorOf, GTV, setBAM, tableGetValue } from "../../plugins/GUIScript/GUI
 import { getCommonTables } from "../CommonTables.js";
 import { deleteControl } from "../GUIClasses.js";
 import { getClassRowName, getRaceRowName } from "../GUICommon.js";
+import { placeOverPage } from "../GUICommonWindows.js";
 import { positionCharGenWin } from "./CharOverview.js";
 import { LEVELS, learnFeatInnates } from "./IDLUCommon.js";
 import { setupSpellsWindow } from "./Spells.js";
@@ -93,6 +94,44 @@ export function multiLevelFeat(feat) {
 }
 
 /**
+ * Port deviation (rule 25; FEATREQ-1): what the texts of these feats ask for and upstream's featreq.2da gets
+ * wrong. It gives the feats of the elements to wizards and sorcerers only, Armored Arcana not to
+ * bards, Heretic's Bane not to druids and rangers, and Combat Casting to everybody. The levels for
+ * "able to cast 4th level spells" are those at which each class gets its first one.
+ */
+const FOURTH_LEVEL_SPELLS = Object.freeze([
+	[IE.IE_LEVELBARD, 11],
+	[IE.IE_LEVELCLERIC, 7],
+	[IE.IE_LEVELDRUID, 7],
+	[IE.IE_LEVELPALADIN, 15],
+	[IE.IE_LEVELRANGER, 15],
+	[IE.IE_LEVELSORCERER, 8],
+	[IE.IE_LEVEL2, 7], // wizard
+]);
+const ARCANE = Object.freeze(
+	[IE.IE_LEVELBARD, IE.IE_LEVELSORCERER, IE.IE_LEVEL2].map((l) => [l, 1]),
+);
+const DIVINE = Object.freeze(
+	[IE.IE_LEVELCLERIC, IE.IE_LEVELDRUID, IE.IE_LEVELPALADIN, IE.IE_LEVELRANGER].map((l) => [l, 1]),
+);
+const ELEMENTS = Object.freeze({ classes: FOURTH_LEVEL_SPELLS, stat: IE.IE_SPELLCRAFT, value: 10 });
+const CASTER_FEATS = Object.freeze({
+	AEGIS_OF_RIME: ELEMENTS,
+	AQUA_MORTIS: ELEMENTS,
+	SCION_OF_STORMS: ELEMENTS,
+	SPIRIT_OF_FLAME: ELEMENTS,
+	ARMORED_ARCANA: { classes: ARCANE },
+	COMBAT_CASTING: { classes: [...ARCANE, ...DIVINE] },
+	HERETICS_BANE: { classes: DIVINE, stat: IE.IE_TOHIT, value: 4 },
+});
+
+function isCasterFeatUsable(svc, pc, { classes, stat, value }) {
+	if (stat && svc.GetPlayerStat(pc, stat) < value) return false;
+	const gained = (id) => (luStat > 0 && id === luStat ? svc.GetVar("LevelDiff") || 0 : 0);
+	return classes.some(([id, level]) => svc.GetPlayerStat(pc, id) + gained(id) >= level);
+}
+
+/**
  * IsFeatUsable (Feats.py:34–76) — the requirement check for one feat.
  *
  * `A_STAT` is either a stat id or, when `A_VALUE` is negative, the *name* of a custom callback
@@ -102,6 +141,11 @@ export function multiLevelFeat(feat) {
  * the actor is still level 4.
  */
 export function isFeatUsable(svc, feat) {
+	const caster = Object.hasOwn(CASTER_FEATS, feat) ? CASTER_FEATS[feat] : null;
+	if (caster) {
+		const pc = charGen ? svc.GetVar("Slot") : (svc.GameGetSelectedPCSingle?.() ?? null);
+		return isCasterFeatUsable(svc, pc, caster);
+	}
 	let aValue = tableGetValue(featReqTable, feat, "A_VALUE", GTV.INT); // :37
 	const aStat =
 		aValue < 0
@@ -424,6 +468,7 @@ export function openFeatsWindow(svc, chargen = 0) {
 		if (featWindow) positionCharGenWin(featWindow); // :285
 	} else {
 		featWindow = svc.LoadWindow?.(56, "GUIREC") ?? null; // :287
+		placeOverPage(featWindow, svc);
 	}
 	const window = featWindow;
 	if (!window) {

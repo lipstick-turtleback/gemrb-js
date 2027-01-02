@@ -96,7 +96,17 @@ test("IWD2 SetupSavingThrows adds the class rows as numbers, not text (IDLUCommo
 	setupSavingThrows(svc, 1, 5, true);
 	const fortitude = writes.filter(([stat]) => stat === IE.IE_SAVEFORTITUDE).at(-1)?.[1];
 	assert.equal(typeof fortitude, "number", "a number, not concatenated text");
-	assert.equal(fortitude, 3, "race 1, then + row 1 (4) - row 0 (2)");
+	assert.equal(fortitude, 5, "race 1 and the whole of row 1 (4): a new hero has no old level");
+	// SAVEROW-1: from level 1 to 2 the hero gains row 1 less row 0. Upstream takes nothing away here
+	// (:84 reads the row before), so a fighter went from 2 + 1 to 7.
+	stats.set(LEVELS[4], 1).set(IE.IE_SAVEFORTITUDE, 1 + 2);
+	svc.getVar = (name) => (name === "LevelDiff" ? 1 : 0);
+	setupSavingThrows(svc, 1, 5);
+	assert.equal(stats.get(IE.IE_SAVEFORTITUDE), 1 + 4);
+	// and a class that is new to the hero gives its whole first row
+	stats.set(LEVELS[4], 0).set(IE.IE_SAVEFORTITUDE, 1);
+	setupSavingThrows(svc, 1, 5);
+	assert.equal(stats.get(IE.IE_SAVEFORTITUDE), 1 + 2);
 });
 
 test("IWD2's in-game Movies opens GUIMOVIE window 2 as a gray SUB_WIN modal (GUIOPT.py:422–443, CHU-70)", () => {

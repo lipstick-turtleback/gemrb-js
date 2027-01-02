@@ -19,6 +19,7 @@ import { showChoice } from "../CharGenCommon.js";
 import { getCommonTables } from "../CommonTables.js";
 import { deleteControl } from "../GUIClasses.js";
 import { getClassRowName } from "../GUICommon.js";
+import { placeOverPage } from "../GUICommonWindows.js";
 import { positionCharGenWin } from "./CharOverview.js";
 import { openSkillsWindow } from "./Skills.js";
 
@@ -124,6 +125,7 @@ export function openEnemyWindow(svc, chargen = 0) {
 		cls = svc.GetPlayerStat(pc, IE.IE_CLASS); // :62
 	} else {
 		raceWindow = svc.LoadWindow?.(16, "GUIREC") ?? null; // :64
+		placeOverPage(raceWindow, svc);
 		pc = svc.GameGetSelectedPCSingle?.() ?? null; // :65
 		cls = (svc.GetVar("LUClass") || 0) + 1; // :66
 		const levelDiff = svc.GetVar("LevelDiff") || 0; // :67

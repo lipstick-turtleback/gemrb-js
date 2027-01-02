@@ -25,6 +25,7 @@ import { COLOR_TYPE } from "../../core/GUI/TextArea.js";
 import { IE_INV_ITEM } from "../../core/Inventory.js";
 import { FEAT } from "../../includes/ie_feats.js";
 import {
+	actorOf,
 	controlSetColor,
 	EXTRASETTINGS,
 	GTV,
@@ -45,6 +46,7 @@ import {
 	getActorRaceTitle,
 	getKitIndex,
 	openWindowOnce,
+	placeOverPage,
 	toggleWindow,
 } from "../GUICommonWindows.js";
 import { openBiographyWindow, openCustomizeWindow, openExportWindow } from "../GUIRECCommon.js";
@@ -561,6 +563,7 @@ export function openLUKitWindow(svc) {
 
 	// :1338–1345 — the kit window itself
 	luKitWindow = svc.LoadWindow?.(6, "GUIREC") ?? null;
+	placeOverPage(luKitWindow, svc);
 	const window = luKitWindow;
 	if (!window) {
 		Log(LogLevel.ERROR, "iwd2/GUIREC", "OpenLUKitWindow: window 6 of pack GUIREC is missing");
@@ -730,6 +733,10 @@ export function finishLevelUp(svc) {
 	svc.SetVar("LevelDiff", 0);
 	svc.SetVar("LUClass", null);
 	svc.SetVar("LUKit", 0);
+
+	// Port addition (LUFRESH-1): the bonus hit points, feats and saves of the new level count at once.
+	// Upstream paints the numbers of the last frame.
+	actorOf(svc, pc)?.refreshEffects?.();
 
 	// :1491 — repaint the record
 	if (recordsWindow) updateRecordsWindow(svc, recordsWindow);
@@ -938,6 +945,7 @@ export function openLevelUpWindow(svc) {
 	svc.Control_SetText?.(cancel, 13727);
 	svc.Control_SetAction?.(cancel, () => closeLevelUpWindow());
 
+	placeOverPage(window, svc);
 	svc.Window_ShowModal?.(window, MODAL_SHADOW_NONE); // :1242
 }
 

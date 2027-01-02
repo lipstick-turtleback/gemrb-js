@@ -540,6 +540,30 @@ test("Feats.py:63–75 — a level-up feigns the level it grants on the class st
 	assert.equal(svc.checks.at(-1)[2], 3, "5 − LevelDiff 2");
 });
 
+test("the feats of casters ask for what their texts say, not for what featreq.2da says (FEATREQ-1)", () => {
+	const usable = (feat, base) => {
+		resetFeatState();
+		const svc = fakeSvc({ base: { [IE.IE_SPELLCRAFT]: 10, [IE.IE_TOHIT]: 4, ...base } });
+		const answer = isFeatUsable(svc, feat);
+		assert.equal(svc.checks.length, 0, "the table is not asked");
+		return answer;
+	};
+	// "You must be able to cast 4th level spells and have a Spellcraft of 10 or higher."
+	for (const feat of ["AEGIS_OF_RIME", "AQUA_MORTIS", "SCION_OF_STORMS", "SPIRIT_OF_FLAME"]) {
+		assert.equal(usable(feat, { [IE.IE_LEVELCLERIC]: 7 }), true, feat);
+		assert.equal(usable(feat, { [IE.IE_LEVELCLERIC]: 6 }), false, feat);
+		assert.equal(usable(feat, { [IE.IE_LEVELSORCERER]: 7 }), false, "sorcerers a level later");
+		assert.equal(usable(feat, { [IE.IE_LEVELBARD]: 11 }), true, feat);
+		assert.equal(usable(feat, { [IE.IE_LEVEL2]: 7, [IE.IE_SPELLCRAFT]: 9 }), false, feat);
+	}
+	assert.equal(usable("ARMORED_ARCANA", { [IE.IE_LEVELBARD]: 1 }), true);
+	assert.equal(usable("ARMORED_ARCANA", { [IE.IE_LEVELCLERIC]: 9 }), false);
+	assert.equal(usable("COMBAT_CASTING", { [IE.IE_LEVEL]: 9 }), false, "not for a fighter");
+	assert.equal(usable("COMBAT_CASTING", { [IE.IE_LEVELRANGER]: 1 }), true);
+	assert.equal(usable("HERETICS_BANE", { [IE.IE_LEVELDRUID]: 5 }), true);
+	assert.equal(usable("HERETICS_BANE", { [IE.IE_LEVELDRUID]: 5, [IE.IE_TOHIT]: 3 }), false);
+});
+
 test("Feats.py:68–69 — the feigned requirement never goes below zero", () => {
 	installTables();
 	resetFeatState();

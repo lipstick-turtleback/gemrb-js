@@ -352,3 +352,9 @@ keeps creatures without these scripts in the areas already visited.
 
 **The log stays while the inventory is open (INVLOG-1).** Upstream covers the log of Icewind Dale II with an empty text area at the first
 change that happens with the inventory open. The port leaves the log and lets the refusals be written into it.
+
+**Level-up of Icewind Dale II.** Its windows lie over the right part of the record page, where their picture belongs (LUPLACE-1). Seven
+feats ask for what their own text says instead of what upstream's table says (FEATREQ-1). The
+saving throws gain the difference between the new level and the old one; upstream subtracts the row before the old one, so the gains
+were counted twice (SAVEROW-1). A hero raised before this fix keeps what was given too much. Skill points are
+counted for each level on its own (SKILLPTS-1).

@@ -35,6 +35,7 @@ import { showHint } from "./Descriptions.js";
 import { isAnyEE, isBG1, isBG2, isIWD2 } from "./GameCheck.js";
 import { addGridScrollBar } from "./GUIClasses.js";
 import { getClassRowName } from "./GUICommon.js";
+import { placeOverPage } from "./GUICommonWindows.js";
 import { positionCharGenWin as positionCharGenWinIwd2 } from "./iwd2/CharOverview.js";
 import { finishLevelUp } from "./iwd2/GUIREC.js";
 import {
@@ -263,6 +264,7 @@ export function openSpellsWindow(
 	// :110–115 — the page goes where the other pages of that game's creation go
 	if (main && isIWD2(svc)) positionCharGenWinIwd2(window);
 	else if (main) positionCharGenWin(window, main);
+	else if (iwd2) placeOverPage(window, svc);
 	spellsWindow = window;
 	const ee = gameProfile(svc).extendedSpellControls; // the numbers of its controls
 	const ownFrames = isBG2(svc) || isAnyEE(svc); // their pressed button is easy to tell
@@ -280,6 +282,7 @@ export function openSpellsWindow(
 	// (LUSpellSelection.py:133–138); BG2:EE's level-up window authors the same plate as 43, blank
 	// and without an action.
 	if (corrects(svc, "HLA-SPARE-1") && !chargen) window.getControl(ee ? 43 : 29)?.setVisible(false);
+	else if (iwd2 && !chargen) window.getControl(32)?.setVisible(false); // the same plate of IWD2
 	const title = window.getControl(0x10000000);
 	// :68–70 — EnhanceGUI is set for every classic non-EE build and never on IWD2, so the added
 	// scrollbar and the sorcerer's 25th button do not exist there.

@@ -19,6 +19,7 @@ import {
 	closeTopWindow,
 	createTopWinLoader,
 	getSelectionChangeHandler,
+	placeOverPage,
 	portraitButtonOnPress,
 	setSelectionChangeHandler,
 	setTopWindow,
@@ -365,5 +366,19 @@ test("CreateTopWinLoader: no OPTWIN/GAMEWIN is tolerated, the window still opens
 	assert.equal(getScriptingView("WIN_TOP", 0), win);
 	assert.equal(btn.state, ButtonState.UNPRESSED, "no OPTWIN → the pressed state is never set");
 	assert.equal(svc.getVar("OPTBTN") ?? 0, 0);
+	cleanup(mgr, svc);
+});
+
+test("a part of a page covers the page's right side, and nothing else moves (LUPLACE-1)", () => {
+	const mgr = makeManager();
+	const svc = makeSvc({ isIWD2: true });
+	const page = named(mgr, "WIN_TOP");
+	page.setFrame(new Region(283, 167, 800, 434));
+	const part = mgr.makeWindow(new Region(406, 168, 555, 433));
+	placeOverPage(part, svc);
+	assert.deepEqual([part.frame.x, part.frame.y], [283 + 245, 167]);
+	const wide = mgr.makeWindow(new Region(5, 6, 800, 433));
+	placeOverPage(wide, svc);
+	assert.deepEqual([wide.frame.x, wide.frame.y], [5, 6]);
 	cleanup(mgr, svc);
 });

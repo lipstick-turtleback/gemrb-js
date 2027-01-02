@@ -20,6 +20,7 @@ import { actorOf, GTV, tableGetValue } from "../../plugins/GUIScript/GUIScript.j
 import { getCommonTables } from "../CommonTables.js";
 import { deleteControl } from "../GUIClasses.js";
 import { getRaceRowName } from "../GUICommon.js";
+import { placeOverPage } from "../GUICommonWindows.js";
 import { formatRollFeedback } from "../InventoryCommon.js";
 import { positionCharGenWin } from "./CharOverview.js";
 import { openFeatsWindow } from "./Feats.js";
@@ -218,8 +219,10 @@ export function openSkillsWindow(svc, chargen, levelArg = 0) {
 	}
 
 	pointsLeft = tableGetValue(skillPtsTable, 0, classColumn, GTV.INT); // :120
-	const intBonus = Math.trunc(svc.GetPlayerStat(pc, IE.IE_INT) / 2) - 5; // :122
-	pointsLeft += intBonus * levelDiff; // :122
+	// Port deviation (rule 25; SKILLPTS-1): each level gives the points of the class and the bonus of the
+	// intelligence once, without potions and rings. Upstream multiplies the bonus by the levels here
+	// and again below (:122, :132).
+	pointsLeft += Math.trunc(svc.GetPlayerStat(pc, IE.IE_INT, 1) / 2) - 5;
 
 	if (pointsLeft < 1) pointsLeft = 1; // :126–127 — at least one point per level advanced
 	if (chargen) pointsLeft *= 4; // :130 — four times as many at the start
@@ -285,6 +288,7 @@ export function openSkillsWindow(svc, chargen, levelArg = 0) {
 		if (skillWindow) positionCharGenWin(skillWindow); // :161
 	} else {
 		skillWindow = svc.LoadWindow?.(55, "GUIREC") ?? null; // :163
+		placeOverPage(skillWindow, svc);
 		buttonCount = 9; // :164
 	}
 	const window = skillWindow;

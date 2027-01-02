@@ -40,6 +40,22 @@ Feats are a **96-bit bitfield** spread across three stats: `IE_FEATS1=131`,
   the one method that checked the raw index, so `hasFeat(-200)` read `undefined`
   past the first feats word and answered false where upstream narrows to 56).
 
+## Who may take a feat
+
+The requirements stand in `featreq.2da`, a table of GemRB, because the original has them in its code. `IsFeatUsable`
+(`GUIScripts/iwd2/Feats.py:34–75`) asks the engine for each row.
+
+**Port deviation (FEATREQ-1).** For seven feats the table contradicts the text the game shows, and the port follows the text:
+
+| Feats                                                        | Text                                                                                                                 | `featreq.2da`                   |
+| ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| Aegis of Rime, Aqua Mortis, Scion of Storms, Spirit of Flame | able to cast 4th level spells: bard 11, cleric, druid and wizard 7, sorcerer 8, paladin and ranger 15; Spellcraft 10 | wizard or sorcerer 7            |
+| Armored Arcana                                               | able to cast arcane spells                                                                                           | no bards                        |
+| Heretic's Bane                                               | able to cast divine spells, attack bonus 4                                                                           | cleric, or paladin from level 3 |
+| Combat Casting                                               | for spells cast in combat                                                                                            | everybody                       |
+
+Spell Focus and Spell Penetration have no requirement, in the original neither.
+
 ## The Feat enum
 
 `Feat` (`includes/ie_feats.js`) is the 0-indexed enum in header order (ie_feats.h:12–90): 75 named

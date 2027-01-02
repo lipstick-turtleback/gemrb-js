@@ -78,7 +78,7 @@ export function rowName(svc, win, id) {
 	return label;
 }
 
-/** GUICommonWindows.getView (GUICommonWindows.js:63–65) — alias lookup first,
+/** GUICommonWindows.getView (GUICommonWindows.js:64–66) — alias lookup first,
  * then the host svc seam. */
 function view(name, svc) {
 	return getScriptingView(name, 0) ?? svc?.getView?.(name, 0) ?? null;

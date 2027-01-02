@@ -321,6 +321,10 @@ test("Skills.py:121–141 — the level-up pool: base + INT bonus, race bonus, t
 	assert.equal(getSkillState().pointsLeft, 8);
 	assert.equal(getSkillState().level, 5, ":117 — class level sum + LevelDiff");
 	assert.equal(getSkillState().classColumn, 0, ":119");
+	// two levels at once: twice 2 + 2, twice the human's 1, and the 3 spare points (SKILLPTS-1)
+	resetSkillState();
+	openSkillsWindow(levelUpSvc({ vars: { LUClass: 0, LevelDiff: 2 } }), 0);
+	assert.equal(getSkillState().pointsLeft, 13);
 });
 
 test("Skills.py:126–133 — the one-point floor applies before the chargen ×4", () => {

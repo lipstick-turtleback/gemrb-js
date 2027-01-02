@@ -19,6 +19,7 @@
 import { BitOp } from "@gemrb-js/formats/core/globals.js";
 import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
 import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
@@ -348,6 +349,22 @@ export function defaultWinPos(svc) {
 	if (svc.isPST && (svc.getSystemVariable?.(SV_HEIGHT) ?? 0) < 480 + 73)
 		return WINDOW_TOP | WINDOW_HCENTER;
 	return WINDOW_CENTER;
+}
+
+/**
+ * Port addition (LUPLACE-1): puts a window over the right part of the open page. The level-up windows of
+ * IWD2 stand at x = 245 in a page of 800, to cover all of the record but the portrait. Upstream centres
+ * them, so a strip of the record stays at each side.
+ */
+export function placeOverPage(window, svc) {
+	if (!window) return; // the caller reports a missing window
+	const page = getView("WIN_TOP", 0, svc)?.frame;
+	const frame = window.frame;
+	if (!page || !frame || frame.w >= page.w || frame.h > page.h) {
+		Log(LogLevel.DEBUG, "GUICommonWindows", "placeOverPage: no page this window is a part of");
+		return;
+	}
+	window.setFrame(new Region(page.x + page.w - frame.w, page.y, frame.w, frame.h));
 }
 
 /**

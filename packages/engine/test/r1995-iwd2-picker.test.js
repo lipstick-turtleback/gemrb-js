@@ -223,7 +223,7 @@ function scene({
 			return win;
 		},
 		setNextScript: (name) => (log.nextScript = name),
-		GameGetSelectedPCSingle: () => null, // FinishLevelUp reports the miss (iwd2/GUIREC.js:655)
+		GameGetSelectedPCSingle: () => null, // FinishLevelUp reports the miss (iwd2/GUIREC.js:658)
 	};
 	const pc = new Actor({ gameData: svc.gameData });
 	pc.getStat = (stat) => (stat === IE.IE_CLASS ? classId : 0);
